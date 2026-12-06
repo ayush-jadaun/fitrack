@@ -9,8 +9,9 @@ type Status = Awaited<ReturnType<typeof syncStatus>>;
 /** Opt-in sync to the user's own Supabase project. Off by default; the app never needs it. */
 export function SyncSection() {
   const [st, setSt] = useState<Status | null>(null);
-  const [url, setUrl] = useState('');
-  const [key, setKey] = useState('');
+  // prefilled from .env.local (publishable key only; never put the secret key in the app)
+  const [url, setUrl] = useState(process.env.EXPO_PUBLIC_SUPABASE_URL ?? '');
+  const [key, setKey] = useState(process.env.EXPO_PUBLIC_SUPABASE_KEY ?? '');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [busy, setBusy] = useState(false);
