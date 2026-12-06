@@ -1,0 +1,107 @@
+import { db, now, uuid } from '../db';
+import { MICROS, type MicroValues } from '@/features/nutrition/micros';
+
+export type Meal = 'breakfast' | 'lunch' | 'snacks' | 'dinner';
+export const MEALS: Meal[] = ['breakfast', 'lunch', 'snacks', 'dinner'];
+export type Food = {
+  id: string; name: string; serving_name: string; serving_g: number;
+  kcal: number; protein: number; carbs: number; fat: number; fibre: number; // per 100 g
+  source: string; is_custom: number; favorite: number;
+} & MicroValues;
+export type Macros = { kcal: number; protein: number; carbs: number; fat: number; fibre: number };
+export type LogRow = Food & { log_id: string; meal: Meal; grams: number; day: string } & { m: Macros };
+
+export const macrosFor = (f: Pick<Food, 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre'>, grams: number): Macros => {
+  const k = grams / 100;
+  return { kcal: f.kcal * k, protein: f.protein * k, carbs: f.carbs * k, fat: f.fat * k, fibre: f.fibre * k };
+};
+export const sumMacros = (ms: Macros[]): Macros =>
+  ms.reduce((a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein, carbs: a.carbs + m.carbs, fat: a.fat + m.fat, fibre: a.fibre + m.fibre }),
+    { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 });
+
+/** Favorites first, then most-logged, then alphabetical. */
+export const searchFoods = (q: string) =>
+  db.getAllAsync<Food>(
+    `SELECT f.* FROM foods f LEFT JOIN (SELECT food_id, COUNT(*) AS n FROM food_logs GROUP BY food_id) u ON u.food_id = f.id
+     WHERE f.name LIKE ? ORDER BY f.favorite DESC, COALESCE(u.n, 0) DESC, f.name LIMIT 80`,
+    `%${q.trim()}%`,
+  );
+export const getFood = (id: string) => db.getFirstAsync<Food>('SELECT * FROM foods WHERE id = ?', id);
+export const toggleFavorite = (f: Food) => db.runAsync('UPDATE foods SET favorite = ?, updated_at = ? WHERE id = ?', f.favorite ? 0 : 1, now(), f.id);
+
+export async function addCustomFood(f: Omit<Food, 'id' | 'is_custom' | 'favorite' | 'source'> & { source?: string }) {
+  const id = uuid(), t = now();
+  const mk = MICROS.map((m) => m.k);
+  await db.runAsync(
+    `INSERT INTO foods (id, name, serving_name, serving_g, kcal, protein, carbs, fat, fibre, source, is_custom, favorite, created_at, updated_at, ${mk.join(', ')})
+     VALUES (?,?,?,?,?,?,?,?,?,?,1,0,?,?, ${mk.map(() => '?').join(',')})`,
+    id, f.name, f.serving_name, f.serving_g, f.kcal, f.protein, f.carbs, f.fat, f.fibre, f.source || 'Custom entry', t, t,
+    ...mk.map((k) => f[k] ?? null),
+  );
+  return id;
+}
+
+export const logFood = (foodId: string, meal: Meal, grams: number, day: string) =>
+  db.runAsync('INSERT INTO food_logs (id, food_id, meal, grams, day, logged_at) VALUES (?,?,?,?,?,?)', uuid(), foodId, meal, grams, day, now());
+export const deleteLog = (id: string) => db.runAsync('DELETE FROM food_logs WHERE id = ?', id);
+export const updateLogGrams = (id: string, grams: number) => db.runAsync('UPDATE food_logs SET grams = ? WHERE id = ?', grams, id);
+
+export async function dayLogs(day: string): Promise<LogRow[]> {
+  const rows = await db.getAllAsync<Omit<LogRow, 'm'>>(
+    'SELECT f.*, l.id AS log_id, l.meal, l.grams, l.day FROM food_logs l JOIN foods f ON f.id = l.food_id WHERE l.day = ? ORDER BY l.logged_at',
+    day,
+  );
+  return rows.map((r) => ({ ...r, m: macrosFor(r, r.grams) }));
+}
+
+/** Daily totals for a range of local days (inclusive), for analytics. */
+export const dailyTotals = (fromDay: string, toDay: string) =>
+  db.getAllAsync<Macros & { day: string }>(
+    `SELECT l.day, SUM(f.kcal * l.grams / 100) AS kcal, SUM(f.protein * l.grams / 100) AS protein, SUM(f.carbs * l.grams / 100) AS carbs,
+            SUM(f.fat * l.grams / 100) AS fat, SUM(f.fibre * l.grams / 100) AS fibre
+     FROM food_logs l JOIN foods f ON f.id = l.food_id WHERE l.day BETWEEN ? AND ? GROUP BY l.day ORDER BY l.day`,
+    fromDay, toDay,
+  );
+
+/** Copy all items of one meal on one day into another day/meal (e.g. "same breakfast as yesterday"). */
+export async function copyMeal(fromDay: string, fromMeal: Meal, toDay: string, toMeal: Meal) {
+  const items = await db.getAllAsync<{ food_id: string; grams: number }>('SELECT food_id, grams FROM food_logs WHERE day = ? AND meal = ?', fromDay, fromMeal);
+  await db.withTransactionAsync(async () => {
+    for (const i of items) await logFood(i.food_id, toMeal, i.grams, toDay);
+  });
+  return items.length;
+}
+
+// ---------- meal templates ----------
+export type Template = { id: string; name: string; items: number; kcal: number; protein: number };
+export const listTemplates = () =>
+  db.getAllAsync<Template>(
+    `SELECT t.id, t.name, COUNT(i.id) AS items, COALESCE(SUM(f.kcal * i.grams / 100), 0) AS kcal, COALESCE(SUM(f.protein * i.grams / 100), 0) AS protein
+     FROM meal_templates t LEFT JOIN meal_template_items i ON i.template_id = t.id LEFT JOIN foods f ON f.id = i.food_id
+     GROUP BY t.id ORDER BY t.name`,
+  );
+export async function saveMealAsTemplate(name: string, day: string, meal: Meal) {
+  const id = uuid();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('INSERT INTO meal_templates (id, name, created_at) VALUES (?,?,?)', id, name, now());
+    await db.runAsync(
+      'INSERT INTO meal_template_items (id, template_id, food_id, grams) SELECT lower(hex(randomblob(16))), ?, food_id, grams FROM food_logs WHERE day = ? AND meal = ?',
+      id, day, meal,
+    );
+  });
+}
+export async function logTemplate(templateId: string, meal: Meal, day: string) {
+  const items = await db.getAllAsync<{ food_id: string; grams: number }>('SELECT food_id, grams FROM meal_template_items WHERE template_id = ?', templateId);
+  await db.withTransactionAsync(async () => {
+    for (const i of items) await logFood(i.food_id, meal, i.grams, day);
+  });
+}
+export const deleteTemplate = (id: string) => db.runAsync('DELETE FROM meal_templates WHERE id = ?', id);
+
+// ---------- water ----------
+export const addWater = (ml: number, day: string) => db.runAsync('INSERT INTO water_logs (id, ml, day, logged_at) VALUES (?,?,?,?)', uuid(), ml, day, now());
+export const waterTotal = async (day: string) =>
+  (await db.getFirstAsync<{ ml: number }>('SELECT COALESCE(SUM(ml), 0) AS ml FROM water_logs WHERE day = ?', day))?.ml ?? 0;
+export async function undoWater(day: string) {
+  await db.runAsync('DELETE FROM water_logs WHERE id = (SELECT id FROM water_logs WHERE day = ? ORDER BY logged_at DESC LIMIT 1)', day);
+}

@@ -1,0 +1,166 @@
+import { ReactNode } from 'react';
+import {
+  Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, TextStyle, View, ViewStyle,
+} from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { Ionicons } from '@expo/vector-icons';
+
+export type IconName = keyof typeof Ionicons.glyphMap;
+export const Icon = ({ name, size = 20, color }: { name: IconName; size?: number; color?: string }) => {
+  const c = useColors();
+  return <Ionicons name={name} size={size} color={color ?? c.text} />;
+};
+import { useColors, space } from './theme';
+
+export function Screen({ children, scroll = true, style }: { children: ReactNode; scroll?: boolean; style?: ViewStyle }) {
+  const c = useColors();
+  const inner = <Animated.View entering={FadeIn.duration(180)} style={[{ padding: space.lg, gap: space.lg }, style]}>{children}</Animated.View>;
+  return scroll ? (
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 48 }}>
+      {inner}
+    </ScrollView>
+  ) : (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>{inner}</View>
+  );
+}
+
+type V = 'h1' | 'h2' | 'h3' | 'body' | 'muted' | 'small' | 'big' | 'huge';
+const sizes: Record<V, TextStyle> = {
+  huge: { fontSize: 64, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -1 },
+  big: { fontSize: 32, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  h1: { fontSize: 26, fontWeight: '800' },
+  h2: { fontSize: 19, fontWeight: '700' },
+  h3: { fontSize: 15, fontWeight: '700' },
+  body: { fontSize: 15 },
+  muted: { fontSize: 14 },
+  small: { fontSize: 12, letterSpacing: 0.4 },
+};
+
+export function T({ v = 'body', color, style, children, numberOfLines }: {
+  v?: V; color?: string; style?: TextStyle | TextStyle[]; children: ReactNode; numberOfLines?: number;
+}) {
+  const c = useColors();
+  const col = color ?? (v === 'muted' || v === 'small' ? c.muted : c.text);
+  return <Text numberOfLines={numberOfLines} style={[sizes[v], { color: col }, style as TextStyle]}>{children}</Text>;
+}
+
+export function Btn({ title, onPress, kind = 'primary', disabled, style, small, icon }: {
+  title: string; icon?: IconName; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger' | 'ghost'; disabled?: boolean; style?: ViewStyle; small?: boolean;
+}) {
+  const c = useColors();
+  const bg = { primary: c.accent, secondary: c.surface2, danger: c.danger, ghost: 'transparent' }[kind];
+  const fg = { primary: c.accentText, secondary: c.text, danger: '#fff', ghost: c.accent }[kind];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [{
+        backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.75 : 1,
+        paddingVertical: small ? 8 : 14, paddingHorizontal: small ? 12 : 18, borderRadius: 12, alignItems: 'center',
+        flexDirection: 'row', justifyContent: 'center', gap: 6,
+      }, style]}
+    >
+      {icon ? <Ionicons name={icon} size={small ? 16 : 18} color={fg} /> : null}
+      <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16 }}>{title}</Text>
+    </Pressable>
+  );
+}
+
+export function Input(props: TextInputProps & { label?: string }) {
+  const c = useColors();
+  const { label, style, ...rest } = props;
+  return (
+    <View style={{ gap: 4, flexGrow: 1, flexBasis: 0 }}>
+      {label ? <T v="small">{label.toUpperCase()}</T> : null}
+      <TextInput
+        placeholderTextColor={c.muted}
+        {...rest}
+        style={[{ backgroundColor: c.surface, color: c.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 }, style]}
+      />
+    </View>
+  );
+}
+
+export const Row = ({ children, style, gap = space.md }: { children: ReactNode; style?: ViewStyle; gap?: number }) => (
+  <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>{children}</View>
+);
+
+export function Section({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T v="small">{title.toUpperCase()}</T>
+        {right}
+      </Row>
+      {children}
+    </View>
+  );
+}
+
+export function Stat({ label, value, sub, color }: { label: string; value: string; sub?: string; color?: string }) {
+  return (
+    <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 90 }}>
+      <T v="small">{label.toUpperCase()}</T>
+      <T v="h2" color={color} style={{ fontVariant: ['tabular-nums'] }}>{value}</T>
+      {sub ? <T v="small">{sub}</T> : null}
+    </View>
+  );
+}
+
+export function Item({ title, sub, right, onPress, onLongPress, icon, iconColor }: {
+  title: string; icon?: IconName; iconColor?: string; sub?: string; right?: ReactNode; onPress?: () => void; onLongPress?: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12,
+        borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border, opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      {icon ? (
+        <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name={icon} size={18} color={iconColor ?? c.accent} />
+        </View>
+      ) : null}
+      <View style={{ flex: 1 }}>
+        <T v="body" numberOfLines={1}>{title}</T>
+        {sub ? <T v="muted" numberOfLines={2}>{sub}</T> : null}
+      </View>
+      {right ?? (onPress ? <Ionicons name="chevron-forward" size={16} color={c.muted} /> : null)}
+    </Pressable>
+  );
+}
+
+export function Segmented<K extends string>({ value, options, onChange }: {
+  value: K; options: { key: K; label: string }[]; onChange: (k: K) => void;
+}) {
+  const c = useColors();
+  return (
+    <Row gap={4} style={{ backgroundColor: c.surface, borderRadius: 10, padding: 3 }}>
+      {options.map((o) => (
+        <Pressable key={o.key} onPress={() => onChange(o.key)} style={{
+          flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center',
+          backgroundColor: value === o.key ? c.surface2 : 'transparent',
+        }}>
+          <Text style={{ color: value === o.key ? c.text : c.muted, fontWeight: '600', fontSize: 13 }}>{o.label}</Text>
+        </Pressable>
+      ))}
+    </Row>
+  );
+}
+
+export function Bar({ value, max, color }: { value: number; max: number; color?: string }) {
+  const c = useColors();
+  const pct = max > 0 ? Math.min(1, value / max) : 0;
+  return (
+    <View style={{ height: 6, backgroundColor: c.surface2, borderRadius: 3, overflow: 'hidden' }}>
+      <View style={{ width: `${pct * 100}%`, height: 6, backgroundColor: color ?? c.accent }} />
+    </View>
+  );
+}
+
+export const Empty = ({ text }: { text: string }) => <T v="muted" style={{ paddingVertical: 8 }}>{text}</T>;

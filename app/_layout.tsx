@@ -1,0 +1,71 @@
+import '@/features/running/tracker'; // registers the background location task at startup
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, View } from 'react-native';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { migrate } from '@/database/migrations';
+import { useSettings, getSettings } from '@/hooks/useSettings';
+import { recoverActiveRun } from '@/features/running/tracker';
+import { rescheduleNotifications } from '@/services/notifications';
+import { syncSteps } from '@/services/health';
+import { syncNow } from '@/services/sync';
+
+// pulled rows may include settings: reload the store after each sync
+const autoSync = () => syncNow().then((r) => { if (r !== 'off') return useSettings.getState().load(); }).catch((e) => console.warn('sync', e));
+import { useColors } from '@/components/theme';
+import { T } from '@/components/ui';
+
+export default function RootLayout() {
+  const [state, setState] = useState<'loading' | 'ready' | Error>('loading');
+  const c = useColors();
+  const theme = useSettings((s) => s.theme);
+
+  useEffect(() => {
+    (async () => {
+      await migrate();
+      await useSettings.getState().load();
+      setState('ready');
+      recoverActiveRun().catch(() => {});
+      rescheduleNotifications();
+      if (getSettings().healthEnabled) syncSteps().catch(() => {});
+      autoSync();
+    })().catch((e) => setState(e instanceof Error ? e : new Error(String(e))));
+
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'background') { rescheduleNotifications(); autoSync(); } // reminders reflect what was just logged
+      if (s === 'active' && getSettings().healthEnabled) syncSteps(2).catch(() => {});
+    });
+    return () => sub.remove();
+  }, []);
+
+  if (state !== 'ready') {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        {state === 'loading' ? <ActivityIndicator color={c.accent} /> : <T color={c.danger}>Database error: {state.message}</T>}
+      </View>
+    );
+  }
+
+  const isLight = c.bg === '#FFFFFF';
+  const base = isLight ? DefaultTheme : DarkTheme;
+  return (
+    <ThemeProvider value={{ ...base, colors: { ...base.colors, background: c.bg, card: c.bg, text: c.text, border: c.border, primary: c.accent } }}>
+      <StatusBar style={isLight ? 'dark' : 'light'} />
+      <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, contentStyle: { backgroundColor: c.bg } }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
+        <Stack.Screen name="run/active" options={{ title: 'Recording', headerBackVisible: false, gestureEnabled: false }} />
+        <Stack.Screen name="run/[id]" options={{ title: 'Activity' }} />
+        <Stack.Screen name="run/card" options={{ title: 'Share card' }} />
+        <Stack.Screen name="run/manual" options={{ title: 'Manual entry', presentation: 'modal' }} />
+        <Stack.Screen name="workout/active" options={{ title: 'Workout', gestureEnabled: false }} />
+        <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
+        <Stack.Screen name="workout/routine" options={{ title: 'Routine' }} />
+        <Stack.Screen name="workout/exercise" options={{ title: 'Exercise' }} />
+        <Stack.Screen name="nutrition/add" options={{ title: 'Add food', presentation: 'modal' }} />
+        <Stack.Screen name="nutrition/food" options={{ title: 'Custom food', presentation: 'modal' }} />
+        <Stack.Screen name="body/index" options={{ title: 'Body' }} />
+      </Stack>
+    </ThemeProvider>
+  );
+}
