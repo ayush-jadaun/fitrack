@@ -20,7 +20,7 @@ import { distOut, fmtDist, fmtWeight, round, weightOut } from '@/utils/units';
 
 async function loadToday() {
   const today = dayKey(), t0 = startOfDay(), ws = weekStart();
-  const from7 = t0 - 6 * DAY_MS;
+  const from7 = ws; // calendar week, Monday first
   const [logs, water, steps, runsToday, gymToday, weight, weights, week7, runsWeek, gymWeek, energy] = await Promise.all([
     dayLogs(today), waterTotal(today), stepsOn(today),
     runsBetween(t0, t0 + DAY_MS), listWorkouts(20, t0, t0 + DAY_MS),
@@ -68,8 +68,9 @@ export default function Dashboard() {
         <Row style={{ justifyContent: 'space-between' }}>
           {d.days.map((x) => {
             const isToday = dayKey(x.t) === today;
+            const future = x.t > Date.now();
             return (
-              <Pressable key={x.t} onPress={() => router.push('/nutrition')} style={{ alignItems: 'center', gap: 4 }}>
+              <Pressable key={x.t} disabled={future} onPress={() => router.push('/nutrition')} style={{ alignItems: 'center', gap: 4, opacity: future ? 0.35 : 1 }}>
                 <T v="small" color={isToday ? c.accent : c.muted}>{new Date(x.t).toLocaleDateString([], { weekday: 'short' }).slice(0, 3)}</T>
                 <View style={{ borderRadius: 22, borderWidth: isToday ? 1.5 : 0, borderColor: c.accent, padding: 1 }}>
                   <Ring value={x.kcal} max={goals.kcal} size={38} stroke={4} color={x.kcal > goals.kcal * 1.1 ? c.danger : c.accent} label="" />
@@ -121,6 +122,7 @@ export default function Dashboard() {
                 <Row style={{ justifyContent: 'space-between' }}><T v="small">Resting: heart, brain, organs, breathing</T><T v="small">{Math.round(e.rest)}</T></Row>
                 <Row style={{ justifyContent: 'space-between' }}><T v="small">Daily movement ({e.activityLabel.toLowerCase()})</T><T v="small">+{Math.round(e.movement)}</T></Row>
                 <Row style={{ justifyContent: 'space-between' }}><T v="small">Training logged today</T><T v="small">+{Math.round(e.exercise)}</T></Row>
+                {e.digestion > 0 && <T v="small" color={c.muted}>Digesting what you ate so far burns ~{Math.round(e.digestion)} kcal ({Math.round(e.digestProtein)} from protein). Protein costs the most to digest; this is already part of the burn above.</T>}
                 <T v="small" color={c.muted}>Below 0 = you burn more than you eat → fat loss. Estimate; your weight trend confirms it.</T>
               </View>
             )}

@@ -36,7 +36,12 @@ async function exerciseByDay(from: number, weightKg: number) {
 export async function todayEnergy() {
   const base = await baseBurn();
   if (!base) return null;
-  const eaten = sumMacros((await dayLogs(dayKey())).map((l) => l.m)).kcal;
+  const eatenM = sumMacros((await dayLogs(dayKey())).map((l) => l.m));
+  const eaten = eatenM.kcal;
+  // thermic effect of food: ~25% of protein kcal, ~7.5% of carb kcal, ~2% of fat kcal go into digestion.
+  // Already inside the daily-life factor (~10% of intake), so shown for insight, not added again.
+  const digestProtein = eatenM.protein * 4 * 0.25;
+  const digestion = digestProtein + eatenM.carbs * 4 * 0.075 + eatenM.fat * 9 * 0.02;
   const exercise = (await exerciseByDay(startOfDay(), base.weightKg)).get(dayKey()) ?? 0;
   const dayFraction = Math.min(1, (Date.now() - startOfDay()) / DAY_MS);
   const burnSoFar = base.kcal * dayFraction + exercise;
@@ -44,7 +49,7 @@ export async function todayEnergy() {
   const target = getSettings().goals.kcal;
   return {
     eaten, exercise, burnSoFar, burnDay, target,
-    rest: base.rest, movement: base.kcal - base.rest, activityLabel: base.activityLabel,
+    rest: base.rest, movement: base.kcal - base.rest, activityLabel: base.activityLabel, digestion, digestProtein,
     soFar: eaten - burnSoFar,
     tonight: Math.max(eaten, target) - burnDay,
   };

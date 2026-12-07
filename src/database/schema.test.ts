@@ -5,7 +5,7 @@ import { SCHEMA_V1 } from './schema/schema.ts';
 import { SCHEMA_V2, SCHEMA_V5 } from './schema/sync.ts';
 import { MICROS, SCHEMA_V3 } from '../features/nutrition/micros.ts';
 import { FOODS, exerciseId } from './schema/seed.ts';
-import { USDA_SR_LEGACY } from './schema/usda.ts';
+import { USDA_EXTRA, USDA_SR_LEGACY } from './schema/usda.ts';
 
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys = ON');
@@ -84,5 +84,11 @@ assert.throws(() => db.exec("INSERT INTO weekly_plan VALUES ('p3',7,'r1',0)"), '
 db.exec("DELETE FROM routines WHERE id = 'r1'");
 assert.equal((db.prepare("SELECT COUNT(*) AS n FROM weekly_plan").get() as { n: number }).n, 0, 'cascade');
 assert.ok((db.prepare("SELECT COUNT(*) AS n FROM sync_changes WHERE tbl = 'weekly_plan'").get() as { n: number }).n >= 2, 'plan tombstone');
+
+// v6: extra foods insert cleanly, ids unique, recipes have sane values
+const ins6 = db.prepare(`INSERT INTO foods (id, name, serving_name, serving_g, ${cols.join(', ')}, source, created_at, updated_at) VALUES (?,?,?,?, ${cols.map(() => '?').join(',')}, ?, ?, ?)`);
+for (const r of USDA_EXTRA) ins6.run(r.id, r.name, r.serving_name, r.serving_g, ...cols.map((c) => (c === 'fibre' ? r.fibre ?? 0 : (r as Record<string, number | null>)[c])), 't', t, t);
+const chai = db.prepare("SELECT kcal, serving_g FROM foods WHERE id = 'food_chai_milk_tea_with_sugar'").get() as { kcal: number; serving_g: number };
+assert.ok(chai && chai.kcal * chai.serving_g / 100 > 40 && chai.kcal * chai.serving_g / 100 < 120, `chai cup kcal`);
 
 console.log('schema.test: all passed');

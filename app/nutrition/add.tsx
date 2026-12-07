@@ -61,6 +61,8 @@ export default function AddFood() {
           </T>
         )}
         <Btn title={`Add to ${meal}`} icon="add" onPress={add} disabled={grams <= 0} />
+        <Btn small kind="secondary" icon="create-outline" title="Customize (your label, more macros)"
+          onPress={() => router.push({ pathname: '/nutrition/food', params: { from: sel.id } })} />
         <Btn title="Back to search" kind="ghost" onPress={() => setSel(null)} />
       </Screen>
     );
@@ -69,7 +71,15 @@ export default function AddFood() {
   return (
     <Screen>
       <Input placeholder="Search foods (dal, paneer, eggs…)" value={q} onChangeText={setQ} autoFocus />
-      <Btn small kind="secondary" icon="create-outline" title="Create custom food" onPress={() => router.push('/nutrition/food')} />
+      {/* three ways to log something that's not in the list */}
+      <Row gap={8}>
+        <Btn small kind="secondary" icon="restaurant-outline" title="Home recipe" style={{ flex: 1 }}
+          onPress={() => router.push({ pathname: '/nutrition/recipe', params: { meal, day } })} />
+        <Btn small kind="secondary" icon="flash-outline" title="Quick add" style={{ flex: 1 }}
+          onPress={() => router.push({ pathname: '/nutrition/food', params: { quick: '1', meal, day } })} />
+        <Btn small kind="secondary" icon="pricetag-outline" title="From label" style={{ flex: 1 }}
+          onPress={() => router.push('/nutrition/food')} />
+      </Row>
       {!q && templates.length > 0 && (
         <CardSection title="Meal templates (one tap)" icon="layers" color={c.protein}>
           {templates.map((t) => (

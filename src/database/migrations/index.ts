@@ -3,7 +3,7 @@ import { SCHEMA_V1 } from '../schema/schema';
 import { EXERCISES, FOODS, exerciseId } from '../schema/seed';
 import { SCHEMA_V2, SCHEMA_V5 } from '../schema/sync';
 import { MICROS, SCHEMA_V3 } from '@/features/nutrition/micros';
-import { USDA_SR_LEGACY } from '../schema/usda';
+import { USDA_EXTRA, USDA_SR_LEGACY } from '../schema/usda';
 
 // Append-only: each entry upgrades from index -> index+1. Never edit a shipped migration.
 const MIGRATIONS: (() => Promise<void>)[] = [
@@ -44,6 +44,25 @@ const MIGRATIONS: (() => Promise<void>)[] = [
   // v5: weekly training plan
   async () => {
     await db.execAsync(SCHEMA_V5);
+  },
+  // v6: more breads, milks, coffee/tea/chai (USDA or recipes of USDA ingredients); clearer Indian names
+  async () => {
+    const cols = ['kcal', 'protein', 'carbs', 'fat', 'fibre', ...MICROS.map((m) => m.k)] as const;
+    const t = now();
+    for (const r of USDA_EXTRA) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO foods (id, name, serving_name, serving_g, ${cols.join(', ')}, source, is_custom, favorite, created_at, updated_at)
+         VALUES (?,?,?,?, ${cols.map(() => '?').join(',')}, ?, 0, 0, ?, ?)`,
+        r.id, r.name, r.serving_name, r.serving_g,
+        ...cols.map((c) => (c === 'fibre' ? r.fibre ?? 0 : r[c])),
+        r.fdc ? `USDA FDC SR Legacy #${r.fdc}` : 'Recipe of USDA ingredients (typical cup; verify)', t, t,
+      );
+    }
+    for (const [id, name] of [
+      ['food_bread_white', 'Bread, white (maida)'],
+      ['food_bread_whole_wheat', 'Bread, whole wheat (100% atta, 0% maida)'],
+      ['food_milk_whole', 'Milk, whole / toned (~3% fat)'],
+    ]) await db.runAsync('UPDATE foods SET name = ?, updated_at = ? WHERE id = ? AND is_custom = 0', name, t, id);
   },
 ];
 

@@ -17,6 +17,7 @@ function MicrosCard({ logs }: { logs: Awaited<ReturnType<typeof dayLogs>> }) {
   const c = useColors();
   const { goals, profile } = useSettings();
   const [open, setOpen] = useState(false);
+  const [info, setInfo] = useState<string | null>(null);
   const { totals, coverage } = sumMicros(logs);
   return (
     <Card>
@@ -31,26 +32,29 @@ function MicrosCard({ logs }: { logs: Awaited<ReturnType<typeof dayLogs>> }) {
         const v = totals[m.k] ?? 0;
         const cov = coverage(m.k);
         const over = m.limit && v > target;
+        const amount = `${v < 10 ? v.toFixed(1) : Math.round(v)} ${m.unit}`;
         return (
-          <View key={m.k} style={{ gap: 3 }}>
+          <Pressable key={m.k} onPress={() => setInfo(info === m.k ? null : m.k)} style={{ gap: 3, paddingVertical: 2 }}>
             <Row style={{ justifyContent: 'space-between' }}>
-              <T v="small">{m.label}{m.limit ? ' (limit)' : ''}</T>
+              <Row gap={4}>
+                <T v="small">{m.label}{m.limit ? ' · limit' : m.infoOnly ? ' · info' : ''}</T>
+                <Icon name="information-circle-outline" size={13} color={c.muted} />
+              </Row>
               <T v="small" color={over ? c.danger : undefined}>
-                {cov > 0 ? `${v < 10 ? v.toFixed(1) : Math.round(v)} / ${target} ${m.unit}` : 'no data'}{cov > 0 && cov < 0.95 ? ` · ${Math.round(cov * 100)}% known` : ''}
+                {cov === 0 ? 'no data' : m.infoOnly ? amount : `${amount} / ${target}`}{cov > 0 && cov < 0.95 ? ` · ${Math.round(cov * 100)}% known` : ''}
               </T>
             </Row>
-            <Bar value={v} max={target} color={over ? c.danger : m.limit ? c.warn : c.good} />
-          </View>
+            {!m.infoOnly && <Bar value={v} max={target} color={over ? c.danger : m.limit ? c.warn : c.good} />}
+            {info === m.k && <T v="small" color={c.text}>{m.info}</T>}
+          </Pressable>
         );
       })}
-      {open && <T v="small">"% known" = share of today's calories from foods with that nutrient recorded.</T>}
+      {open && <T v="small">Tap any nutrient for what it does and why its target is set. "% known" = share of today's calories from foods with that nutrient recorded.</T>}
     </Card>
   );
 }
 
 const MEAL_ICON = { breakfast: 'sunny', lunch: 'restaurant', snacks: 'cafe', dinner: 'moon' } as const;
-// suggested share of the daily calorie target per meal
-const MEAL_SHARE: Record<Meal, number> = { breakfast: 0.25, lunch: 0.35, snacks: 0.1, dinner: 0.3 };
 const title = (m: string) => m[0].toUpperCase() + m.slice(1);
 
 export default function Nutrition() {
@@ -113,15 +117,16 @@ export default function Nutrition() {
       {MEALS.map((meal) => {
         const items = logs.filter((l) => l.meal === meal);
         const mt = sumMacros(items.map((i) => i.m));
-        const rec = Math.round(goals.kcal * MEAL_SHARE[meal]);
+        // no per-meal targets: eat your day however you like; only the daily total matters
+        const share = goals.kcal ? Math.round((mt.kcal / goals.kcal) * 100) : 0;
         return (
           <Card key={meal}>
             <Row>
-              <Ring value={mt.kcal} max={rec} size={46} stroke={5} color={mealColor[meal]} label="" />
+              <Ring value={mt.kcal} max={goals.kcal} size={46} stroke={5} color={mealColor[meal]} label="" />
               <View style={{ position: 'absolute', left: 13, top: 13 }}><Icon name={MEAL_ICON[meal]} size={20} color={mealColor[meal]} /></View>
               <Pressable style={{ flex: 1 }} onLongPress={() => mealMenu(meal)} onPress={() => items.length && mealMenu(meal)}>
                 <T v="h3">{title(meal)}</T>
-                <T v="small">{Math.round(mt.kcal)} / {rec} kcal{mt.protein ? ` · ${Math.round(mt.protein)} g protein` : ''}</T>
+                <T v="small">{items.length ? `${Math.round(mt.kcal)} kcal · ${Math.round(mt.protein)} g protein · ${share}% of day` : 'Nothing logged'}</T>
               </Pressable>
               <Pressable onPress={() => router.push({ pathname: '/nutrition/add', params: { meal, day } })} accessibilityLabel={`Add food to ${meal}`}
                 style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
