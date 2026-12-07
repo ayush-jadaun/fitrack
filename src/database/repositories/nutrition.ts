@@ -105,3 +105,4 @@ export const waterTotal = async (day: string) =>
 export async function undoWater(day: string) {
   await db.runAsync('DELETE FROM water_logs WHERE id = (SELECT id FROM water_logs WHERE day = ? ORDER BY logged_at DESC LIMIT 1)', day);
 }
+export const moveLog = (id: string, meal: Meal) => db.runAsync('UPDATE food_logs SET meal = ? WHERE id = ?', meal, id);

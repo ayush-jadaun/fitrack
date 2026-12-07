@@ -12,6 +12,7 @@ import { Bar, Btn, Card, Icon, Row, Screen, T } from '@/components/ui';
 import { Ring } from '@/components/charts';
 import { num } from '@/utils/units';
 import { MICROS, sumMicros } from '@/features/nutrition/micros';
+import { EditLogSheet } from '@/components/EditLogSheet';
 
 function MicrosCard({ logs }: { logs: Awaited<ReturnType<typeof dayLogs>> }) {
   const c = useColors();
@@ -91,13 +92,7 @@ export default function Nutrition() {
     { text: 'Cancel', style: 'cancel' },
   ]);
 
-  const editLog = (id: string, name: string, grams: number) => Alert.prompt
-    ? Alert.prompt(name, 'Grams', (v) => { const g = num(v ?? ''); if (g && g > 0) updateLogGrams(id, g).then(reload); }, 'plain-text', `${grams}`, 'decimal-pad')
-    : Alert.alert(name, `${Math.round(grams)} g`, [
-      { text: '−25%', onPress: () => updateLogGrams(id, grams * 0.75).then(reload) },
-      { text: '+25%', onPress: () => updateLogGrams(id, grams * 1.25).then(reload) },
-      { text: 'Close', style: 'cancel' },
-    ]);
+  const [editing, setEditing] = useState<(typeof logs)[number] | null>(null);
   const left = goals.kcal - tot.kcal;
 
   return (
@@ -146,14 +141,14 @@ export default function Nutrition() {
               </Pressable>
             </Row>
             {items.map((l) => (
-              <Pressable key={l.log_id} onPress={() => editLog(l.log_id, l.name, l.grams)}
-                onLongPress={() => Alert.alert('Remove item?', l.name, [{ text: 'Cancel' }, { text: 'Remove', style: 'destructive', onPress: () => deleteLog(l.log_id).then(reload) }])}
+              <Pressable key={l.log_id} onPress={() => setEditing(l)} onLongPress={() => setEditing(l)}
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderColor: c.border, opacity: pressed ? 0.6 : 1 })}>
                 <View style={{ flex: 1 }}>
                   <T numberOfLines={1}>{l.name}</T>
                   <T v="small">{Math.round(l.grams)} g · P {l.m.protein.toFixed(0)} · C {l.m.carbs.toFixed(0)} · F {l.m.fat.toFixed(0)}</T>
                 </View>
                 <T v="h3">{Math.round(l.m.kcal)}</T>
+                <Icon name="ellipsis-vertical" size={16} color={c.muted} />
               </Pressable>
             ))}
           </Card>
@@ -171,7 +166,8 @@ export default function Nutrition() {
       </Card>
 
       <MicrosCard logs={logs} />
-      <T v="small" style={{ textAlign: 'center' }}>Tap a food to change grams · hold to remove · tap a meal for copy/template</T>
+      <T v="small" style={{ textAlign: 'center' }}>Tap a food to change the amount, move it or remove it · tap a meal name to copy it or save it as a template</T>
+      <EditLogSheet log={editing} onClose={(changed) => { setEditing(null); if (changed) reload(); }} />
     </Screen>
   );
 }
