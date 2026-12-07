@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
 import { getActiveWorkout, getPlan, listRoutines, listWorkouts, startWorkout, workoutCalories } from '@/database/repositories/workouts';
 import { latestValue } from '@/database/repositories/body';

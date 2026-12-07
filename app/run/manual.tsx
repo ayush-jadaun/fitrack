@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { addManualRun, type RunMode } from '@/features/running/tracker';

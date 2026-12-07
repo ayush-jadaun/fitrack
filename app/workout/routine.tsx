@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { deleteRoutine, getActiveWorkout, getRoutine, routineExercises, routineSets, saveRoutine, startWorkout } from '@/database/repositories/workouts';

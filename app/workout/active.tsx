@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import {

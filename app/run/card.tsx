@@ -1,5 +1,6 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { Switch } from '@/components/nm/switch';
 import { useLocalSearchParams } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';

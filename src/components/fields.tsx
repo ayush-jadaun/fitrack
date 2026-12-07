@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, TextInput } from 'react-native';
+import { Pressable, TextInput } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { useColors } from './theme';
 import { Input, Row, T } from './ui';
 import { num } from '@/utils/units';

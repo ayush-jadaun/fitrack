@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Dimensions, ScrollView, View } from 'react-native';
+import { Dimensions, ScrollView, View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { getActiveWorkout, startWorkout, type Routine } from '@/database/repositories/workouts';

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
 import {
   type ActiveRun, checkPermissions, discardRun, finishRun, getActiveRun, loadRawPoints, pauseRun, resumeRun, timerSeconds,

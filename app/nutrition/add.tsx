@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   type Food, type Meal, type Template, deleteTemplate, listTemplates, logFood, logTemplate, macrosFor, myFoods, recentFoods, searchFoods, toggleFavorite,

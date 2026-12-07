@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { router, useLocalSearchParams } from 'expo-router';
 import { deleteRun, getRun, runPRs, setRunNotes } from '@/database/repositories/runs';
 import { loadRawPoints } from '@/features/running/tracker';

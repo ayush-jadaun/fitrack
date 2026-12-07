@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { useSettings } from '@/hooks/useSettings';
 import { createBackup, deleteAllData, exportCsv, restoreBackup } from '@/services/backup';
 import { useColors } from '@/components/theme';

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
 import { getActiveRun, startRun, requestPermissions, checkPermissions } from '@/features/running/tracker';
 import { listRuns, runPRs, runsBetween } from '@/database/repositories/runs';

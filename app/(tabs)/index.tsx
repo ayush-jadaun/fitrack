@@ -88,9 +88,9 @@ export default function Dashboard() {
           <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ gap: 2 }}>
               <T v="huge" style={{ fontSize: 48 }}>{Math.round(d.m.kcal).toLocaleString()}<T v="h3" color={c.muted}> /{goals.kcal.toLocaleString()}</T></T>
-              <T v="muted">Calories eaten</T>
+              <T v="muted">kcal eaten</T>
               <T v="h3" color={left >= 0 ? c.good : c.danger} style={{ marginTop: 6 }}>
-                {left >= 0 ? `${Math.round(left).toLocaleString()} left` : `${Math.round(-left).toLocaleString()} over`}
+                {left >= 0 ? `${Math.round(left).toLocaleString()} kcal left` : `${Math.round(-left).toLocaleString()} kcal over`}
               </T>
             </View>
             <Ring value={d.m.kcal} max={goals.kcal} size={104} stroke={10} label={kcalMet(d.m.kcal, goals.kcal) ? '✓' : `${Math.round((d.m.kcal / goals.kcal) * 100)}%`} sub={kcalMet(d.m.kcal, goals.kcal) ? 'goal hit' : undefined} />

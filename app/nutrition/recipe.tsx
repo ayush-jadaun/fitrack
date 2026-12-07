@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type Food, type Meal, addCustomFood, logFood, macrosFor, searchFoods, sumMacros } from '@/database/repositories/nutrition';
 import { MICROS, type MicroKey } from '@/features/nutrition/micros';

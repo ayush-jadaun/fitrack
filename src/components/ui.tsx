@@ -207,11 +207,11 @@ export function CardSection({ title, icon, color, right, children, style }: {
   return (
     <Card style={style}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Row gap={8}>
+        <Row gap={8} style={{ flex: 1 }}>
           {icon ? <Ionicons name={icon} size={18} color={color ?? c.accent} /> : null}
-          <T v="h3">{title}</T>
+          <T v="h3" style={{ flexShrink: 1 }}>{title}</T>
         </Row>
-        {right}
+        {right ? <View style={{ flexShrink: 0 }}>{right}</View> : null}
       </Row>
       {children}
     </Card>

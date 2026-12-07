@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Dimensions, ScrollView, View } from 'react-native';
+import { Dimensions, ScrollView, View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { Ionicons } from '@expo/vector-icons';
 import {
   MEALS, type LogRow, type Meal, deleteLog, entryMacros, logAgain, macrosFor, moveLog, setLogMacros, updateLogGrams,

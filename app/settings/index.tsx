@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { Switch } from '@/components/nm/switch';
 import { router } from 'expo-router';
 import { useSettings } from '@/hooks/useSettings';

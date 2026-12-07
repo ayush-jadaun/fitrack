@@ -16,6 +16,7 @@ import { syncNow } from '@/services/sync';
 const autoSync = () => syncNow().then((r) => { if (r !== 'off') return useSettings.getState().load(); }).catch((e) => console.warn('sync', e));
 import { useColors } from '@/components/theme';
 import { T } from '@/components/ui';
+import { DialogHost } from '@/components/Dialog';
 
 export default function RootLayout() {
   const [state, setState] = useState<'loading' | 'ready' | Error>('loading');
@@ -62,6 +63,7 @@ export default function RootLayout() {
     <MateTheme preset="zinc" forcedColorScheme={isLight ? 'light' : 'dark'} overrides={mate}>
     <ThemeProvider value={{ ...base, colors: { ...base.colors, background: c.bg, card: c.bg, text: c.text, border: c.border, primary: c.accent } }}>
       <StatusBar style={isLight ? 'dark' : 'light'} />
+      <DialogHost />
       <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />

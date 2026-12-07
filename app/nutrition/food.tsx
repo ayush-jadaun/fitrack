@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { MICROS, type MicroKey } from '@/features/nutrition/micros';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type Meal, addCustomFood, getFood, logFood } from '@/database/repositories/nutrition';

@@ -1,4 +1,5 @@
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { router, useLocalSearchParams } from 'expo-router';
 import { deleteWorkout, e1rm, reopenWorkout, workoutCalories, workoutDetail } from '@/database/repositories/workouts';
 import { latestValue } from '@/database/repositories/body';
@@ -32,7 +33,7 @@ export default function WorkoutDetail() {
       <Card>
         <Row style={{ flexWrap: 'wrap', rowGap: 12 }}>
           <Stat label="Duration" value={fmtDuration(((w.end_time ?? w.start_time) - w.start_time) / 1000)} />
-          <Stat label="Calories" value={`~${Math.round(workoutCalories(w.start_time, w.end_time, kg))}`} sub="counted on Home" color={c.carbs} />
+          <Stat label="Burned" value={`~${Math.round(workoutCalories(w.start_time, w.end_time, kg))} kcal`} sub="counted on Home" color={c.carbs} />
         </Row>
         <Row style={{ flexWrap: 'wrap', rowGap: 12 }}>
           <Stat label="Exercises" value={`${w.exercises.length}`} />

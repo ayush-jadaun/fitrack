@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert } from '@/components/Dialog';
 import { disableSync, enableSync, syncNow, syncStatus } from '@/services/sync';
 import { useSettings } from '@/hooks/useSettings';
 import { Btn, Input, Item, Section, T } from './ui';
