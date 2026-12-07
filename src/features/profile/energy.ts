@@ -11,8 +11,9 @@ async function baseBurn() {
   const { profile } = getSettings();
   const w = await latestValue('weight');
   if (!w || !profile.heightCm || !profile.birthYear) return null;
-  const factor = ACTIVITY.find((a) => a.key === profile.activity)?.factor ?? 1.3;
-  return { kcal: bmr({ sex: profile.sex, age: new Date().getFullYear() - profile.birthYear, heightCm: profile.heightCm, weightKg: w }) * factor, weightKg: w };
+  const act = ACTIVITY.find((a) => a.key === profile.activity) ?? ACTIVITY[1];
+  const rest = bmr({ sex: profile.sex, age: new Date().getFullYear() - profile.birthYear, heightCm: profile.heightCm, weightKg: w });
+  return { kcal: rest * act.factor, rest, activityLabel: act.label, weightKg: w };
 }
 
 /** Estimated exercise kcal per local day from logged workouts and runs. */
@@ -43,6 +44,7 @@ export async function todayEnergy() {
   const target = getSettings().goals.kcal;
   return {
     eaten, exercise, burnSoFar, burnDay, target,
+    rest: base.rest, movement: base.kcal - base.rest, activityLabel: base.activityLabel,
     soFar: eaten - burnSoFar,
     tonight: Math.max(eaten, target) - burnDay,
   };

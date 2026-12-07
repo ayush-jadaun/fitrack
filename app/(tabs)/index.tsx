@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { DAY_MS, dayKey, startOfDay } from '@/database/db';
@@ -36,6 +37,7 @@ export default function Dashboard() {
   const c = useColors();
   const { goals, units } = useSettings();
   const { data: d, reload } = useQuery(loadToday);
+  const [showBurn, setShowBurn] = useState(false);
   if (!d) return <Screen><T v="muted">Loading…</T></Screen>;
   const today = dayKey();
   const kcalLeft = goals.kcal - d.m.kcal;
@@ -66,24 +68,35 @@ export default function Dashboard() {
       {e ? (
         <Card onPress={() => router.push('/forecast')}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <T v="small">ENERGY TODAY</T>
+            <T v="small">CALORIE BALANCE TODAY</T>
             <T v="small" color={c.accent}>Forecast ›</T>
           </Row>
-          <Row style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
-            <View>
-              <T v="big" color={e.tonight < 0 ? c.good : c.carbs}>
-                {e.tonight < 0 ? '−' : '+'}{Math.abs(Math.round(e.tonight))}
-              </T>
-              <T v="small">kcal {e.tonight < 0 ? 'deficit' : 'surplus'} by tonight</T>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <T v="h3">{e.soFar < 0 ? '−' : '+'}{Math.abs(Math.round(e.soFar))}</T>
-              <T v="small">so far</T>
-            </View>
-          </Row>
-          <T v="small">
-            {e.eaten < e.target ? `If you eat your ${e.target} kcal target` : `Eaten ${Math.round(e.eaten)} kcal`} · burn ~{Math.round(e.burnDay)} today{e.exercise ? ` incl. ${Math.round(e.exercise)} exercise` : ''} (est.)
+          {/* one clear sentence: where today ends up, and why */}
+          <T v="h2">
+            You'll end today{' '}
+            <T v="h2" color={e.tonight < 0 ? c.good : c.carbs}>{Math.abs(Math.round(e.tonight))} kcal {e.tonight < 0 ? 'under' : 'over'}</T>
+            {' '}what you burn
           </T>
+          <T v="small">
+            {e.tonight < 0 ? `≈ ${(-e.tonight / 7700 * 1000).toFixed(0)} g of fat lost today` : 'Surplus: fuels muscle gain, but adds weight'}
+            {e.eaten < e.target ? `, if you eat your ${e.target.toLocaleString()} kcal target` : ''}
+          </T>
+          <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
+            <View><T v="small">YOU BURN</T><T v="h3">~{Math.round(e.burnDay).toLocaleString()}</T></View>
+            <View><T v="small">{e.eaten < e.target ? 'YOU PLAN TO EAT' : 'YOU ATE'}</T><T v="h3">{Math.round(Math.max(e.eaten, e.target)).toLocaleString()}</T></View>
+            <View style={{ alignItems: 'flex-end' }}><T v="small">RIGHT NOW</T><T v="h3">{e.soFar < 0 ? '−' : '+'}{Math.abs(Math.round(e.soFar))}</T></View>
+          </Row>
+          <Pressable onPress={() => setShowBurn(!showBurn)} hitSlop={6}>
+            <T v="small" color={c.accent}>{showBurn ? 'Hide' : 'Where does ~' + Math.round(e.burnDay).toLocaleString() + ' kcal burn come from?'}</T>
+          </Pressable>
+          {showBurn && (
+            <View style={{ gap: 2 }}>
+              <Row style={{ justifyContent: 'space-between' }}><T v="small">Resting (heart, brain, organs, breathing)</T><T v="small">{Math.round(e.rest)}</T></Row>
+              <Row style={{ justifyContent: 'space-between' }}><T v="small">Daily movement ({e.activityLabel.toLowerCase()})</T><T v="small">+{Math.round(e.movement)}</T></Row>
+              <Row style={{ justifyContent: 'space-between' }}><T v="small">Training logged today</T><T v="small">+{Math.round(e.exercise)}</T></Row>
+              <T v="small" color={c.muted}>Estimate (Mifflin-St Jeor). Your weight trend over 2-3 weeks shows if it fits you.</T>
+            </View>
+          )}
         </Card>
       ) : (
         <Card onPress={() => router.push('/onboarding')}><T v="h3">Finish your profile</T><T v="muted">Add height, age and weight to see your daily deficit and forecast.</T></Card>
