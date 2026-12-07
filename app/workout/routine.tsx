@@ -82,7 +82,7 @@ export default function RoutineEditor() {
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <T v="h3">Exercises</T>
-            <Badge variant="secondary">{`${items.length} exercises · ${totalSets} sets`}</Badge>
+            <Badge variant="secondary">{`${items.length} exercise${items.length === 1 ? "" : "s"} · ${totalSets} set${totalSets === 1 ? "" : "s"}`}</Badge>
           </View>
           {items.map((x, i) => (
             <Card key={`${x.exercise_id}-${i}`} variant="outline">
