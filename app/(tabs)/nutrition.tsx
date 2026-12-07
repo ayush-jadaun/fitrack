@@ -8,17 +8,24 @@ import {
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Bar, Btn, Icon, Item, Row, Screen, Section, T } from '@/components/ui';
+import { Bar, Btn, Card, Icon, Row, Screen, T } from '@/components/ui';
+import { Ring } from '@/components/charts';
 import { num } from '@/utils/units';
 import { MICROS, sumMicros } from '@/features/nutrition/micros';
 
-function MicrosSection({ logs }: { logs: Awaited<ReturnType<typeof dayLogs>> }) {
+function MicrosCard({ logs }: { logs: Awaited<ReturnType<typeof dayLogs>> }) {
   const c = useColors();
   const { goals, profile } = useSettings();
   const [open, setOpen] = useState(false);
   const { totals, coverage } = sumMicros(logs);
   return (
-    <Section title="Micronutrients" right={<Pressable hitSlop={10} onPress={() => setOpen(!open)}><Icon name={open ? 'chevron-up' : 'chevron-down'} color={c.muted} /></Pressable>}>
+    <Card>
+      <Pressable onPress={() => setOpen(!open)}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Row gap={8}><Icon name="leaf-outline" color={c.good} size={18} /><T v="h3">Micronutrients</T></Row>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} color={c.muted} />
+        </Row>
+      </Pressable>
       {open && MICROS.map((m) => {
         const target = m.target(profile.sex, goals.kcal);
         const v = totals[m.k] ?? 0;
@@ -27,8 +34,8 @@ function MicrosSection({ logs }: { logs: Awaited<ReturnType<typeof dayLogs>> }) 
         return (
           <View key={m.k} style={{ gap: 3 }}>
             <Row style={{ justifyContent: 'space-between' }}>
-              <T v="muted">{m.label}{m.limit ? ' (limit)' : ''}</T>
-              <T v="muted" color={over ? c.danger : undefined}>
+              <T v="small">{m.label}{m.limit ? ' (limit)' : ''}</T>
+              <T v="small" color={over ? c.danger : undefined}>
                 {cov > 0 ? `${v < 10 ? v.toFixed(1) : Math.round(v)} / ${target} ${m.unit}` : 'no data'}{cov > 0 && cov < 0.95 ? ` · ${Math.round(cov * 100)}% known` : ''}
               </T>
             </Row>
@@ -36,12 +43,14 @@ function MicrosSection({ logs }: { logs: Awaited<ReturnType<typeof dayLogs>> }) 
           </View>
         );
       })}
-      {open && <T v="small">"% known" = share of today's calories from foods with that nutrient recorded. Add micros to custom foods from their labels.</T>}
-    </Section>
+      {open && <T v="small">"% known" = share of today's calories from foods with that nutrient recorded.</T>}
+    </Card>
   );
 }
 
-const MEAL_ICON ={ breakfast: 'sunny-outline', lunch: 'restaurant-outline', snacks: 'cafe-outline', dinner: 'moon-outline' } as const;
+const MEAL_ICON = { breakfast: 'sunny', lunch: 'restaurant', snacks: 'cafe', dinner: 'moon' } as const;
+// suggested share of the daily calorie target per meal
+const MEAL_SHARE: Record<Meal, number> = { breakfast: 0.25, lunch: 0.35, snacks: 0.1, dinner: 0.3 };
 const title = (m: string) => m[0].toUpperCase() + m.slice(1);
 
 export default function Nutrition() {
@@ -52,6 +61,7 @@ export default function Nutrition() {
   const { data, reload } = useQuery(async () => ({ logs: await dayLogs(day), water: await waterTotal(day) }), [day]);
   const logs = data?.logs ?? [];
   const tot = sumMacros(logs.map((l) => l.m));
+  const mealColor: Record<Meal, string> = { breakfast: c.carbs, lunch: c.accent, snacks: c.fat, dinner: c.protein };
 
   const mealMenu = (meal: Meal) => Alert.alert(title(meal), undefined, [
     { text: `Copy yesterday's ${meal}`, onPress: async () => {
@@ -61,17 +71,18 @@ export default function Nutrition() {
     } },
     { text: 'Save as meal template', onPress: () => Alert.prompt
       ? Alert.prompt('Template name', undefined, (name) => name && saveMealAsTemplate(name, day, meal))
-      : saveMealAsTemplate(`${title(meal)} ${day}`, day, meal).then(() => Alert.alert('Saved', 'Rename it from the Add food screen later.')) },
+      : saveMealAsTemplate(`${title(meal)} ${day}`, day, meal).then(() => Alert.alert('Saved', 'Find it under Add food → templates.')) },
     { text: 'Cancel', style: 'cancel' },
   ]);
 
   const editLog = (id: string, name: string, grams: number) => Alert.prompt
     ? Alert.prompt(name, 'Grams', (v) => { const g = num(v ?? ''); if (g && g > 0) updateLogGrams(id, g).then(reload); }, 'plain-text', `${grams}`, 'decimal-pad')
-    : Alert.alert(name, `${grams} g`, [
+    : Alert.alert(name, `${Math.round(grams)} g`, [
       { text: '−25%', onPress: () => updateLogGrams(id, grams * 0.75).then(reload) },
       { text: '+25%', onPress: () => updateLogGrams(id, grams * 1.25).then(reload) },
       { text: 'Close', style: 'cancel' },
     ]);
+  const left = goals.kcal - tot.kcal;
 
   return (
     <Screen>
@@ -81,47 +92,69 @@ export default function Nutrition() {
         <Pressable hitSlop={12} disabled={offset === 0} onPress={() => setOffset(offset - 1)}><Icon name="chevron-forward" color={offset === 0 ? c.border : c.text} /></Pressable>
       </Row>
 
-      <View style={{ alignItems: 'center' }}>
-        <T v="big" color={tot.kcal > goals.kcal ? c.danger : c.text}>{Math.round(goals.kcal - tot.kcal)}</T>
-        <T v="muted">kcal {tot.kcal > goals.kcal ? 'over' : 'remaining'} · {Math.round(tot.kcal)} eaten of {goals.kcal}</T>
-      </View>
-      <View style={{ gap: 8 }}>
-        {([['Protein', tot.protein, goals.protein, c.protein], ['Carbs', tot.carbs, goals.carbs, c.carbs], ['Fat', tot.fat, goals.fat, c.fat], ['Fibre', tot.fibre, goals.fibre, c.good]] as const).map(([l, v, g, col]) => (
-          <View key={l} style={{ gap: 4 }}>
-            <Row style={{ justifyContent: 'space-between' }}><T v="muted">{l}</T><T v="muted">{Math.round(v)} / {g} g</T></Row>
-            <Bar value={v} max={g} color={col} />
-          </View>
-        ))}
-      </View>
-
-      <Section title="Water" right={<T v="muted">{Math.round(data?.water ?? 0)} / {goals.waterMl} ml</T>}>
-        <Row>
-          {[250, 500, 750].map((ml) => <Btn key={ml} small kind="secondary" icon="water-outline" title={`${ml}`} onPress={() => addWater(ml, day).then(reload)} style={{ flex: 1 }} />)}
+      {/* summary: eaten / remaining / target (MacroFactor pattern) + macro bars */}
+      <Card>
+        <Row style={{ justifyContent: 'space-around' }}>
+          <View style={{ alignItems: 'center' }}><T v="h2">{Math.round(tot.kcal).toLocaleString()}</T><T v="small">Eaten</T></View>
+          <Ring value={tot.kcal} max={goals.kcal} size={96} stroke={9} label={`${Math.abs(Math.round(left))}`} sub={left >= 0 ? 'left' : 'over'} />
+          <View style={{ alignItems: 'center' }}><T v="h2">{goals.kcal.toLocaleString()}</T><T v="small">Target</T></View>
         </Row>
-      </Section>
+        <Row gap={10}>
+          {([['Protein', tot.protein, goals.protein, c.protein], ['Carbs', tot.carbs, goals.carbs, c.carbs], ['Fat', tot.fat, goals.fat, c.fat]] as const).map(([l, v, g, col]) => (
+            <View key={l} style={{ flex: 1, gap: 4 }}>
+              <T v="small">{l}</T>
+              <Bar value={v} max={g} color={col} />
+              <T v="small">{Math.round(v)}/{g} g</T>
+            </View>
+          ))}
+        </Row>
+      </Card>
 
       {MEALS.map((meal) => {
         const items = logs.filter((l) => l.meal === meal);
         const mt = sumMacros(items.map((i) => i.m));
+        const rec = Math.round(goals.kcal * MEAL_SHARE[meal]);
         return (
-          <Section key={meal} title={`${title(meal)} · ${Math.round(mt.kcal)} kcal · ${Math.round(mt.protein)} g P`}
-            right={<Row gap={14}>
-              <Pressable hitSlop={8} onPress={() => mealMenu(meal)}><Icon name="ellipsis-horizontal" color={c.muted} /></Pressable>
-              <Pressable hitSlop={8} onPress={() => router.push({ pathname: '/nutrition/add', params: { meal, day } })}><Icon name="add-circle" color={c.accent} size={24} /></Pressable>
-            </Row>}>
+          <Card key={meal}>
+            <Row>
+              <Ring value={mt.kcal} max={rec} size={46} stroke={5} color={mealColor[meal]} label="" />
+              <View style={{ position: 'absolute', left: 13, top: 13 }}><Icon name={MEAL_ICON[meal]} size={20} color={mealColor[meal]} /></View>
+              <Pressable style={{ flex: 1 }} onLongPress={() => mealMenu(meal)} onPress={() => items.length && mealMenu(meal)}>
+                <T v="h3">{title(meal)}</T>
+                <T v="small">{Math.round(mt.kcal)} / {rec} kcal{mt.protein ? ` · ${Math.round(mt.protein)} g protein` : ''}</T>
+              </Pressable>
+              <Pressable onPress={() => router.push({ pathname: '/nutrition/add', params: { meal, day } })} accessibilityLabel={`Add food to ${meal}`}
+                style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
+                <Icon name="add" size={24} color={c.accentText} />
+              </Pressable>
+            </Row>
             {items.map((l) => (
-              <Item key={l.log_id} icon={MEAL_ICON[meal]} title={l.name}
-                sub={`${Math.round(l.grams)} g · P ${l.m.protein.toFixed(1)} · C ${l.m.carbs.toFixed(1)} · F ${l.m.fat.toFixed(1)}`}
-                right={<T v="h3">{Math.round(l.m.kcal)}</T>}
-                onPress={() => editLog(l.log_id, l.name, l.grams)}
+              <Pressable key={l.log_id} onPress={() => editLog(l.log_id, l.name, l.grams)}
                 onLongPress={() => Alert.alert('Remove item?', l.name, [{ text: 'Cancel' }, { text: 'Remove', style: 'destructive', onPress: () => deleteLog(l.log_id).then(reload) }])}
-              />
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderColor: c.border, opacity: pressed ? 0.6 : 1 })}>
+                <View style={{ flex: 1 }}>
+                  <T numberOfLines={1}>{l.name}</T>
+                  <T v="small">{Math.round(l.grams)} g · P {l.m.protein.toFixed(0)} · C {l.m.carbs.toFixed(0)} · F {l.m.fat.toFixed(0)}</T>
+                </View>
+                <T v="h3">{Math.round(l.m.kcal)}</T>
+              </Pressable>
             ))}
-          </Section>
+          </Card>
         );
       })}
-      <MicrosSection logs={logs} />
-      <T v="small">Tap an item to change grams, hold to remove. ••• copies yesterday's meal or saves it as a template.</T>
+
+      <Card>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Row gap={6}><Icon name="water" color={c.protein} size={18} /><T v="h3">{((data?.water ?? 0) / 1000).toFixed(2)} L</T><T v="small">of {(goals.waterMl / 1000).toFixed(1)} L</T></Row>
+        </Row>
+        <Bar value={data?.water ?? 0} max={goals.waterMl} color={c.protein} />
+        <Row>
+          {[250, 500, 750].map((ml) => <Btn key={ml} small kind="secondary" icon="water-outline" title={`${ml}`} onPress={() => addWater(ml, day).then(reload)} style={{ flex: 1 }} />)}
+        </Row>
+      </Card>
+
+      <MicrosCard logs={logs} />
+      <T v="small" style={{ textAlign: 'center' }}>Tap a food to change grams · hold to remove · tap a meal for copy/template</T>
     </Screen>
   );
 }

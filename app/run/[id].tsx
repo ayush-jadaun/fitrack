@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { deleteRun, getRun, setRunNotes } from '@/database/repositories/runs';
+import { deleteRun, getRun, runPRs, setRunNotes } from '@/database/repositories/runs';
 import { loadRawPoints } from '@/features/running/tracker';
 import { processRun, prEligible } from '@/features/running/gps';
 import { exportGpx } from '@/features/running/gpx';
@@ -9,7 +9,7 @@ import { RouteMap } from '@/components/RouteMap';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Input, Row, Screen, Section, Stat, T } from '@/components/ui';
+import { Btn, Card, Icon, Input, Row, Screen, Section, Stat, T } from '@/components/ui';
 import { distUnitM, fmtDist, fmtDuration, fmtPace } from '@/utils/units';
 
 const MODE: Record<string, string> = { run: 'Run', walk: 'Walk', treadmill: 'Treadmill run', indoor_walk: 'Indoor walk' };
@@ -25,7 +25,12 @@ export default function RunDetail() {
     const raw = await loadRawPoints(id);
     // splits are recomputed from raw samples in the user's unit (km or mi)
     const s = raw.length ? processRun(raw, distUnitM(units)) : null;
-    return { run, splits: s?.splits ?? [], route: (run.route ? JSON.parse(run.route) : []) as [number, number][] };
+    // which records does this run currently hold?
+    const all = await runPRs();
+    const LABEL: Record<number, string> = { 1000: '1 km', 3000: '3 km', 5000: '5 km', 10000: '10 km', 21097.5: 'half marathon', 42195: 'marathon' };
+    const prs = Object.entries(all.efforts).filter(([, e]) => e.runId === id).map(([d]) => LABEL[Number(d)] ?? `${d} m`);
+    if (all.longest?.runId === id) prs.push('longest run');
+    return { run, prs, splits: s?.splits ?? [], route: (run.route ? JSON.parse(run.route) : []) as [number, number][] };
   }, [id, units.distance]);
 
   if (data === null) return <Screen><T v="muted">Activity not found.</T></Screen>;
@@ -33,28 +38,41 @@ export default function RunDetail() {
   const { run, splits, route } = data;
   const fastest = splits.length ? Math.min(...splits.filter((s) => s.distance_m > distUnitM(units) * 0.9).map((s) => s.pace)) : null;
 
+  const prs = data.prs;
   return (
     <Screen>
+      {/* map hero, then the headline number (Runna / Nike Run Club pattern) */}
+      {route.length > 1 && <RouteMap route={route} height={300} />}
       <View>
         <T v="h1">{MODE[run.mode] ?? run.mode}</T>
         <T v="muted">{new Date(run.start_time).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}</T>
       </View>
-      {route.length > 1 && <RouteMap route={route} />}
-      <Row style={{ flexWrap: 'wrap' }}>
-        <Stat label="Distance" value={fmtDist(run.distance_m, units)} />
-        <Stat label="Time" value={fmtDuration(run.duration_s)} />
-        <Stat label="Avg pace" value={fmtPace(run.avg_pace, units)} />
-      </Row>
-      <Row style={{ flexWrap: 'wrap' }}>
-        <Stat label="Moving" value={fmtDuration(run.moving_s)} />
-        <Stat label="Elapsed" value={fmtDuration(run.end_time ? (run.end_time - run.start_time) / 1000 : null)} />
-        <Stat label="Best pace" value={fmtPace(run.best_pace, units)} />
-      </Row>
-      <Row style={{ flexWrap: 'wrap' }}>
-        <Stat label="Avg speed" value={run.moving_s && run.distance_m ? `${((run.distance_m / run.moving_s) * 3.6 * (units.distance === 'mi' ? 0.621371 : 1)).toFixed(1)} ${units.distance}/h` : '—'} />
-        <Stat label="Elev gain" value={run.elev_gain_m != null ? `${Math.round(run.elev_gain_m)} m` : 'n/a'} sub={run.elev_gain_m == null && route.length ? 'GPS altitude unreliable' : undefined} />
-        <Stat label="Calories" value={`${Math.round(run.calories ?? 0)}`} sub="estimated" />
-      </Row>
+      <View>
+        <T v="huge">{((run.distance_m ?? 0) / distUnitM(units)).toFixed(2)}</T>
+        <T v="muted">{units.distance === 'km' ? 'Kilometres' : 'Miles'}</T>
+      </View>
+      {prs.length > 0 && (
+        <Card accent style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Icon name="trophy" color={c.warn} size={26} />
+          <View style={{ flex: 1 }}>
+            <T v="h3">Personal record!</T>
+            <T v="small">Fastest {prs.join(', ')} so far</T>
+          </View>
+        </Card>
+      )}
+      <Card>
+        <Row style={{ flexWrap: 'wrap' }}>
+          <Stat label="Time" value={fmtDuration(run.duration_s)} />
+          <Stat label="Avg pace" value={fmtPace(run.avg_pace, units).split(' ')[0]} sub={`/${units.distance}`} />
+          <Stat label="Calories" value={`${Math.round(run.calories ?? 0)}`} sub="est." />
+        </Row>
+        <Row style={{ flexWrap: 'wrap', marginTop: 8 }}>
+          <Stat label="Best pace" value={fmtPace(run.best_pace, units).split(' ')[0]} sub={`/${units.distance}`} />
+          <Stat label="Elev gain" value={run.elev_gain_m != null ? `${Math.round(run.elev_gain_m)} m` : '—'} sub={run.elev_gain_m == null && route.length ? 'GPS unreliable' : undefined} />
+          <Stat label="Moving" value={fmtDuration(run.moving_s)} sub={`elapsed ${fmtDuration(run.end_time ? (run.end_time - run.start_time) / 1000 : null)}`} />
+        </Row>
+      </Card>
+      <Btn title="Share run" icon="share-social" onPress={() => router.push({ pathname: '/run/card', params: { id: run.id } })} style={{ paddingVertical: 16 }} />
       {run.gps_quality != null && (
         <T v="small">GPS quality {Math.round(run.gps_quality * 100)}%{prEligible(run) ? '' : ' · not counted for records'}</T>
       )}
@@ -86,7 +104,6 @@ export default function RunDetail() {
         />
       </Section>
 
-      <Btn title="Create share card" icon="image-outline" onPress={() => router.push({ pathname: '/run/card', params: { id: run.id } })} />
       <Row>
         {route.length > 1 && <Btn title="Export GPX" icon="share-outline" kind="secondary" onPress={() => exportGpx(run).catch((e) => Alert.alert('Export failed', String(e)))} style={{ flex: 1 }} />}
         <Btn title="Delete" icon="trash-outline" kind="ghost" onPress={() => Alert.alert('Delete activity?', 'This cannot be undone.', [

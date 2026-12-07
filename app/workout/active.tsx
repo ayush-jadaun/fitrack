@@ -9,7 +9,7 @@ import {
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Icon, Input, Row, Screen, T } from '@/components/ui';
+import { Btn, Card, Icon, Input, Row, Screen, T } from '@/components/ui';
 import { fmtDuration, num, round, weightIn, weightOut } from '@/utils/units';
 
 const TYPES: SetType[] = ['working', 'warmup', 'drop', 'failure'];
@@ -17,7 +17,10 @@ const TYPE_LABEL: Record<SetType, string> = { working: '', warmup: 'W', drop: 'D
 
 type Detail = NonNullable<Awaited<ReturnType<typeof workoutDetail>>>;
 
-function SetRow({ s, idx, onDone, onChanged }: { s: WSet; idx: number; onDone: (s: WSet) => void; onChanged: () => void }) {
+// column widths shared by the header and every set row so they line up like a table (Hevy pattern)
+const COL = { set: 34, prev: 74, check: 44 };
+
+function SetRow({ s, idx, prev, onDone, onChanged }: { s: WSet; idx: number; prev?: WSet; onDone: (s: WSet) => void; onChanged: () => void }) {
   const c = useColors();
   const units = useSettings((x) => x.units);
   const [w, setW] = useState(s.weight_kg ? `${round(weightOut(s.weight_kg, units), 2)}` : '');
@@ -27,7 +30,7 @@ function SetRow({ s, idx, onDone, onChanged }: { s: WSet; idx: number; onDone: (
   const typeCol = { working: c.text, warmup: c.warn, drop: c.protein, failure: c.danger }[s.set_type];
 
   return (
-    <Row gap={8} style={{ paddingVertical: 4, opacity: done ? 0.75 : 1 }}>
+    <Row gap={8} style={{ paddingVertical: 5, paddingHorizontal: 6, marginHorizontal: -6, borderRadius: 10, backgroundColor: done ? `${c.good}22` : 'transparent' }}>
       <Pressable
         onPress={() => updateSet(s.id, { set_type: TYPES[(TYPES.indexOf(s.set_type) + 1) % TYPES.length] }).then(onChanged)}
         onLongPress={() => Alert.alert('Delete set?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteSet(s).then(onChanged) }])}
@@ -36,9 +39,16 @@ function SetRow({ s, idx, onDone, onChanged }: { s: WSet; idx: number; onDone: (
       >
         <T v="h3" color={typeCol}>{TYPE_LABEL[s.set_type] || idx}</T>
       </Pressable>
+      {/* last session's set at the same position: tap to copy it in */}
+      <Pressable style={{ width: COL.prev }} disabled={!prev} onPress={() => {
+        if (!prev) return;
+        setW(`${round(weightOut(prev.weight_kg, units), 2)}`); setR(`${prev.reps}`);
+        updateSet(s.id, { weight_kg: prev.weight_kg, reps: prev.reps });
+      }}>
+        <T v="small" color={c.muted} style={{ textAlign: 'center' }}>{prev ? `${round(weightOut(prev.weight_kg, units), 1)}×${prev.reps}` : '—'}</T>
+      </Pressable>
       <TextInput value={w} onChangeText={setW} onEndEditing={persist} keyboardType="decimal-pad" placeholder={units.weight} placeholderTextColor={c.muted} selectTextOnFocus
         style={{ flex: 1, backgroundColor: c.surface, color: c.text, borderRadius: 8, padding: 8, fontSize: 17, textAlign: 'center', fontWeight: '600' }} />
-      <T v="muted">×</T>
       <TextInput value={r} onChangeText={setR} onEndEditing={persist} keyboardType="number-pad" placeholder="reps" placeholderTextColor={c.muted} selectTextOnFocus
         style={{ flex: 1, backgroundColor: c.surface, color: c.text, borderRadius: 8, padding: 8, fontSize: 17, textAlign: 'center', fontWeight: '600' }} />
       <Pressable
@@ -62,30 +72,39 @@ function ExerciseBlock({ ex, onChanged, onRest }: { ex: WExercise; onChanged: ()
   const [prev, setPrev] = useState<WSet[]>([]);
   useEffect(() => { getActiveWorkout().then((w) => previousSets(ex.exercise_id, w?.id).then(setPrev)); }, [ex.exercise_id]);
   const prevWork = prev.filter((p) => p.set_type !== 'warmup');
-  const prevText = prevWork.length
-    ? prevWork.map((p) => `${round(weightOut(p.weight_kg, units), 1)}×${p.reps}`).join(', ')
-    : 'No previous data';
+  const done = ex.sets.filter((s) => s.completed).length;
 
   return (
-    <View style={{ gap: 6, paddingVertical: 8 }}>
+    <Card style={{ gap: 6 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Pressable onPress={() => router.push({ pathname: '/workout/exercise', params: { id: ex.exercise_id } })} style={{ flex: 1 }}>
           <T v="h2" color={c.accent}>{ex.name}</T>
+          <T v="small">{done}/{ex.sets.length} sets done · rest {Math.round(ex.rest_s / 60 * 10) / 10} min</T>
         </Pressable>
         <Pressable hitSlop={10} onPress={() => Alert.alert(`Remove ${ex.name}?`, 'Its sets in this workout will be deleted.', [
           { text: 'Cancel' }, { text: 'Remove', style: 'destructive', onPress: () => removeWorkoutExercise(ex.id).then(onChanged) },
         ])}><Icon name="ellipsis-horizontal" color={c.muted} /></Pressable>
       </Row>
-      <T v="small">PREVIOUS ({units.weight}): {prevText}</T>
-      {ex.sets.map((s, i) => (
-        <SetRow key={s.id} s={s} idx={ex.sets.slice(0, i + 1).filter((x) => x.set_type !== 'warmup').length} onChanged={onChanged} onDone={() => onRest(ex.rest_s)} />
-      ))}
+      <Row gap={8} style={{ marginTop: 4 }}>
+        <T v="small" style={{ width: COL.set, textAlign: 'center' }}>SET</T>
+        <T v="small" style={{ width: COL.prev, textAlign: 'center' }}>PREVIOUS</T>
+        <T v="small" style={{ flex: 1, textAlign: 'center' }}>{units.weight.toUpperCase()}</T>
+        <T v="small" style={{ flex: 1, textAlign: 'center' }}>REPS</T>
+        <View style={{ width: COL.check, alignItems: 'center' }}><Icon name="checkmark" size={14} color={c.muted} /></View>
+      </Row>
+      {ex.sets.map((s, i) => {
+        const workIdx = ex.sets.slice(0, i + 1).filter((x) => x.set_type !== 'warmup').length;
+        return (
+          <SetRow key={s.id} s={s} idx={workIdx} prev={s.set_type === 'warmup' ? undefined : prevWork[workIdx - 1]}
+            onChanged={onChanged} onDone={() => onRest(ex.rest_s)} />
+        );
+      })}
       <Btn small kind="secondary" icon="add" title="Add set" onPress={() => {
         const last = ex.sets[ex.sets.length - 1];
         const p = prevWork[ex.sets.length];
         addSet(ex.id, ex.sets.length + 1, last?.weight_kg ?? p?.weight_kg ?? 0, last?.reps ?? p?.reps ?? 10, 'working').then(onChanged);
       }} />
-    </View>
+    </Card>
   );
 }
 
