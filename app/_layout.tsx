@@ -2,6 +2,8 @@ import '@/features/running/tracker'; // registers the background location task a
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { ThemeProvider as MateTheme } from '@native-mate/core';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { migrate } from '@/database/migrations';
 import { useSettings, getSettings } from '@/hooks/useSettings';
@@ -48,7 +50,16 @@ export default function RootLayout() {
 
   const isLight = c.bg === '#FFFFFF';
   const base = isLight ? DefaultTheme : DarkTheme;
+  // native-mate components themed with FitOS colours (lime on near-black / dark green on white)
+  const mate = { colors: {
+    background: c.bg, surface: c.surface, surfaceRaised: c.surface2, border: c.border, input: c.surface2,
+    primary: c.accent, onPrimary: c.accentText, ring: c.accent, foreground: c.text, onBackground: c.text, onSurface: c.text,
+    muted: c.muted, destructive: c.danger, onDestructive: '#FFFFFF', success: c.good, onSuccess: '#0A0A0B',
+    warning: c.warn, onWarning: '#0A0A0B', info: c.protein, onInfo: '#0A0A0B', overlay: '#000000AA',
+  } };
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+    <MateTheme preset="zinc" forcedColorScheme={isLight ? 'light' : 'dark'} overrides={mate}>
     <ThemeProvider value={{ ...base, colors: { ...base.colors, background: c.bg, card: c.bg, text: c.text, border: c.border, primary: c.accent } }}>
       <StatusBar style={isLight ? 'dark' : 'light'} />
       <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, contentStyle: { backgroundColor: c.bg } }}>
@@ -76,5 +87,7 @@ export default function RootLayout() {
         <Stack.Screen name="body/index" options={{ title: 'Body' }} />
       </Stack>
     </ThemeProvider>
+    </MateTheme>
+    </GestureHandlerRootView>
   );
 }

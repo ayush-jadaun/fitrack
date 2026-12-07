@@ -4,6 +4,8 @@ import {
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import { Button as NmButton } from './nm/button';
+import { Input as NmInput } from './nm/input';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 export const Icon = ({ name, size = 20, color }: { name: IconName; size?: number; color?: string }) => {
@@ -44,40 +46,30 @@ export function T({ v = 'body', color, style, children, numberOfLines }: {
   return <Text numberOfLines={numberOfLines} style={[sizes[v], { color: col }, style as TextStyle]}>{children}</Text>;
 }
 
+/** FitOS button API, rendered by native-mate Button (press animation, haptics, theming). */
 export function Btn({ title, onPress, kind = 'primary', disabled, style, small, icon }: {
   title: string; icon?: IconName; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger' | 'ghost'; disabled?: boolean; style?: ViewStyle; small?: boolean;
 }) {
   const c = useColors();
-  const bg = { primary: c.accent, secondary: c.surface2, danger: c.danger, ghost: 'transparent' }[kind];
+  // secondary -> outline: native-mate's secondary fill equals our card surface and would vanish inside cards
+  const variant = ({ primary: 'default', secondary: 'outline', danger: 'destructive', ghost: 'ghost' } as const)[kind];
   const fg = { primary: c.accentText, secondary: c.text, danger: '#fff', ghost: c.accent }[kind];
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [{
-        backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.75 : 1,
-        paddingVertical: small ? 8 : 14, paddingHorizontal: small ? 12 : 18, borderRadius: 12, alignItems: 'center',
-        flexDirection: 'row', justifyContent: 'center', gap: 6,
-      }, style]}
-    >
-      {icon ? <Ionicons name={icon} size={small ? 16 : 18} color={fg} /> : null}
-      <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16 }}>{title}</Text>
-    </Pressable>
+    <NmButton variant={variant} size={small ? 'sm' : 'lg'} disabled={disabled} onPress={onPress} style={style}
+      color={kind === 'ghost' ? c.accent : undefined}
+      iconLeft={icon ? <Ionicons name={icon} size={small ? 16 : 18} color={fg} /> : undefined}
+      accessibilityLabel={title || undefined}>
+      {title || undefined}
+    </NmButton>
   );
 }
 
+/** FitOS input API, rendered by native-mate Input (focus ring, clear, theming). Shares a Row evenly. */
 export function Input(props: TextInputProps & { label?: string }) {
-  const c = useColors();
   const { label, style, ...rest } = props;
   return (
-    <View style={{ gap: 4, flexGrow: 1, flexBasis: 0 }}>
-      {label ? <T v="small">{label.toUpperCase()}</T> : null}
-      <TextInput
-        placeholderTextColor={c.muted}
-        {...rest}
-        style={[{ backgroundColor: c.surface2, color: c.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, borderWidth: 1, borderColor: c.border }, style]}
-      />
+    <View style={[{ flexGrow: 1, flexBasis: 0 }, style as ViewStyle]}>
+      <NmInput label={label} {...rest} />
     </View>
   );
 }

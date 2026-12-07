@@ -1,31 +1,34 @@
 import { useEffect, useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { Dimensions, Pressable, ScrollView, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { addCustomExercise, listExercises, type Exercise } from '@/database/repositories/workouts';
 import { useColors } from './theme';
-import { Btn, Input, Item, Row, Segmented, T } from './ui';
+import { T } from './ui';
+import { Sheet } from './nm/sheet';
+import { Tabs } from './nm/tabs';
+import { Input } from './nm/input';
+import { Tag } from './nm/tag';
+import { Select } from './nm/select';
+import { Button } from './nm/button';
+import { EmptyState } from './nm/empty-state';
 
 export const CATEGORIES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Glutes', 'Core', 'Full body'];
 export const EQUIPMENT = ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Bodyweight', 'Resistance bands'];
+const ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
+  Barbell: 'barbell', Dumbbell: 'barbell-outline', Cable: 'git-pull-request-outline', Machine: 'cog-outline',
+  Bodyweight: 'body-outline', 'Resistance bands': 'pulse-outline',
+};
 
-function Chips({ items, value, onChange }: { items: string[]; value: string; onChange: (v: string) => void }) {
-  const c = useColors();
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-      {items.map((x) => (
-        <Btn key={x} small title={x} kind={value === x ? 'primary' : 'secondary'} onPress={() => onChange(value === x ? '' : x)}
-          style={{ backgroundColor: value === x ? c.accent : c.surface }} />
-      ))}
-    </ScrollView>
-  );
-}
-
+/** Bottom sheet to pick an exercise from the library or create a custom one. */
 export function ExercisePicker({ visible, onClose, onPick }: { visible: boolean; onClose: () => void; onPick: (e: Exercise) => void }) {
   const c = useColors();
+  const [tab, setTab] = useState('library');
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   const [list, setList] = useState<Exercise[]>([]);
-  const [mode, setMode] = useState<'pick' | 'new'>('pick');
-  const [nName, setNName] = useState(''); const [nCat, setNCat] = useState('Chest'); const [nEq, setNEq] = useState('Barbell');
+  const [nName, setNName] = useState('');
+  const [nCat, setNCat] = useState('Chest');
+  const [nEq, setNEq] = useState('Barbell');
 
   useEffect(() => { if (visible) listExercises(q, cat).then(setList); }, [q, cat, visible]);
 
@@ -33,38 +36,58 @@ export function ExercisePicker({ visible, onClose, onPick }: { visible: boolean;
     if (!nName.trim()) return;
     const id = await addCustomExercise({ name: nName.trim(), category: nCat, equipment: nEq });
     onPick({ id, name: nName.trim(), category: nCat, equipment: nEq, primary_muscles: '', secondary_muscles: '', instructions: '', is_custom: 1 });
-    setNName(''); setMode('pick');
+    setNName(''); setTab('library');
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: c.bg, padding: 16, gap: 12 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T v="h2">{mode === 'pick' ? 'Add exercise' : 'Custom exercise'}</T>
-          <Btn small kind="ghost" icon="close" title="Close" onPress={onClose} />
-        </Row>
-        <Segmented value={mode} onChange={setMode} options={[{ key: 'pick', label: 'Library' }, { key: 'new', label: 'Create custom' }]} />
-        {mode === 'pick' ? (
+    <Sheet visible={visible} onClose={onClose} title="Add exercise" height={Math.round(Dimensions.get('window').height * 0.88)}>
+      <View style={{ flex: 1, gap: 12 }}>
+        <Tabs variant="pill" activeKey={tab} onChange={setTab}
+          items={[{ key: 'library', label: 'Library' }, { key: 'create', label: 'Create custom' }]} />
+
+        {tab === 'library' ? (
           <>
-            <Input placeholder="Search exercises" value={q} onChangeText={setQ} autoFocus />
-            <View><Chips items={CATEGORIES} value={cat} onChange={setCat} /></View>
-            <ScrollView keyboardShouldPersistTaps="handled">
+            <Input value={q} onChangeText={setQ} placeholder="Search exercises" clearable onClear={() => setQ('')}
+              prefix={<Ionicons name="search" size={18} color={c.muted} />} />
+            <View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                <Tag label="All" selected={cat === ''} onPress={() => setCat('')} />
+                {CATEGORIES.map((x) => <Tag key={x} label={x} selected={cat === x} onPress={() => setCat(cat === x ? '' : x)} />)}
+              </ScrollView>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
               {list.map((e) => (
-                <Item key={e.id} icon="barbell-outline" title={e.name} sub={`${e.category} · ${e.equipment}${e.is_custom ? ' · custom' : ''}`}
-                  onPress={() => onPick(e)} right={<T color={c.accent}>Add</T>} />
+                <Pressable key={e.id} onPress={() => onPick(e)} style={({ pressed }) => ({
+                  flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.6 : 1,
+                  borderBottomWidth: 1, borderColor: c.border,
+                })}>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: `${c.accent}1F`, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={ICON[e.equipment] ?? 'barbell-outline'} size={20} color={c.accent} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <T>{e.name}</T>
+                    <T v="small">{e.category} · {e.equipment}{e.is_custom ? ' · custom' : ''}</T>
+                  </View>
+                  <Ionicons name="add-circle" size={26} color={c.accent} />
+                </Pressable>
               ))}
-              {!list.length && <T v="muted">No match. Create a custom exercise instead.</T>}
+              {!list.length && (
+                <EmptyState variant="compact" icon={<Ionicons name="search-outline" size={28} color={c.muted} />}
+                  title="No match" description="Create it as a custom exercise."
+                  action={{ label: 'Create custom', onPress: () => { setNName(q); setTab('create'); } }} />
+              )}
             </ScrollView>
           </>
         ) : (
           <View style={{ gap: 12 }}>
-            <Input label="Name" value={nName} onChangeText={setNName} placeholder="e.g. Landmine Press" />
-            <T v="small">CATEGORY</T><View><Chips items={CATEGORIES} value={nCat} onChange={(v) => setNCat(v || nCat)} /></View>
-            <T v="small">EQUIPMENT</T><View><Chips items={EQUIPMENT} value={nEq} onChange={(v) => setNEq(v || nEq)} /></View>
-            <Btn title="Create and add" icon="add" onPress={create} disabled={!nName.trim()} />
+            <Input label="Exercise name" value={nName} onChangeText={setNName} placeholder="e.g. Landmine press" required />
+            <Select label="Muscle group" value={nCat} onChange={setNCat} options={CATEGORIES.map((x) => ({ label: x, value: x }))} />
+            <Select label="Equipment" value={nEq} onChange={setNEq} options={EQUIPMENT.map((x) => ({ label: x, value: x }))} />
+            <Button fullWidth size="lg" disabled={!nName.trim()} onPress={create}
+              iconLeft={<Ionicons name="add" size={20} color={c.accentText} />}>Create and add</Button>
           </View>
         )}
       </View>
-    </Modal>
+    </Sheet>
   );
 }
