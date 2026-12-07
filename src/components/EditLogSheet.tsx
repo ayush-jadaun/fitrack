@@ -70,13 +70,6 @@ export function EditLogSheet({ log, onClose }: { log: LogRow | null; onClose: (c
   ]);
   const again = async () => { await logAgain(log, meal, log.day ?? dayKey()); onClose(true); };
 
-  const Tile = ({ label, v, unit, color }: { label: string; v: number; unit: string; color?: string }) => (
-    <View style={{ flex: 1, backgroundColor: c.surface2, borderRadius: 12, padding: 10, alignItems: 'center' }}>
-      <T v="h2" color={color}>{unit === 'kcal' ? Math.round(v) : round1(v)}</T>
-      <T v="small">{label}</T>
-    </View>
-  );
-
   return (
     <Sheet visible onClose={() => onClose(false)} title={log.name} height={Math.round(Dimensions.get('window').height * 0.85)}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16, paddingBottom: 24 }}>
@@ -139,3 +132,13 @@ export function EditLogSheet({ log, onClose }: { log: LogRow | null; onClose: (c
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
+
+function Tile({ label, v, unit, color }: { label: string; v: number; unit: string; color?: string }) {
+  const c = useColors();
+  return (
+    <View style={{ flex: 1, backgroundColor: c.surface2, borderRadius: 12, padding: 10, alignItems: 'center' }}>
+      <T v="h2" color={color}>{unit === 'kcal' ? Math.round(v) : round1(v)}</T>
+      <T v="small">{label}</T>
+    </View>
+  );
+}

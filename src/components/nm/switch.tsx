@@ -44,7 +44,7 @@ export const Switch: React.FC<SwitchProps> = ({
   // safely close over it.
   const { sign } = useDirection()
   const cfg = sizeMap[size]
-  const activeColor = color ?? theme.colors.success
+  const activeColor = color ?? theme.colors.primary // FitOS: lime accent, not success green
   // The thumb rides the filled track, whose color is either a caller-supplied
   // accent or the success token — neither has a paired `on*` token, so the
   // legible foreground is computed from the fill itself.

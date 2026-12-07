@@ -42,6 +42,8 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -50,7 +52,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --no-warnings src/features/running/gps.test.ts && node --no-warnings src/database/schema.test.ts && node --no-warnings src/features/profile/targets.test.ts && node --no-warnings src/features/profile/forecast.test.ts"
+    "test": "node --no-warnings src/features/running/gps.test.ts && node --no-warnings src/database/schema.test.ts && node --no-warnings src/features/profile/targets.test.ts && node --no-warnings src/features/profile/forecast.test.ts",
+    "lint": "expo lint"
   },
   "private": true
 }

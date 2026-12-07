@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, Switch, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
+import { Switch } from '@/components/nm/switch';
 import { uuid } from '@/database/db';
 import { useSettings, type Settings } from '@/hooks/useSettings';
 import { requestNotificationPermission, rescheduleNotifications } from '@/services/notifications';

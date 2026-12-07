@@ -3,7 +3,11 @@ import { e1rm, exerciseHistory, exercisePRs, getExercise, sessionsSeries } from 
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Empty, Item, Row, Screen, Section, Stat, T } from '@/components/ui';
+import { CardSection, Row, Screen, Stat, T } from '@/components/ui';
+import { Badge } from '@/components/nm/badge';
+import { EmptyState } from '@/components/nm/empty-state';
+import { Ionicons } from '@expo/vector-icons';
+import { View } from 'react-native';
 import { LineChart } from '@/components/charts';
 import { round, weightOut } from '@/utils/units';
 
@@ -21,35 +25,56 @@ export default function ExerciseScreen() {
 
   return (
     <Screen>
-      <T v="h1">{ex.name}</T>
-      <T v="muted">{ex.category} · {ex.equipment}{ex.is_custom ? ' · custom' : ''}</T>
-      {ex.primary_muscles ? <T>Primary: {ex.primary_muscles}{ex.secondary_muscles ? `\nSecondary: ${ex.secondary_muscles}` : ''}</T> : null}
-      {ex.instructions ? <T v="muted">{ex.instructions}</T> : null}
+      <View style={{ gap: 8 }}>
+        <T v="h1">{ex.name}</T>
+        <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          <Badge>{ex.category}</Badge>
+          <Badge variant="secondary">{ex.equipment}</Badge>
+          {ex.is_custom ? <Badge variant="info" appearance="soft">custom</Badge> : null}
+        </Row>
+      </View>
+      {ex.primary_muscles || ex.instructions ? (
+        <CardSection title="How to" icon="information-circle-outline">
+          {ex.primary_muscles ? <T>Primary: {ex.primary_muscles}{ex.secondary_muscles ? `\nSecondary: ${ex.secondary_muscles}` : ''}</T> : null}
+          {ex.instructions ? <T v="muted">{ex.instructions}</T> : null}
+        </CardSection>
+      ) : null}
 
-      <Section title="Personal records">
-        {!prs.heaviest ? <Empty text="Log this exercise to see records." /> : (
-          <Row style={{ flexWrap: 'wrap' }}>
+      {!prs.heaviest ? (
+        <EmptyState icon={<Ionicons name="trophy-outline" size={36} color={c.accent} />} title="No records yet"
+          description="Log this exercise in a workout and your records and progress chart show up here." />
+      ) : (
+        <CardSection title="Personal records" icon="trophy-outline">
+          <Row style={{ flexWrap: 'wrap', rowGap: 12 }}>
             <Stat label="Heaviest" value={w(prs.heaviest.weight_kg)} sub={`× ${prs.heaviest.reps}`} color={c.accent} />
             <Stat label="Best e1RM" value={w(e1rm(prs.bestE1rm!.weight_kg, prs.bestE1rm!.reps))} sub={`${round(weightOut(prs.bestE1rm!.weight_kg, units), 1)} × ${prs.bestE1rm!.reps}`} />
+          </Row>
+          <Row style={{ flexWrap: 'wrap', rowGap: 12 }}>
             <Stat label="Most reps" value={`${prs.mostReps!.reps}`} sub={`@ ${w(prs.mostReps!.weight_kg)}`} />
             <Stat label="Best volume" value={w(prs.bestVolume?.v ?? 0)} sub="one session" />
           </Row>
-        )}
-      </Section>
-
-      {sessions.length > 1 && (
-        <Section title={`Estimated 1RM (${units.weight})`}>
-          <LineChart points={sessions.map((s) => ({ x: s.t, y: weightOut(s.e1rm, units) }))} />
-        </Section>
+        </CardSection>
       )}
 
-      <Section title="History (top set per session)">
-        {[...sessions].reverse().map((s) => (
-          <Item key={s.t} title={`${w(s.top.weight_kg)} × ${s.top.reps}`}
-            sub={`${new Date(s.t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} · volume ${w(s.volume)}`}
-            right={<T v="muted">e1RM {round(weightOut(s.e1rm, units), 1)}</T>} />
-        ))}
-      </Section>
+      {sessions.length > 1 && (
+        <CardSection title={`Estimated 1RM (${units.weight})`} icon="trending-up">
+          <LineChart points={sessions.map((s) => ({ x: s.t, y: weightOut(s.e1rm, units) }))} />
+        </CardSection>
+      )}
+
+      {sessions.length > 0 && (
+        <CardSection title="History" icon="time-outline" right={<T v="small">top set per session</T>}>
+          {[...sessions].reverse().map((s) => (
+            <Row key={s.t} style={{ paddingVertical: 8, borderTopWidth: 1, borderColor: c.border }}>
+              <View style={{ flex: 1 }}>
+                <T v="h3">{`${w(s.top.weight_kg)} × ${s.top.reps}`}</T>
+                <T v="small">{`${new Date(s.t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} · volume ${w(s.volume)}`}</T>
+              </View>
+              <Badge variant="secondary">{`e1RM ${round(weightOut(s.e1rm, units), 1)}`}</Badge>
+            </Row>
+          ))}
+        </CardSection>
+      )}
       <T v="small">e1RM uses the Epley formula (weight × (1 + reps/30)), capped at 12 reps.</T>
     </Screen>
   );

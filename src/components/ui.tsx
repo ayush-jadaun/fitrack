@@ -65,7 +65,7 @@ export function Btn({ title, onPress, kind = 'primary', disabled, style, small, 
 }
 
 /** FitOS input API, rendered by native-mate Input (focus ring, clear, theming). Shares a Row evenly. */
-export function Input(props: TextInputProps & { label?: string }) {
+export function Input(props: TextInputProps & { label?: string; suffixText?: string }) {
   const { label, style, ...rest } = props;
   return (
     <View style={[{ flexGrow: 1, flexBasis: 0 }, style as ViewStyle]}>

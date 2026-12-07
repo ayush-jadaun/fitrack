@@ -9,7 +9,9 @@ import { avgSince, trendChange, trendLine } from '@/features/body/trend';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Card, CardSection, Input, Item, Row, Screen, Segmented, Stat, T } from '@/components/ui';
+import { Btn, Card, CardSection, Icon, Input, Row, Screen, Segmented, Stat, T } from '@/components/ui';
+import { Tag } from '@/components/nm/tag';
+import { EmptyState } from '@/components/nm/empty-state';
 import { LineChart } from '@/components/charts';
 import { fmtWeight, lengthIn, lengthOut, num, round, weightIn, weightOut } from '@/utils/units';
 
@@ -96,7 +98,7 @@ export default function Body() {
 
           <CardSection title="Log weight" icon="scale" color={c.fat}>
             <Row>
-              <Input placeholder={`Weight (${units.weight})`} keyboardType="decimal-pad" value={val} onChangeText={setVal} />
+              <Input placeholder="0.0" suffixText={units.weight} keyboardType="decimal-pad" value={val} onChangeText={setVal} selectTextOnFocus />
               <Btn title="Save" icon="checkmark" onPress={() => save('weight', val, (n) => weightIn(n, units))} />
             </Row>
             <Input placeholder="Note (optional)" value={note} onChangeText={setNote} />
@@ -120,22 +122,31 @@ export default function Body() {
 
       {tab === 'tape' && (<>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {tapeTypes.map((t) => <Btn key={t} small kind={tapeType === t ? 'primary' : 'secondary'} title={labelOf(t)} onPress={() => setTapeType(t)} />)}
+          {tapeTypes.map((t) => <Tag key={t} label={labelOf(t)} selected={tapeType === t} onPress={() => setTapeType(t)} />)}
         </ScrollView>
-        <Row>
-          <Input placeholder={`${labelOf(tapeType)} (${units.length})`} keyboardType="decimal-pad" value={val} onChangeText={setVal} />
-          <Btn title="Log" icon="add" onPress={() => save(tapeType, val, (n) => lengthIn(n, units))} />
-        </Row>
-        {data.tape.length > 1 && <LineChart points={data.tape.map((p) => ({ x: p.recorded_at, y: lengthOut(p.value, units) }))} />}
-        {data.tape.length > 0 && (
-          <T v="muted">
-            Latest {round(lengthOut(data.tape[data.tape.length - 1].value, units), 1)} {units.length} · change {round(lengthOut(data.tape[data.tape.length - 1].value - data.tape[0].value, units), 1)} {units.length} since {new Date(data.tape[0].recorded_at).toLocaleDateString()}
-          </T>
+        <CardSection title={`Log ${labelOf(tapeType).toLowerCase()}`} icon="resize-outline">
+          <Row>
+            <Input placeholder="0.0" suffixText={units.length} keyboardType="decimal-pad" value={val} onChangeText={setVal} selectTextOnFocus />
+            <Btn title="Log" icon="add" onPress={() => save(tapeType, val, (n) => lengthIn(n, units))} />
+          </Row>
+        </CardSection>
+        {data.tape.length === 0 ? (
+          <EmptyState variant="compact" icon={<Icon name="resize-outline" size={28} color={c.muted} />} title={`No ${labelOf(tapeType).toLowerCase()} entries yet`}
+            description="Measure at the same spot, same time of day, relaxed. Once a week is plenty." />
+        ) : (
+          <CardSection title="History" icon="time-outline" color={c.muted}
+            right={<T v="small">{`${round(lengthOut(data.tape[data.tape.length - 1].value - data.tape[0].value, units), 1)} ${units.length} since ${new Date(data.tape[0].recorded_at).toLocaleDateString([], { day: 'numeric', month: 'short' })}`}</T>}>
+            {data.tape.length > 1 && <LineChart points={data.tape.map((p) => ({ x: p.recorded_at, y: lengthOut(p.value, units) }))} />}
+            {[...data.tape].reverse().slice(0, 20).map((m, i) => (
+              <Pressable key={m.id} onLongPress={() => Alert.alert('Delete entry?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteMeasurement(m.id).then(reload) }])}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderColor: c.border }}>
+                <T v="muted">{new Date(m.recorded_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</T>
+                <T v="h3">{`${round(lengthOut(m.value, units), 1)} ${units.length}`}</T>
+              </Pressable>
+            ))}
+            <T v="small">Hold an entry to delete it.</T>
+          </CardSection>
         )}
-        {[...data.tape].reverse().slice(0, 20).map((m) => (
-          <Item key={m.id} title={`${round(lengthOut(m.value, units), 1)} ${units.length}`} sub={new Date(m.recorded_at).toLocaleDateString()}
-            onLongPress={() => Alert.alert('Delete entry?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteMeasurement(m.id).then(reload) }])} />
-        ))}
         <CardSection title="Custom measurement" icon="add-circle-outline">
           <Row>
             <Input placeholder="Name, e.g. Calf" value={custom} onChangeText={setCustom} />
@@ -145,21 +156,33 @@ export default function Body() {
       </>)}
 
       {tab === 'comp' && (<>
-        <Row style={{ flexWrap: 'wrap' }}>
-          <Stat label="Body fat" value={data.bf != null ? `${data.bf}%` : '—'} sub="manual entry" />
-          <Stat label="Resting HR" value={data.rhr != null ? `${data.rhr} bpm` : '—'} sub="manual entry" />
-          <Stat label="Sleep" value={data.sleep != null ? `${data.sleep} h` : '—'} sub="manual entry" />
-          <Stat label="BMI" value={bmi ? bmi.toFixed(1) : '—'} sub={profile.heightCm ? 'calculated, not measured' : 'set height in Settings'} />
-        </Row>
-        {(['body_fat', 'resting_hr', 'sleep_h'] as const).map((t) => (
-          <CompRow key={t} type={t} onSave={(v) => save(t, v)} />
-        ))}
+        <Card>
+          <Row style={{ flexWrap: 'wrap', rowGap: 12 }}>
+            <Stat label="Body fat" value={data.bf != null ? `${data.bf}%` : '—'} sub="manual entry" />
+            <Stat label="Resting HR" value={data.rhr != null ? `${data.rhr} bpm` : '—'} sub="manual entry" color={c.danger} />
+          </Row>
+          <Row style={{ flexWrap: 'wrap', rowGap: 12 }}>
+            <Stat label="Sleep" value={data.sleep != null ? `${data.sleep} h` : '—'} sub="manual entry" color={c.protein} />
+            <Stat label="BMI" value={bmi ? bmi.toFixed(1) : '—'} sub={profile.heightCm ? 'calculated, not measured' : 'set height in Settings'} />
+          </Row>
+        </Card>
+        <CardSection title="Log a reading" icon="create-outline">
+          {(['body_fat', 'resting_hr', 'sleep_h'] as const).map((t) => (
+            <CompRow key={t} type={t} onSave={(v) => save(t, v)} />
+          ))}
+        </CardSection>
         <T v="small">Body-fat % is shown exactly as entered (scale, calipers, DEXA). FitOS never presents an estimate as a measurement.</T>
       </>)}
 
       {tab === 'photos' && (<>
-        <Row>{(['front', 'side', 'back'] as const).map((p) => <Btn key={p} small kind="secondary" icon="camera-outline" title={p} onPress={() => pickPhoto(p)} style={{ flex: 1 }} />)}</Row>
-        <T v="small">Photos are stored only inside FitOS on this device (and in your backups). Tap two photos to compare.</T>
+        <CardSection title="Add a photo" icon="camera-outline">
+          <Row gap={8}>{(['front', 'side', 'back'] as const).map((p) => <Btn key={p} small kind="secondary" icon="camera-outline" title={p[0].toUpperCase() + p.slice(1)} onPress={() => pickPhoto(p)} style={{ flex: 1 }} />)}</Row>
+          <T v="small">Stored only inside FitOS on this device (and in your backups). Tap two photos to compare.</T>
+        </CardSection>
+        {data.photos.length === 0 && (
+          <EmptyState icon={<Icon name="images-outline" size={36} color={c.accent} />} title="No progress photos yet"
+            description="Same light, same pose, every 2–4 weeks. Photos show changes the scale misses." />
+        )}
         {compare.length === 2 && (
           <Row gap={6}>
             {compare.map((p) => (
@@ -193,7 +216,7 @@ function CompRow({ type, onSave }: { type: string; onSave: (v: string) => Promis
   const unit = { body_fat: '%', resting_hr: 'bpm', sleep_h: 'h' }[type];
   return (
     <Row>
-      <Input placeholder={`${labelOf(type)} (${unit})`} keyboardType="decimal-pad" value={v} onChangeText={setV} />
+      <Input placeholder={labelOf(type)} suffixText={unit} keyboardType="decimal-pad" value={v} onChangeText={setV} selectTextOnFocus />
       <Btn small title="Log" icon="add" onPress={() => onSave(v).then(() => setV(''))} />
     </Row>
   );

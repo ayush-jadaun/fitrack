@@ -58,7 +58,7 @@ export default function RecipeBuilder() {
         <Input label="Dish name" value={name} onChangeText={setName} placeholder="e.g. Mom's rajma, egg bhurji" />
         <Row>
           <Input label="Servings" keyboardType="number-pad" value={servings} onChangeText={setServings} />
-          <Input label="Cooked weight g (optional)" keyboardType="decimal-pad" value={cooked} onChangeText={setCooked} placeholder="weigh the pan" />
+          <Input label="Cooked weight" suffixText="g" keyboardType="decimal-pad" value={cooked} onChangeText={setCooked} placeholder="optional" />
         </Row>
         <T v="small">Weighed the finished dish? Then you can log it by grams later (e.g. 180 g), which is the most accurate. Otherwise just use servings.</T>
       </Card>
