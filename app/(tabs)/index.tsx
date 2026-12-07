@@ -17,7 +17,7 @@ import { Bar, Btn, Card, Icon, Row, Screen, T } from '@/components/ui';
 import { LineChart, NetEnergyBar, Ring } from '@/components/charts';
 import { QuickAdd } from '@/components/QuickAdd';
 import { distOut, fmtDist, fmtWeight, round, weightOut } from '@/utils/units';
-import { proteinMet } from '@/features/analytics/summary';
+import { kcalMet, macroMet, proteinMet, waterMet } from '@/features/analytics/summary';
 
 async function loadToday() {
   const today = dayKey(), t0 = startOfDay(), ws = weekStart();
@@ -45,7 +45,7 @@ function MacroMini({ label, value, goal, color }: { label: string; value: number
     <Card style={{ flex: 1, padding: 12, alignItems: 'center', gap: 4 }}>
       <Ring value={value} max={goal} size={64} stroke={7} color={color} label={`${goal ? Math.round((value / goal) * 100) : 0}%`} />
       <T v="h3">{Math.round(value)}<T v="small">/{goal}g</T></T>
-      {label === 'Protein' && proteinMet(value, goal) && <T v="small" color={color}>✓ goal hit</T>}
+      {(label === 'Protein' ? proteinMet(value, goal) : macroMet(value, goal)) && <T v="small" color={color}>✓ goal hit</T>}
       <T v="small">{label}</T>
     </Card>
   );
@@ -93,7 +93,7 @@ export default function Dashboard() {
                 {left >= 0 ? `${Math.round(left).toLocaleString()} left` : `${Math.round(-left).toLocaleString()} over`}
               </T>
             </View>
-            <Ring value={d.m.kcal} max={goals.kcal} size={104} stroke={10} label={`${Math.round((d.m.kcal / goals.kcal) * 100)}%`} />
+            <Ring value={d.m.kcal} max={goals.kcal} size={104} stroke={10} label={kcalMet(d.m.kcal, goals.kcal) ? '✓' : `${Math.round((d.m.kcal / goals.kcal) * 100)}%`} sub={kcalMet(d.m.kcal, goals.kcal) ? 'goal hit' : undefined} />
           </Row>
         </Card>
 
@@ -153,7 +153,7 @@ export default function Dashboard() {
 
         <Card>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Row gap={6}><Icon name="water" color={c.protein} size={18} /><T v="h3">{(d.water / 1000).toFixed(2)} L</T><T v="small">of {(goals.waterMl / 1000).toFixed(1)} L</T></Row>
+            <Row gap={6}><Icon name="water" color={c.protein} size={18} /><T v="h3">{(d.water / 1000).toFixed(2)} L</T><T v="small">of {(goals.waterMl / 1000).toFixed(1)} L</T>{waterMet(d.water, goals.waterMl) && <T v="small" color={c.protein}>✓ goal hit</T>}</Row>
             <Row gap={4}>
               <Btn small kind="secondary" title="+250" onPress={() => addWater(250, today).then(reload)} />
               <Btn small kind="ghost" icon="arrow-undo-outline" title="" onPress={() => undoWater(today).then(reload)} />

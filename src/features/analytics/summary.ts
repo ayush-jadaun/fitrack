@@ -5,9 +5,15 @@ import { dailyTotals } from '@/database/repositories/nutrition';
 import { series } from '@/database/repositories/body';
 import type { Settings } from '@/hooks/useSettings';
 
-/** Protein goal counts as hit within 10 g: 137 g on a 144 g target is a good day. */
-export const PROTEIN_TOL_G = 10;
-export const proteinMet = (g: number, goal: number) => goal > 0 && g >= goal - PROTEIN_TOL_G;
+/**
+ * "Goal hit" is never an exact match. Macros: within 10 g (protein: 10 g short or any amount over;
+ * carbs/fat: ±10 g). Calories: ±10 %. Water: 90 % or more.
+ */
+export const MACRO_TOL_G = 10;
+export const proteinMet = (g: number, goal: number) => goal > 0 && g >= goal - MACRO_TOL_G;
+export const macroMet = (g: number, goal: number) => goal > 0 && Math.abs(g - goal) <= MACRO_TOL_G;
+export const kcalMet = (k: number, goal: number) => goal > 0 && Math.abs(k - goal) <= goal * 0.1;
+export const waterMet = (ml: number, goal: number) => goal > 0 && ml >= goal * 0.9;
 
 /** Monday 00:00 local of the week containing `t`. */
 export function weekStart(t = Date.now()) {
@@ -52,7 +58,7 @@ export async function periodSummary(from: number, to: number, goals: Settings['g
     avgKcal: avg(food.map((d) => d.kcal)),
     avgProtein: avg(food.map((d) => d.protein)),
     // calorie target "met" = within ±10 %; protein met = within 10 g of target (137 of 144 g counts)
-    kcalDaysMet: food.filter((d) => Math.abs(d.kcal - goals.kcal) <= goals.kcal * 0.1).length,
+    kcalDaysMet: food.filter((d) => kcalMet(d.kcal, goals.kcal)).length,
     proteinDaysMet: food.filter((d) => proteinMet(d.protein, goals.protein)).length,
     macroSplit: macroTotal ? { p: macroKcal.p / macroTotal, c: macroKcal.c / macroTotal, f: macroKcal.f / macroTotal } : null,
     avgWeight: avg(w.map((x) => x.value)),

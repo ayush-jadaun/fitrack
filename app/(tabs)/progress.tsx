@@ -85,7 +85,7 @@ export default function Progress() {
           <Stat label="Avg protein" value={cur.avgProtein == null ? '—' : `${Math.round(cur.avgProtein)} g`} sub={`target ${goals.protein} g`} />
         </Row>
         <Row style={{ flexWrap: 'wrap' }}>
-          <Stat label="Calorie target met" value={`${cur.kcalDaysMet}/${cur.loggedDays}`} sub="days within ±10%" />
+          <Stat label="Calorie target met" value={`${cur.kcalDaysMet}/${cur.loggedDays}`} sub="within ±10 %" />
           <Stat label="Protein target met" value={`${cur.proteinDaysMet}/${cur.loggedDays}`} sub="days" />
         </Row>
         {cur.macroSplit && (
