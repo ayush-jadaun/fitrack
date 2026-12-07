@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { useColors } from './theme';
 import { T } from './ui';
 
@@ -96,6 +96,35 @@ export function BarChart({ values, labels, height = 140, color, fmt = (n) => `${
               </G>
             );
           })}
+        </Svg>
+      )}
+    </View>
+  );
+}
+
+/** Bevel-style net energy bar: deficit (left, green) ... surplus (right, orange), with a marker. */
+export function NetEnergyBar({ value, range = 750 }: { value: number; range?: number }) {
+  const c = useColors();
+  const [w, setW] = useState(0);
+  const h = 10, pad = 8;
+  const x = w ? pad + ((Math.max(-range, Math.min(range, value)) + range) / (2 * range)) * (w - pad * 2) : 0;
+  return (
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: 40 }}>
+      {w > 0 && (
+        <Svg width={w} height={40}>
+          <Defs>
+            <LinearGradient id="ne" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor="#22C55E" />
+              <Stop offset="0.5" stopColor={c.surface2} />
+              <Stop offset="1" stopColor="#F97316" />
+            </LinearGradient>
+          </Defs>
+          <Rect x={pad} y={6} width={w - pad * 2} height={h} rx={h / 2} fill="url(#ne)" />
+          <Line x1={w / 2} x2={w / 2} y1={2} y2={20} stroke={c.muted} strokeWidth={1} />
+          <Circle cx={x} cy={6 + h / 2} r={9} fill={c.text} stroke={c.bg} strokeWidth={3} />
+          <SvgText x={pad} y={36} fill={c.muted} fontSize={10}>−{range}</SvgText>
+          <SvgText x={w / 2} y={36} fill={c.muted} fontSize={10} textAnchor="middle">0</SvgText>
+          <SvgText x={w - pad} y={36} fill={c.muted} fontSize={10} textAnchor="end">+{range}</SvgText>
         </Svg>
       )}
     </View>
