@@ -1,174 +1,260 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
+import Animated, { FadeInRight } from 'react-native-reanimated';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addMeasurement, latestValue } from '@/database/repositories/body';
 import { ACTIVITY, GOALS, RUN_GOALS, bmiCategory, computeTargets, type Activity, type Goal, type RunGoal } from '@/features/profile/targets';
+import { TRAINING_AGES, type TrainingAge } from '@/features/profile/forecast';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Icon, Input, Row, Screen, Segmented, Stat, T } from '@/components/ui';
+import { Btn, Card, Icon, Row, Screen, Segmented, T } from '@/components/ui';
 import { lengthIn, lengthOut, num, round, weightIn, weightOut } from '@/utils/units';
 
-function Choice({ title, sub, on, onPress }: { title: string; sub: string; on: boolean; onPress: () => void }) {
+type Step = 'goal' | 'sex' | 'age' | 'height' | 'weight' | 'activity' | 'gym' | 'trainingAge' | 'runs' | 'runGoal' | 'runKm' | 'results';
+
+function Choice({ title, sub, on, onPress }: { title: string; sub?: string; on: boolean; onPress: () => void }) {
   const c = useColors();
   return (
-    <Pressable onPress={onPress} style={{
-      padding: 14, borderRadius: 12, borderWidth: 2, gap: 2,
-      borderColor: on ? c.accent : c.border, backgroundColor: on ? c.surface2 : c.surface,
-    }}>
+    <Card onPress={onPress} accent={on} style={{ backgroundColor: on ? c.surface2 : c.surface }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <T v="h3">{title}</T>
         {on && <Icon name="checkmark-circle" color={c.accent} />}
       </Row>
-      <T v="muted">{sub}</T>
-    </Pressable>
+      {sub ? <T v="muted">{sub}</T> : null}
+    </Card>
   );
 }
 
-const STEPS = ['Goal', 'Body', 'Activity', 'Running', 'Targets'];
+/** Big centered number input for one value. */
+function BigNumber({ value, onChange, unit, placeholder }: { value: string; onChange: (v: string) => void; unit: string; placeholder: string }) {
+  const c = useColors();
+  return (
+    <Row gap={10} style={{ justifyContent: 'center', paddingVertical: 24 }}>
+      <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder={placeholder} placeholderTextColor={c.border} autoFocus
+        style={{ color: c.text, fontSize: 56, fontWeight: '800', minWidth: 120, textAlign: 'center', fontVariant: ['tabular-nums'] }} />
+      <T v="h2" color={c.muted}>{unit}</T>
+    </Row>
+  );
+}
 
 export default function Onboarding() {
   const c = useColors();
+  const insets = useSafeAreaInsets();
   const s = useSettings();
   const { units, profile } = s;
-  const [step, setStep] = useState(0);
   const [goal, setGoal] = useState<Goal>(profile.goal);
-  const [activity, setActivity] = useState<Activity>(profile.activity);
-  const [runGoal, setRunGoal] = useState<RunGoal>(profile.runGoal);
   const [sex, setSex] = useState(profile.sex);
   const [age, setAge] = useState(profile.birthYear ? `${new Date().getFullYear() - profile.birthYear}` : '');
   const [height, setHeight] = useState(profile.heightCm ? `${round(lengthOut(profile.heightCm, units), 1)}` : '');
   const [weight, setWeight] = useState('');
-  const [gym, setGym] = useState(`${s.goals.weeklyGym}`);
-  const [runKm, setRunKm] = useState(`${s.goals.weeklyRunKm}`);
+  const [activity, setActivity] = useState<Activity>(profile.activity);
+  const [gym, setGym] = useState(s.goals.weeklyGym);
+  const [trainingAge, setTrainingAge] = useState<TrainingAge>(profile.trainingAge);
+  const [runs, setRuns] = useState(profile.runGoal !== 'none');
+  const [runGoal, setRunGoal] = useState<RunGoal>(profile.runGoal === 'none' ? 'general' : profile.runGoal);
+  const [runKm, setRunKm] = useState(`${s.goals.weeklyRunKm || 12}`);
   const [edit, setEdit] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const [showHow, setShowHow] = useState(false);
 
   useEffect(() => { latestValue('weight').then((w) => w && setWeight(`${round(weightOut(w, units), 1)}`)); }, [units]);
 
-  const ageN = num(age), hCm = num(height) != null ? lengthIn(num(height)!, units) : null, wKg = num(weight) != null ? weightIn(num(weight)!, units) : null;
-  const bodyOk = ageN != null && ageN >= 13 && ageN <= 100 && hCm != null && hCm > 100 && hCm < 250 && wKg != null && wKg > 25 && wKg < 350;
-  const t = bodyOk ? computeTargets({
-    sex, age: ageN!, heightCm: hCm!, weightKg: wKg!, activity, goal,
-    gymPerWeek: Math.max(0, Math.min(14, Math.round(num(gym) ?? 0))), runKmPerWeek: Math.max(0, num(runKm) ?? 0),
-  }) : null;
+  // the flow skips questions that don't apply
+  const steps: Step[] = ['goal', 'sex', 'age', 'height', 'weight', 'activity', 'gym',
+    ...(gym > 0 ? ['trainingAge' as const] : []), 'runs', ...(runs ? ['runGoal' as const, 'runKm' as const] : []), 'results'];
+  const [i, setI] = useState(0);
+  const step = steps[Math.min(i, steps.length - 1)];
+  const next = () => setI((x) => Math.min(x + 1, steps.length - 1));
+  const back = () => (i === 0 ? router.back() : setI(i - 1));
+  const pick = (fn: () => void) => () => { fn(); setTimeout(next, 180); }; // tap a choice -> auto advance
 
-  // final values: user's manual edits override the recommendation
-  const FIELDS = t ? ([
-    ['kcal', 'Calories', 'kcal', t.kcal],
-    ['protein', 'Protein', 'g', t.protein],
-    ['carbs', 'Carbs', 'g', t.carbs],
-    ['fat', 'Fat', 'g', t.fat],
-    ['fibre', 'Fibre', 'g', t.fibre],
-    ['waterMl', 'Water', 'ml', t.waterMl],
-    ['steps', 'Steps', '/day', t.steps],
-    ['weeklyGym', 'Gym sessions', '/week', t.weeklyGym],
-    ['weeklyRunKm', 'Running', 'km/week', t.weeklyRunKm],
-  ] as const) : [];
-  const finalVal = (k: string, rec: number) => (edit[k] != null && num(edit[k]) != null ? num(edit[k])! : rec);
+  const ageN = num(age), hCm = num(height) != null ? lengthIn(num(height)!, units) : null, wKg = num(weight) != null ? weightIn(num(weight)!, units) : null;
+  const valid: Partial<Record<Step, boolean>> = {
+    age: ageN != null && ageN >= 13 && ageN <= 100,
+    height: hCm != null && hCm > 100 && hCm < 250,
+    weight: wKg != null && wKg > 25 && wKg < 350,
+    runKm: num(runKm) != null && num(runKm)! >= 0,
+  };
+  const runKmN = runs ? Math.max(0, num(runKm) ?? 0) : 0;
+  const t = valid.age && valid.height && valid.weight
+    ? computeTargets({ sex, age: ageN!, heightCm: hCm!, weightKg: wKg!, activity, goal, gymPerWeek: gym, runKmPerWeek: runKmN })
+    : null;
+
+  const val = (k: string, rec: number) => (edit[k] != null && num(edit[k]) != null ? num(edit[k])! : rec);
+  const kcal = t ? val('kcal', t.kcal) : 0;
+  const balance = t ? kcal - t.tdee : 0; // follows the user's edited calories
 
   async function save() {
     if (!t) return;
-    const goals = { ...s.goals };
-    for (const [k, , , rec] of FIELDS) (goals as Record<string, number>)[k] = finalVal(k, rec);
     await s.update({
-      profile: { ...profile, sex, goal, activity, runGoal, heightCm: hCm, birthYear: new Date().getFullYear() - ageN! },
-      goals, onboarded: true,
+      profile: { ...profile, sex, goal, activity, trainingAge, runGoal: runs ? runGoal : 'none', heightCm: hCm, birthYear: new Date().getFullYear() - ageN! },
+      goals: {
+        ...s.goals, kcal, protein: val('protein', t.protein), carbs: val('carbs', t.carbs), fat: val('fat', t.fat), fibre: val('fibre', t.fibre),
+        waterMl: val('waterMl', t.waterMl), steps: val('steps', t.steps), weeklyGym: gym, weeklyRunKm: runKmN,
+      },
+      onboarded: true,
     });
     const last = await latestValue('weight');
     if (last == null || Math.abs(last - wKg!) > 0.05) await addMeasurement('weight', wKg!);
     router.replace('/');
   }
 
-  const next = () => {
-    if (step === 1 && !bodyOk) return Alert.alert('Check your details', 'Enter a valid age, height and weight.');
-    setStep(step + 1);
+  /** Tappable target card: shows the value, tap to type your own. */
+  const Target = ({ k, label, unit, rec, color }: { k: string; label: string; unit: string; rec: number; color?: string }) => {
+    const v = val(k, rec);
+    const custom = edit[k] != null && num(edit[k]) !== rec;
+    return (
+      <Card onPress={() => setEditing(k)} style={{ flex: 1, minWidth: 96, padding: 14, gap: 2 }}>
+        <T v="small">{label.toUpperCase()}</T>
+        {editing === k ? (
+          <TextInput autoFocus keyboardType="decimal-pad" defaultValue={`${v}`} onEndEditing={(e) => { setEdit({ ...edit, [k]: e.nativeEvent.text }); setEditing(null); }}
+            style={{ color: color ?? c.text, fontSize: 22, fontWeight: '800', padding: 0 }} />
+        ) : <T v="h2" color={color}>{Math.round(v).toLocaleString()}<T v="small"> {unit}</T></T>}
+        <T v="small" color={custom ? c.warn : c.muted}>{custom ? `yours · rec. ${rec}` : 'tap to edit'}</T>
+      </Card>
+    );
   };
 
+  const Q = ({ title, sub }: { title: string; sub?: string }) => (
+    <View style={{ gap: 6, marginBottom: 8 }}>
+      <T v="h1">{title}</T>
+      {sub ? <T v="muted">{sub}</T> : null}
+    </View>
+  );
+
   return (
-    <Screen>
-      <Row gap={6}>
-        {STEPS.map((x, i) => <View key={x} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= step ? c.accent : c.surface2 }} />)}
-      </Row>
-      <T v="small">STEP {step + 1} OF {STEPS.length} · {STEPS[step].toUpperCase()}</T>
-
-      {step === 0 && (<>
-        <T v="h1">What's your body goal?</T>
-        <T v="muted">This sets your calories and protein. You can change it anytime.</T>
-        <Row gap={8} style={{ backgroundColor: c.surface, padding: 10, borderRadius: 10 }}>
-          <Icon name="walk-outline" color={c.accent} />
-          <T v="muted" style={{ flex: 1 }}>Also running? You'll add a running goal in step 4. It combines with any of these.</T>
-        </Row>
-        {GOALS.map((g) => <Choice key={g.key} title={g.label} sub={g.sub} on={goal === g.key} onPress={() => setGoal(g.key)} />)}
-      </>)}
-
-      {step === 1 && (<>
-        <T v="h1">About you</T>
-        <T v="small">SEX (FOR BMR FORMULA)</T>
-        <Segmented value={sex ?? 'unset'} onChange={(v) => setSex(v === 'unset' ? null : v)}
-          options={[{ key: 'male', label: 'Male' }, { key: 'female', label: 'Female' }, { key: 'unset', label: 'Skip' }]} />
-        <Input label="Age" keyboardType="number-pad" value={age} onChangeText={setAge} placeholder="25" />
-        <Row>
-          <Input label={`Height (${units.length})`} keyboardType="decimal-pad" value={height} onChangeText={setHeight} placeholder={units.length === 'cm' ? '175' : '69'} />
-          <Input label={`Weight (${units.weight})`} keyboardType="decimal-pad" value={weight} onChangeText={setWeight} placeholder={units.weight === 'kg' ? '70' : '155'} />
-        </Row>
-        <Segmented value={units.length} onChange={(length) => { s.update({ units: { ...units, length } }); setHeight(''); }} options={[{ key: 'cm', label: 'cm' }, { key: 'in', label: 'inches' }]} />
-        <Segmented value={units.weight} onChange={(w) => { s.update({ units: { ...units, weight: w } }); setWeight(''); }} options={[{ key: 'kg', label: 'kg' }, { key: 'lb', label: 'lb' }]} />
-        {t && <T v="muted">BMI {t.bmi.toFixed(1)} · {bmiCategory(t.bmi)} (WHO) · {bmiCategory(t.bmi, true)} by Asian cut-offs</T>}
-      </>)}
-
-      {step === 2 && (<>
-        <T v="h1">Your day outside workouts</T>
-        <T v="muted">Workouts are counted separately below, so pick based on your job and daily walking.</T>
-        {ACTIVITY.map((a) => <Choice key={a.key} title={a.label} sub={a.sub} on={activity === a.key} onPress={() => setActivity(a.key)} />)}
-        <T v="small">GYM SESSIONS YOU CAN DO PER WEEK</T>
-        <Row gap={6}>
-          {['0', '1', '2', '3', '4', '5', '6', '7'].map((n) => (
-            <Btn key={n} small title={n} kind={gym === n ? 'primary' : 'secondary'} onPress={() => setGym(n)} style={{ flex: 1, paddingHorizontal: 0 }} />
-          ))}
-        </Row>
-      </>)}
-
-      {step === 3 && (<>
-        <T v="h1">Running goal</T>
-        <T v="muted">Sets weekly distance and makes sure you eat enough carbs to fuel it.</T>
-        {RUN_GOALS.map((g) => <Choice key={g.key} title={g.label} sub={g.sub} on={runGoal === g.key} onPress={() => { setRunGoal(g.key); setRunKm(`${g.km}`); }} />)}
-        <Input label="Planned running per week (km)" keyboardType="decimal-pad" value={runKm} onChangeText={setRunKm} placeholder="0" />
-      </>)}
-
-      {step === 4 && t && (<>
-        <T v="h1">Your targets</T>
-        <T v="h3" color={c.accent}>{GOALS.find((g) => g.key === goal)!.label}{runGoal !== 'none' ? ` · ${RUN_GOALS.find((g) => g.key === runGoal)!.label}` : ''}</T>
-        <Row style={{ flexWrap: 'wrap' }}>
-          <Stat label="BMI" value={t.bmi.toFixed(1)} sub={bmiCategory(t.bmi)} />
-          <Stat label="BMR" value={`${Math.round(t.bmr)}`} sub="kcal at rest" />
-          <Stat label="Daily burn" value={`${Math.round(t.tdee)}`} sub="TDEE kcal" />
-        </Row>
-        <T v="small">Daily burn = BMR × daily life + {Math.round(t.exerciseKcal)} kcal/day average from {t.weeklyGym} gym sessions and {t.weeklyRunKm} km running per week.</T>
-        {t.carbNote && <T v="small" color={c.carbs}>{t.carbNote}</T>}
-        <T v="muted">
-          {GOALS.find((g) => g.key === goal)!.label}: {t.kcal > t.tdee + 50 ? `+${Math.round(t.kcal - t.tdee)} kcal surplus` : t.kcal < t.tdee - 50 ? `${Math.round(t.kcal - t.tdee)} kcal deficit` : 'eat at maintenance'}.
-          {' '}Protein {t.proteinPerKg} g/kg{t.refKg < (wKg ?? 0) - 1 ? ` of a ${Math.round(t.refKg)} kg reference weight` : ''}, fat ≥25% of calories, carbs fill the rest, fibre 14 g per 1000 kcal, water ~35 ml/kg + training.
-        </T>
-        <T v="small">RECOMMENDED: TAP ANY NUMBER TO SET YOUR OWN</T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {FIELDS.map(([k, label, unit, rec]) => (
-            <View key={k} style={{ width: '31%' }}>
-              <Input label={`${label} ${unit}`} keyboardType="decimal-pad" value={edit[k] ?? `${rec}`} onChangeText={(v) => setEdit({ ...edit, [k]: v })}
-                style={edit[k] != null && num(edit[k]) !== rec ? { borderWidth: 1, borderColor: c.warn } : undefined} />
-            </View>
-          ))}
+    <Screen style={{ paddingTop: insets.top + 12 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Pressable onPress={back} hitSlop={12}><Icon name="chevron-back" /></Pressable>
+        <View style={{ flex: 1, height: 4, marginHorizontal: 16, borderRadius: 2, backgroundColor: c.surface2, overflow: 'hidden' }}>
+          <View style={{ width: `${((i + 1) / steps.length) * 100}%`, height: 4, backgroundColor: c.accent }} />
         </View>
-        {Object.keys(edit).length > 0 && <Btn small kind="ghost" icon="refresh" title="Reset to recommended" onPress={() => setEdit({})} />}
-        <T v="small">Estimates from standard formulas (Mifflin-St Jeor, ISSN protein guidance). Not medical advice. Adjust after 2-3 weeks based on your weight trend.</T>
-      </>)}
-
-      <Row>
-        {step > 0 && <Btn title="Back" kind="secondary" icon="chevron-back" onPress={() => setStep(step - 1)} style={{ flex: 1 }} />}
-        {step < STEPS.length - 1 ? <Btn title="Next" icon="chevron-forward" onPress={next} style={{ flex: 2 }} />
-          : <Btn title="Save targets" icon="checkmark" onPress={save} style={{ flex: 2 }} />}
+        {!s.onboarded && step !== 'results'
+          ? <Pressable onPress={async () => { await s.update({ onboarded: true }); router.replace('/'); }} hitSlop={12}><T v="small">Skip</T></Pressable>
+          : <View style={{ width: 24 }} />}
       </Row>
-      {!s.onboarded && step === 0 && (
-        <Btn small kind="ghost" title="Skip for now (use defaults)" onPress={async () => { await s.update({ onboarded: true }); router.replace('/'); }} />
+
+      <Animated.View key={step} entering={FadeInRight.duration(220)} style={{ gap: 12 }}>
+        {step === 'goal' && (<>
+          <Q title="What's your goal?" />
+          {GOALS.map((g) => <Choice key={g.key} title={g.label} sub={g.sub} on={goal === g.key} onPress={pick(() => setGoal(g.key))} />)}
+        </>)}
+
+        {step === 'sex' && (<>
+          <Q title="Sex" sub="Used only for the calorie formula." />
+          {([['male', 'Male'], ['female', 'Female'], [null, 'Prefer not to say']] as const).map(([k, l]) => (
+            <Choice key={l} title={l} on={sex === k} onPress={pick(() => setSex(k))} />
+          ))}
+        </>)}
+
+        {step === 'age' && (<><Q title="How old are you?" /><BigNumber value={age} onChange={setAge} unit="years" placeholder="25" /></>)}
+
+        {step === 'height' && (<>
+          <Q title="Your height" />
+          <BigNumber value={height} onChange={setHeight} unit={units.length} placeholder={units.length === 'cm' ? '175' : '69'} />
+          <Segmented value={units.length} onChange={(length) => { s.update({ units: { ...units, length } }); setHeight(''); }} options={[{ key: 'cm', label: 'cm' }, { key: 'in', label: 'inches' }]} />
+        </>)}
+
+        {step === 'weight' && (<>
+          <Q title="Your weight" />
+          <BigNumber value={weight} onChange={setWeight} unit={units.weight} placeholder={units.weight === 'kg' ? '70' : '155'} />
+          <Segmented value={units.weight} onChange={(w) => { s.update({ units: { ...units, weight: w } }); setWeight(''); }} options={[{ key: 'kg', label: 'kg' }, { key: 'lb', label: 'lb' }]} />
+        </>)}
+
+        {step === 'activity' && (<>
+          <Q title="Your day, outside workouts" sub="Workouts are counted separately." />
+          {ACTIVITY.map((a) => <Choice key={a.key} title={a.label} sub={a.sub} on={activity === a.key} onPress={pick(() => setActivity(a.key))} />)}
+        </>)}
+
+        {step === 'gym' && (<>
+          <Q title="Gym sessions per week" sub="What you can realistically keep up." />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', paddingVertical: 12 }}>
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
+              <Pressable key={n} onPress={pick(() => setGym(n))} style={{
+                width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center',
+                backgroundColor: gym === n ? c.accent : c.surface,
+              }}>
+                <T v="h1" color={gym === n ? c.accentText : c.text}>{n}</T>
+              </Pressable>
+            ))}
+          </View>
+        </>)}
+
+        {step === 'trainingAge' && (<>
+          <Q title="How long have you been lifting?" sub="Beginners build muscle much faster. Used for your forecast." />
+          {TRAINING_AGES.map((x) => <Choice key={x.key} title={x.label} sub={x.sub} on={trainingAge === x.key} onPress={pick(() => setTrainingAge(x.key))} />)}
+        </>)}
+
+        {step === 'runs' && (<>
+          <Q title="Do you run?" />
+          <Choice title="Yes" sub="Set a running goal next" on={runs} onPress={pick(() => setRuns(true))} />
+          <Choice title="No" sub="Skip running" on={!runs} onPress={pick(() => setRuns(false))} />
+        </>)}
+
+        {step === 'runGoal' && (<>
+          <Q title="Running goal" />
+          {RUN_GOALS.filter((g) => g.key !== 'none').map((g) => (
+            <Choice key={g.key} title={g.label} sub={g.sub} on={runGoal === g.key} onPress={pick(() => { setRunGoal(g.key); setRunKm(`${g.km}`); })} />
+          ))}
+        </>)}
+
+        {step === 'runKm' && (<><Q title="Km per week" sub="Suggested for your goal. Change it if you like." /><BigNumber value={runKm} onChange={setRunKm} unit="km" placeholder="20" /></>)}
+
+        {step === 'results' && t && (<>
+          <Q title="Your plan" sub={`${GOALS.find((g) => g.key === goal)!.label}${runs ? ` · ${RUN_GOALS.find((g) => g.key === runGoal)!.label}` : ''}`} />
+          <Card accent>
+            <T v="small">DAILY CALORIES</T>
+            <Pressable onPress={() => setEditing('kcal')}>
+              {editing === 'kcal' ? (
+                <TextInput autoFocus keyboardType="number-pad" defaultValue={`${kcal}`} onEndEditing={(e) => { setEdit({ ...edit, kcal: e.nativeEvent.text }); setEditing(null); }}
+                  style={{ color: c.text, fontSize: 48, fontWeight: '800', padding: 0 }} />
+              ) : <T v="huge" style={{ fontSize: 52 }}>{kcal.toLocaleString()}</T>}
+            </Pressable>
+            <T v="body" color={Math.abs(balance) < 50 ? c.muted : balance < 0 ? c.good : c.carbs}>
+              {Math.abs(balance) < 50 ? 'Maintenance: weight stays steady'
+                : balance < 0 ? `${Math.round(-balance)} kcal deficit · ~${(-balance * 7 / 7700).toFixed(2)} kg fat/week`
+                : `${Math.round(balance)} kcal surplus · ~${(balance * 7 / 7700).toFixed(2)} kg/week gain`}
+            </T>
+            <T v="small">You burn ~{Math.round(t.tdee).toLocaleString()} kcal/day · tap the number to change it</T>
+          </Card>
+
+          <Row style={{ alignItems: 'stretch' }}>
+            <Target k="protein" label="Protein" unit="g" rec={t.protein} color={c.protein} />
+            <Target k="carbs" label="Carbs" unit="g" rec={t.carbs} color={c.carbs} />
+            <Target k="fat" label="Fat" unit="g" rec={t.fat} color={c.fat} />
+          </Row>
+          <Row style={{ alignItems: 'stretch' }}>
+            <Target k="waterMl" label="Water" unit="ml" rec={t.waterMl} />
+            <Target k="fibre" label="Fibre" unit="g" rec={t.fibre} />
+            <Target k="steps" label="Steps" unit="" rec={t.steps} />
+          </Row>
+          {t.carbNote && <T v="small" color={c.carbs}>{t.carbNote}</T>}
+
+          <Card>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <View>
+                <T v="small">BMI</T>
+                <T v="h2">{t.bmi.toFixed(1)} <T v="muted">{bmiCategory(t.bmi)}</T></T>
+              </View>
+              <Pressable onPress={() => setShowHow(!showHow)} hitSlop={8}><T v="small" color={c.accent}>{showHow ? 'Hide' : 'How is this calculated?'}</T></Pressable>
+            </Row>
+            {showHow && (
+              <T v="small">
+                BMR {Math.round(t.bmr)} kcal (Mifflin-St Jeor) × daily life + {Math.round(t.exerciseKcal)} kcal/day from training = {Math.round(t.tdee)} kcal burn.
+                Protein {t.proteinPerKg} g/kg{t.refKg < (wKg ?? 0) - 1 ? ` of ${Math.round(t.refKg)} kg reference weight` : ''}; fat ≥ 25%; carbs fill the rest; fibre 14 g/1000 kcal; water ~35 ml/kg + training.
+                By Asian BMI cut-offs: {bmiCategory(t.bmi, true)}. Estimates, not medical advice.
+              </T>
+            )}
+          </Card>
+          {Object.keys(edit).length > 0 && <Btn small kind="ghost" icon="refresh" title="Reset to recommended" onPress={() => setEdit({})} />}
+        </>)}
+      </Animated.View>
+
+      {(['age', 'height', 'weight', 'runKm'] as Step[]).includes(step) && (
+        <Btn title="Continue" icon="chevron-forward" disabled={!valid[step]} onPress={next} />
       )}
+      {step === 'results' && <Btn title="Start with this plan" icon="checkmark" onPress={save} />}
     </Screen>
   );
 }

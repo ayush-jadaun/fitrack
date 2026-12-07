@@ -10,7 +10,7 @@ import { loggedExercises, muscleVolume } from '@/database/repositories/workouts'
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Bar, Empty, Item, Row, Screen, Section, Segmented, Stat, T } from '@/components/ui';
+import { Bar, Card, Empty, Icon, Item, Row, Screen, Section, Segmented, Stat, T } from '@/components/ui';
 import { BarChart, LineChart } from '@/components/charts';
 import { distOut, fmtDist, fmtPace, fmtWeight, lengthOut, weightOut } from '@/utils/units';
 
@@ -40,6 +40,18 @@ export default function Progress() {
 
   return (
     <Screen>
+      <Row style={{ alignItems: 'stretch' }}>
+        <Card onPress={() => router.push('/forecast')} style={{ flex: 1 }}>
+          <Icon name="telescope-outline" color={c.accent} size={22} />
+          <T v="h3">Forecast</T>
+          <T v="small">Fat & muscle in 4-12 weeks</T>
+        </Card>
+        <Card onPress={() => router.push({ pathname: '/body', params: { tab: 'photos' } })} style={{ flex: 1 }}>
+          <Icon name="images-outline" color={c.fat} size={22} />
+          <T v="h3">Progress photos</T>
+          <T v="small">Private, compare side by side</T>
+        </Card>
+      </Row>
       <Section title="Consistency (6 months)">
         <Heatmap byDay={data.act.byDay} from={data.act.from} days={data.act.days} proteinGoal={goals.protein} streaks={data.streaks} />
       </Section>

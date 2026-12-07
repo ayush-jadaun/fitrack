@@ -164,3 +164,40 @@ export function Bar({ value, max, color }: { value: number; max: number; color?:
 }
 
 export const Empty = ({ text }: { text: string }) => <T v="muted" style={{ paddingVertical: 8 }}>{text}</T>;
+
+/** Soft rounded surface. `onPress` makes it tappable with a subtle press state. */
+export function Card({ children, onPress, style, accent }: { children: ReactNode; onPress?: () => void; style?: ViewStyle; accent?: boolean }) {
+  const c = useColors();
+  const base: ViewStyle = {
+    backgroundColor: c.surface, borderRadius: 18, padding: space.lg, gap: space.sm,
+    borderWidth: accent ? 1.5 : 0, borderColor: accent ? c.accent : 'transparent',
+  };
+  if (!onPress) return <View style={[base, style]}>{children}</View>;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [base, { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, style]}>
+      {children}
+    </Pressable>
+  );
+}
+
+/** Settings-style row inside a Card: icon tile, title, optional subtitle and right element. */
+export function RowItem({ icon, title, sub, right, onPress, color, last }: {
+  icon: IconName; title: string; sub?: string; right?: ReactNode; onPress?: () => void; color?: string; last?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => ({
+      flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, opacity: pressed ? 0.6 : 1,
+      borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: c.border,
+    })}>
+      <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: `${color ?? c.accent}22`, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={18} color={color ?? c.accent} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <T v="body">{title}</T>
+        {sub ? <T v="small" numberOfLines={2}>{sub}</T> : null}
+      </View>
+      {right ?? (onPress ? <Ionicons name="chevron-forward" size={16} color={c.muted} /> : null)}
+    </Pressable>
+  );
+}

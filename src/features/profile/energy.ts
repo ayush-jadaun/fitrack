@@ -1,0 +1,74 @@
+import { DAY_MS, db, dayKey, startOfDay } from '@/database/db';
+import { latestValue, series } from '@/database/repositories/body';
+import { dailyTotals, dayLogs, sumMacros } from '@/database/repositories/nutrition';
+import { workoutCalories } from '@/database/repositories/workouts';
+import { getSettings } from '@/hooks/useSettings';
+import { ACTIVITY, bmr } from './targets';
+import { forecast, weightSlopePerWeek } from './forecast';
+
+/** Resting + daily-life burn (no workouts) from the saved profile. null if the profile is incomplete. */
+async function baseBurn() {
+  const { profile } = getSettings();
+  const w = await latestValue('weight');
+  if (!w || !profile.heightCm || !profile.birthYear) return null;
+  const factor = ACTIVITY.find((a) => a.key === profile.activity)?.factor ?? 1.3;
+  return { kcal: bmr({ sex: profile.sex, age: new Date().getFullYear() - profile.birthYear, heightCm: profile.heightCm, weightKg: w }) * factor, weightKg: w };
+}
+
+/** Estimated exercise kcal per local day from logged workouts and runs. */
+async function exerciseByDay(from: number, weightKg: number) {
+  const m = new Map<string, number>();
+  const add = (t: number, k: number) => m.set(dayKey(t), (m.get(dayKey(t)) ?? 0) + k);
+  for (const w of await db.getAllAsync<{ start_time: number; end_time: number | null }>("SELECT start_time, end_time FROM workouts WHERE status = 'completed' AND start_time >= ?", from)) {
+    add(w.start_time, workoutCalories(w.start_time, w.end_time, weightKg));
+  }
+  for (const r of await db.getAllAsync<{ start_time: number; calories: number | null }>("SELECT start_time, calories FROM runs WHERE status = 'completed' AND start_time >= ?", from)) {
+    add(r.start_time, r.calories ?? 0);
+  }
+  return m;
+}
+
+/** Today's energy balance: eaten minus estimated burn so far. */
+export async function todayEnergy() {
+  const base = await baseBurn();
+  if (!base) return null;
+  const eaten = sumMacros((await dayLogs(dayKey())).map((l) => l.m)).kcal;
+  const exercise = (await exerciseByDay(startOfDay(), base.weightKg)).get(dayKey()) ?? 0;
+  const burn = base.kcal + exercise;
+  return { eaten, burn, exercise, balance: eaten - burn };
+}
+
+/**
+ * Data-driven projection from the last `days` days: logged intake vs estimated burn,
+ * actual training frequency and protein, plus the scale trend for a reality check.
+ */
+export async function buildForecast(days = 28) {
+  const { goals, profile } = getSettings();
+  const base = await baseBurn();
+  if (!base) return null;
+  const from = startOfDay() - (days - 1) * DAY_MS;
+  // only count reasonably complete logging days (>= 800 kcal) so forgotten days don't fake a huge deficit
+  const food = (await dailyTotals(dayKey(from), dayKey(Date.now() - DAY_MS))).filter((d) => d.kcal >= 800);
+  const ex = await exerciseByDay(from, base.weightKg);
+  const exAvg = [...ex.values()].reduce((a, b) => a + b, 0) / days;
+  const gymCount = (await db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM workouts WHERE status = 'completed' AND start_time >= ?", from))?.n ?? 0;
+  const gymPerWeek = (gymCount / days) * 7;
+  const avgIntake = food.length ? food.reduce((a, d) => a + d.kcal, 0) / food.length : null;
+  const avgProtein = food.length ? food.reduce((a, d) => a + d.protein, 0) / food.length : null;
+  const burn = base.kcal + exAvg;
+  const trend = weightSlopePerWeek(await series('weight', from));
+
+  const input = (balance: number, protein: number, gym: number) => ({
+    sex: profile.sex, weightKg: base.weightKg, trainingAge: profile.trainingAge,
+    gymPerWeek: gym, proteinPerKg: protein / base.weightKg, dailyBalance: balance,
+  });
+  const current = avgIntake != null && avgProtein != null ? input(avgIntake - burn, avgProtein, gymPerWeek) : null;
+  // on-plan burn assumes the planned training happens (net costs as in computeTargets)
+  const plannedEx = (goals.weeklyGym * 4 * base.weightKg + goals.weeklyRunKm * 0.9 * base.weightKg) / 7;
+  const onPlan = input(goals.kcal - (base.kcal + Math.max(exAvg, plannedEx)), goals.protein, Math.max(gymPerWeek, goals.weeklyGym));
+  return {
+    loggedDays: food.length, days, avgIntake, avgProtein, burn, gymPerWeek, trendKgPerWeek: trend, weightKg: base.weightKg,
+    current: current ? [4, 8, 12].map((w) => forecast(current, w)) : null,
+    plan: [4, 8, 12].map((w) => forecast(onPlan, w)),
+  };
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { useLocalSearchParams } from 'expo-router';
 import {
   TAPE, type Photo, addMeasurement, addPhoto, deleteMeasurement, deletePhoto, labelOf, latestValue, listPhotos, measurementTypes, photoUri, series,
 } from '@/database/repositories/body';
@@ -17,7 +18,8 @@ type Tab = 'weight' | 'tape' | 'comp' | 'photos';
 export default function Body() {
   const c = useColors();
   const { units, profile } = useSettings();
-  const [tab, setTab] = useState<Tab>('weight');
+  const params = useLocalSearchParams<{ tab?: Tab }>();
+  const [tab, setTab] = useState<Tab>(params.tab ?? 'weight');
   const [val, setVal] = useState('');
   const [note, setNote] = useState('');
   const [tapeType, setTapeType] = useState<string>('waist');

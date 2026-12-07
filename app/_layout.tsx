@@ -54,7 +54,13 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
-        <Stack.Screen name="onboarding" options={{ title: 'Set up FitOS', headerBackVisible: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/targets" options={{ title: 'Targets & profile' }} />
+        <Stack.Screen name="settings/notifications" options={{ title: 'Notifications' }} />
+        <Stack.Screen name="settings/appearance" options={{ title: 'Units & appearance' }} />
+        <Stack.Screen name="settings/data" options={{ title: 'Data & backup' }} />
+        <Stack.Screen name="settings/sync" options={{ title: 'Cloud sync' }} />
+        <Stack.Screen name="forecast" options={{ title: 'Forecast' }} />
         <Stack.Screen name="run/active" options={{ title: 'Recording', headerBackVisible: false, gestureEnabled: false }} />
         <Stack.Screen name="run/[id]" options={{ title: 'Activity' }} />
         <Stack.Screen name="run/card" options={{ title: 'Share card' }} />
