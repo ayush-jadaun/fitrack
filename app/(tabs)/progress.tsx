@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { DAY_MS } from '@/database/db';
-import { distanceDistribution, monthStart, monthlyDistance, periodSummary, weekStart, weeklyDistance } from '@/features/analytics/summary';
+import { dailyActivity, distanceDistribution, monthStart, monthlyDistance, periodSummary, trainingStreaks, weekStart, weeklyDistance } from '@/features/analytics/summary';
+import { Heatmap } from '@/components/Heatmap';
 import { trendLine } from '@/features/body/trend';
 import { series } from '@/database/repositories/body';
 import { loggedExercises, muscleVolume } from '@/database/repositories/workouts';
@@ -21,11 +22,11 @@ export default function Progress() {
     const from = period === 'week' ? weekStart() : monthStart();
     const to = period === 'week' ? from + 7 * DAY_MS : new Date(new Date(from).setMonth(new Date(from).getMonth() + 1)).getTime();
     const prevFrom = period === 'week' ? from - 7 * DAY_MS : new Date(new Date(from).setMonth(new Date(from).getMonth() - 1)).getTime();
-    const [cur, prev, weeks, months, dist, muscles, exercises, weight, waist] = await Promise.all([
+    const [cur, prev, weeks, months, dist, muscles, exercises, weight, waist, act] = await Promise.all([
       periodSummary(from, to, goals), periodSummary(prevFrom, from, goals), weeklyDistance(8), monthlyDistance(6),
-      distanceDistribution(), muscleVolume(from, to), loggedExercises(), series('weight', Date.now() - 180 * DAY_MS), series('waist'),
+      distanceDistribution(), muscleVolume(from, to), loggedExercises(), series('weight', Date.now() - 180 * DAY_MS), series('waist'), dailyActivity(182),
     ]);
-    return { cur, prev, weeks, months, dist, muscles, exercises, weight, waist };
+    return { cur, prev, weeks, months, dist, muscles, exercises, weight, waist, act, streaks: trainingStreaks(act.byDay, act.from, act.days) };
   }, [period, goals]);
 
   if (!data) return <Screen><T v="muted">Loading…</T></Screen>;
@@ -39,6 +40,10 @@ export default function Progress() {
 
   return (
     <Screen>
+      <Section title="Consistency (6 months)">
+        <Heatmap byDay={data.act.byDay} from={data.act.from} days={data.act.days} proteinGoal={goals.protein} streaks={data.streaks} />
+      </Section>
+
       <Segmented value={period} onChange={setPeriod} options={[{ key: 'week', label: 'This week' }, { key: 'month', label: 'This month' }]} />
 
       <Section title="Running">

@@ -54,6 +54,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
+        <Stack.Screen name="onboarding" options={{ title: 'Set up FitOS', headerBackVisible: false }} />
         <Stack.Screen name="run/active" options={{ title: 'Recording', headerBackVisible: false, gestureEnabled: false }} />
         <Stack.Screen name="run/[id]" options={{ title: 'Activity' }} />
         <Stack.Screen name="run/card" options={{ title: 'Share card' }} />

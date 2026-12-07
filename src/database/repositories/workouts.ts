@@ -61,28 +61,51 @@ export const deleteRoutine = (id: string) => db.runAsync('DELETE FROM routines W
 // ---------- active workout: every change is persisted immediately ----------
 export const getActiveWorkout = () => db.getFirstAsync<Workout>("SELECT * FROM workouts WHERE status = 'active' LIMIT 1");
 
-export async function startWorkout(routineId?: string) {
+/** Start a workout from zero, one or several routines (e.g. today's plan: Chest + Legs). */
+export async function startWorkout(routineIds: string | string[] = []) {
   const existing = await getActiveWorkout();
   if (existing) return existing.id; // never create a duplicate
-  const routine = routineId ? await getRoutine(routineId) : null;
+  const ids = Array.isArray(routineIds) ? routineIds : [routineIds];
+  const routines = (await Promise.all(ids.map(getRoutine))).filter((r): r is Routine => !!r);
   const id = uuid(), t = now();
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       "INSERT INTO workouts (id, routine_id, name, status, start_time, notes, created_at, updated_at) VALUES (?,?,?, 'active', ?, ?, ?, ?)",
-      id, routine?.id ?? null, routine?.name ?? 'Workout', t, routine?.notes ?? null, t, t,
+      id, routines[0]?.id ?? null, routines.map((r) => r.name).join(' + ') || 'Workout', t,
+      routines.map((r) => r.notes).filter(Boolean).join('\n') || null, t, t,
     );
-    if (routineId) {
-      for (const [i, re] of (await routineExercises(routineId)).entries()) {
-        const weId = await addWorkoutExerciseRow(id, re.exercise_id, i, re.rest_s);
-        const prev = await previousSets(re.exercise_id, id);
+    let order = 0;
+    const seen = new Set<string>(); // same exercise in two routines -> log it once
+    for (const r of routines) {
+      for (const re of await routineExercises(r.id)) {
+        if (seen.has(re.exercise_id)) continue;
+        seen.add(re.exercise_id);
+        const weId = await addWorkoutExerciseRow(id, re.exercise_id, order++, re.rest_s);
+        const prev = (await previousSets(re.exercise_id, id)).filter((x) => x.set_type !== 'warmup');
         for (let s = 0; s < re.target_sets; s++) {
-          const p = prev.filter((x) => x.set_type !== 'warmup')[s];
-          await addSet(weId, s + 1, p?.weight_kg ?? 0, re.target_reps, 'working');
+          // pre-fill last session's weight so logging a set is one tap
+          await addSet(weId, s + 1, prev[s]?.weight_kg ?? prev[prev.length - 1]?.weight_kg ?? 0, re.target_reps, 'working');
         }
       }
     }
   });
   return id;
+}
+
+// ---------- weekly plan: day of week (0 = Sun) -> routines ----------
+export type PlanEntry = { dow: number; routine_id: string; name: string; count: number };
+export const getPlan = () =>
+  db.getAllAsync<PlanEntry>(
+    `SELECT p.dow, p.routine_id, r.name, (SELECT COUNT(*) FROM routine_exercises re WHERE re.routine_id = r.id) AS count
+     FROM weekly_plan p JOIN routines r ON r.id = p.routine_id ORDER BY p.dow, p.order_index`,
+  );
+export async function setPlanDay(dow: number, routineIds: string[]) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM weekly_plan WHERE dow = ?', dow);
+    for (const [i, rid] of routineIds.entries()) {
+      await db.runAsync('INSERT INTO weekly_plan (id, dow, routine_id, order_index) VALUES (?,?,?,?)', uuid(), dow, rid, i);
+    }
+  });
 }
 
 async function addWorkoutExerciseRow(workoutId: string, exerciseId: string, order: number, rest = 90) {

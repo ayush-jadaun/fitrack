@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { DAY_MS, db, dayKey, now, startOfDay } from '@/database/db';
 import { dayLogs, sumMacros, waterTotal } from '@/database/repositories/nutrition';
 import { getSettings } from '@/hooks/useSettings';
+import { getPlan } from '@/database/repositories/workouts';
 
 // All notifications are local (scheduled on-device). Nothing is sent to a server.
 // Local notifications can't compute content at fire time, so we reschedule the next 7 days
@@ -80,13 +81,14 @@ export async function rescheduleNotifications() {
     const todayStart = startOfDay();
 
     // today's real numbers
-    const [macros, water, lastGym, gymToday, weighedToday, lunchLogged] = await Promise.all([
+    const [macros, water, lastGym, gymToday, weighedToday, lunchLogged, plan] = await Promise.all([
       dayLogs(today).then((l) => sumMacros(l.map((x) => x.m))),
       waterTotal(today),
       db.getFirstAsync<{ t: number }>("SELECT MAX(start_time) AS t FROM workouts WHERE status = 'completed'"),
       db.getFirstAsync("SELECT 1 FROM workouts WHERE status = 'completed' AND start_time >= ?", todayStart),
       db.getFirstAsync("SELECT 1 FROM body_measurements WHERE type = 'weight' AND recorded_at >= ?", todayStart),
       db.getFirstAsync("SELECT 1 FROM food_logs WHERE day = ? AND meal = 'lunch'", today),
+      getPlan(),
     ]);
 
     for (let i = 0; i < 3; i++) {
@@ -102,7 +104,12 @@ export async function rescheduleNotifications() {
       }
       for (const c of n.custom) if (c.days.includes(dow)) await schedule(at(ds, c.time), 'Reminder', c.label);
       if (n.meals && !(isToday && lunchLogged)) await schedule(at(ds, '14:00'), 'Food log', say('meal', tone));
-      if (n.workoutDays.includes(dow) && !(isToday && gymToday)) await schedule(at(ds, n.workoutTime), 'Training', say('workout', tone));
+      // the weekly plan, when set, decides training days and names the session
+      const planned = plan.filter((p) => p.dow === dow).map((p) => p.name);
+      const trainingDay = plan.length ? planned.length > 0 : n.workoutDays.includes(dow);
+      if (trainingDay && !(isToday && gymToday)) {
+        await schedule(at(ds, n.workoutTime), planned.length ? `Today: ${planned.join(' + ')}` : 'Training', say('workout', tone));
+      }
 
       if (n.eveningCheck) {
         let body = say('evening', tone);

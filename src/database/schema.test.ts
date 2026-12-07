@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_V1 } from './schema/schema.ts';
-import { SCHEMA_V2 } from './schema/sync.ts';
+import { SCHEMA_V2, SCHEMA_V5 } from './schema/sync.ts';
 import { MICROS, SCHEMA_V3 } from '../features/nutrition/micros.ts';
 import { FOODS, exerciseId } from './schema/seed.ts';
 import { USDA_SR_LEGACY } from './schema/usda.ts';
@@ -12,6 +12,7 @@ db.exec('PRAGMA foreign_keys = ON');
 db.exec(SCHEMA_V1);
 db.exec(SCHEMA_V2);
 db.exec(SCHEMA_V3);
+db.exec(SCHEMA_V5);
 
 const count = () => (db.prepare('SELECT COUNT(*) AS n FROM sync_changes').get() as { n: number }).n;
 const t = Date.now();
@@ -70,5 +71,18 @@ assert.equal(egg.source, 'USDA FDC SR Legacy #173424');
 assert.ok((egg.vit_b12_ug as number) > 0 && (egg.cholesterol_mg as number) > 300, 'egg micros present');
 const roti = db.prepare("SELECT sodium_mg FROM foods WHERE id = 'food_roti_chapati_whole_wheat'").get() as Record<string, unknown>;
 assert.equal(roti.sodium_mg, null, 'non-USDA foods keep unknown micros');
+
+// v5: weekly plan rows are tracked and cascade with their routine
+db.exec("INSERT OR REPLACE INTO sync_state VALUES ('enabled','1')");
+const t5 = Date.now();
+db.prepare("INSERT INTO routines VALUES ('r1','Chest',NULL,?,?)").run(t5, t5);
+const c0 = count();
+db.exec("INSERT INTO weekly_plan VALUES ('p1',1,'r1',0)");
+assert.equal(count(), c0 + 1, 'plan insert tracked');
+assert.throws(() => db.exec("INSERT INTO weekly_plan VALUES ('p2',1,'r1',1)"), 'same routine twice on one day');
+assert.throws(() => db.exec("INSERT INTO weekly_plan VALUES ('p3',7,'r1',0)"), 'dow must be 0-6');
+db.exec("DELETE FROM routines WHERE id = 'r1'");
+assert.equal((db.prepare("SELECT COUNT(*) AS n FROM weekly_plan").get() as { n: number }).n, 0, 'cascade');
+assert.ok((db.prepare("SELECT COUNT(*) AS n FROM sync_changes WHERE tbl = 'weekly_plan'").get() as { n: number }).n >= 2, 'plan tombstone');
 
 console.log('schema.test: all passed');

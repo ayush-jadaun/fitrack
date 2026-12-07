@@ -47,7 +47,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --no-warnings src/features/running/gps.test.ts && node --no-warnings src/database/schema.test.ts"
+    "test": "node --no-warnings src/features/running/gps.test.ts && node --no-warnings src/database/schema.test.ts && node --no-warnings src/features/profile/targets.test.ts"
   },
   "private": true
 }

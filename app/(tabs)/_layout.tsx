@@ -1,5 +1,6 @@
 import { Pressable } from 'react-native';
-import { Tabs, router } from 'expo-router';
+import { Redirect, Tabs, router } from 'expo-router';
+import { useSettings } from '@/hooks/useSettings';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/components/theme';
 
@@ -12,6 +13,8 @@ const tab = (icon: Icon, active: Icon) => ({
 
 export default function TabsLayout() {
   const c = useColors();
+  const onboarded = useSettings((s) => s.onboarded);
+  if (!onboarded) return <Redirect href="/onboarding" />;
   return (
     <Tabs
       screenOptions={{

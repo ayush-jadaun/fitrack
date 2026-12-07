@@ -1,7 +1,7 @@
 import { db, now } from '../db';
 import { SCHEMA_V1 } from '../schema/schema';
 import { EXERCISES, FOODS, exerciseId } from '../schema/seed';
-import { SCHEMA_V2 } from '../schema/sync';
+import { SCHEMA_V2, SCHEMA_V5 } from '../schema/sync';
 import { MICROS, SCHEMA_V3 } from '@/features/nutrition/micros';
 import { USDA_SR_LEGACY } from '../schema/usda';
 
@@ -40,6 +40,10 @@ const MIGRATIONS: (() => Promise<void>)[] = [
         ...cols.map((c) => (c === 'fibre' ? r.fibre ?? 0 : r[c])), `USDA FDC SR Legacy #${r.fdc}`, now(), r.id,
       );
     }
+  },
+  // v5: weekly training plan
+  async () => {
+    await db.execAsync(SCHEMA_V5);
   },
 ];
 

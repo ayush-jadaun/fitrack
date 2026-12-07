@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { router } from 'expo-router';
 import { Alert, Pressable, Switch } from 'react-native';
 import { uuid } from '@/database/db';
 import { useSettings, type Settings } from '@/hooks/useSettings';
@@ -53,6 +54,7 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
+      <Item icon="calculator-outline" title="Recalculate my targets" sub="Goal, body, activity → calories, macros, water, BMI" onPress={() => router.push('/onboarding')} />
       <Section title="Profile">
         <Row>
           <NumField label={`Height (${units.length})`} value={profile.heightCm ? round(lengthOut(profile.heightCm, units), 1) : null}

@@ -103,3 +103,46 @@ export async function distanceDistribution() {
   const rows = await db.getAllAsync<{ d: number }>("SELECT distance_m AS d FROM runs WHERE status = 'completed' AND mode IN ('run','treadmill')");
   return DIST_BUCKETS.map(([a, b]) => rows.filter((r) => r.d >= a && r.d < b).length);
 }
+
+export type DayActivity = { gymMin: number; volume: number; runKm: number; runMin: number; protein: number; kcal: number };
+
+/** Per-day activity for the heatmap, keyed by local YYYY-MM-DD. Computed from persisted rows. */
+export async function dailyActivity(days = 182) {
+  const from = startOfDay() - (days - 1) * DAY_MS;
+  const [gym, runs, food] = await Promise.all([
+    db.getAllAsync<{ start_time: number; end_time: number | null; volume: number }>(
+      `SELECT w.start_time, w.end_time, COALESCE((SELECT SUM(ws.weight_kg * ws.reps) FROM workout_sets ws JOIN workout_exercises we ON we.id = ws.workout_exercise_id
+        WHERE we.workout_id = w.id AND ws.completed = 1 AND ws.set_type != 'warmup'), 0) AS volume
+       FROM workouts w WHERE w.status = 'completed' AND w.start_time >= ?`, from),
+    db.getAllAsync<{ start_time: number; distance_m: number | null; duration_s: number | null }>(
+      "SELECT start_time, distance_m, duration_s FROM runs WHERE status = 'completed' AND start_time >= ?", from),
+    dailyTotals(dayKey(from), dayKey()),
+  ]);
+  const m = new Map<string, DayActivity>();
+  const get = (k: string) => m.get(k) ?? m.set(k, { gymMin: 0, volume: 0, runKm: 0, runMin: 0, protein: 0, kcal: 0 }).get(k)!;
+  for (const w of gym) {
+    const d = get(dayKey(w.start_time));
+    d.gymMin += Math.min(240, ((w.end_time ?? w.start_time) - w.start_time) / 60000);
+    d.volume += w.volume;
+  }
+  for (const r of runs) {
+    const d = get(dayKey(r.start_time));
+    d.runKm += (r.distance_m ?? 0) / 1000;
+    d.runMin += (r.duration_s ?? 0) / 60;
+  }
+  for (const f of food) Object.assign(get(f.day), { protein: f.protein, kcal: f.kcal });
+  return { from, days, byDay: m };
+}
+
+/** Consecutive-day streaks of training (gym or run). Today counts if done; otherwise the streak runs to yesterday. */
+export function trainingStreaks(byDay: Map<string, DayActivity>, from: number, days: number) {
+  const active = (t: number) => { const d = byDay.get(dayKey(t)); return !!d && (d.gymMin > 0 || d.runKm > 0); };
+  let longest = 0, run = 0;
+  for (let i = 0; i < days; i++) { run = active(from + i * DAY_MS) ? run + 1 : 0; longest = Math.max(longest, run); }
+  let current = 0;
+  let t = startOfDay();
+  if (!active(t)) t -= DAY_MS;
+  while (t >= from && active(t)) { current++; t -= DAY_MS; }
+  const total = Array.from({ length: days }, (_, i) => active(from + i * DAY_MS)).filter(Boolean).length;
+  return { current, longest, total };
+}

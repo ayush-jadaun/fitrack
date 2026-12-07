@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import { db } from '@/database/db';
+import type { Activity, Goal } from '@/features/profile/targets';
 
 export type Units = { weight: 'kg' | 'lb'; distance: 'km' | 'mi'; length: 'cm' | 'in' };
 export type Settings = {
-  profile: { heightCm: number | null; birthYear: number | null; sex: 'male' | 'female' | null };
+  profile: { heightCm: number | null; birthYear: number | null; sex: 'male' | 'female' | null; goal: Goal; activity: Activity };
+  onboarded: boolean;
   goals: {
     kcal: number; protein: number; carbs: number; fat: number; fibre: number;
     waterMl: number; steps: number; weeklyRunKm: number; weeklyGym: number;
@@ -21,7 +23,8 @@ export type Settings = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  profile: { heightCm: null, birthYear: null, sex: null },
+  profile: { heightCm: null, birthYear: null, sex: null, goal: 'fit', activity: 'moderate' },
+  onboarded: false,
   goals: { kcal: 2200, protein: 140, carbs: 250, fat: 70, fibre: 30, waterMl: 3000, steps: 8000, weeklyRunKm: 15, weeklyGym: 3 },
   units: { weight: 'kg', distance: 'km', length: 'cm' },
   theme: 'dark',
@@ -49,10 +52,10 @@ export const useSettings = create<Store>((set, get) => ({
   },
   update: async (patch) => {
     set(patch);
-    const { profile, goals, units, theme, healthEnabled, notify } = get();
+    const { profile, goals, units, theme, healthEnabled, notify, onboarded } = get();
     await db.runAsync(
       "INSERT INTO settings (key, value) VALUES ('app', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-      JSON.stringify({ profile, goals, units, theme, healthEnabled, notify }),
+      JSON.stringify({ profile, goals, units, theme, healthEnabled, notify, onboarded }),
     );
   },
 }));
