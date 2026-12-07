@@ -176,8 +176,18 @@ export default function Onboarding() {
 
         {step === 'body' && (<>
           <Q title="About you" sub="For your calorie and BMI estimates." />
-          <Segmented value={sex ?? 'unset'} onChange={(v) => setSex(v === 'unset' ? null : v)}
-            options={[{ key: 'male', label: 'Male' }, { key: 'female', label: 'Female' }, { key: 'unset', label: 'Rather not say' }]} />
+          <Row style={{ alignItems: 'stretch' }}>
+            {([['male', 'Male', 'male'], ['female', 'Female', 'female'], [null, 'Rather not say', 'remove-circle-outline']] as const).map(([k, label, icon]) => {
+              const on = sex === k;
+              return (
+                <Card key={label} onPress={() => setSex(k)} accent={on}
+                  style={{ flex: 1, alignItems: 'center', paddingVertical: 16, gap: 6, backgroundColor: on ? `${c.accent}1A` : c.surface }}>
+                  <Icon name={icon} size={28} color={on ? c.accent : c.muted} />
+                  <T v="h3" color={on ? c.text : c.muted} style={{ textAlign: 'center' }}>{label}</T>
+                </Card>
+              );
+            })}
+          </Row>
           <Row style={{ alignItems: 'stretch' }}>
             <SmallNumber label="Age" value={age} onChange={setAge} unit="yrs" placeholder="25" ok={valid.age} />
             <SmallNumber label="Height" value={height} onChange={setHeight} unit={units.length} placeholder={units.length === 'cm' ? '175' : '69'} ok={valid.height}
