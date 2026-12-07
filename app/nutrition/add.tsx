@@ -5,7 +5,7 @@ import {
   type Food, type Meal, type Template, deleteTemplate, listTemplates, logFood, logTemplate, macrosFor, searchFoods, toggleFavorite,
 } from '@/database/repositories/nutrition';
 import { useColors } from '@/components/theme';
-import { Btn, Icon, Input, Item, Row, Screen, Section, Segmented, T } from '@/components/ui';
+import { Btn, CardSection, Icon, Input, Item, Row, Screen, Segmented, T } from '@/components/ui';
 import { num, round } from '@/utils/units';
 import { MICROS } from '@/features/nutrition/micros';
 
@@ -71,23 +71,23 @@ export default function AddFood() {
       <Input placeholder="Search foods (dal, paneer, eggs…)" value={q} onChangeText={setQ} autoFocus />
       <Btn small kind="secondary" icon="create-outline" title="Create custom food" onPress={() => router.push('/nutrition/food')} />
       {!q && templates.length > 0 && (
-        <Section title="Meal templates (one tap)">
+        <CardSection title="Meal templates (one tap)" icon="layers" color={c.protein}>
           {templates.map((t) => (
             <Item key={t.id} icon="layers-outline" title={t.name} sub={`${t.items} items · ${Math.round(t.kcal)} kcal · ${Math.round(t.protein)} g protein`}
               right={<T color={c.accent}>Add</T>}
               onPress={async () => { await logTemplate(t.id, meal, day); router.back(); }}
               onLongPress={() => Alert.alert('Delete template?', t.name, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteTemplate(t.id).then(refresh) }])} />
           ))}
-        </Section>
+        </CardSection>
       )}
-      <Section title={q ? 'Results' : 'Favorites & frequent'}>
+      <CardSection title={q ? 'Results' : 'Favorites & frequent'} icon={q ? 'search' : 'star'} color={c.warn}>
         {foods.map((f) => (
           <Item key={f.id} icon={f.favorite ? 'star' : f.is_custom ? 'create-outline' : 'nutrition-outline'} iconColor={f.favorite ? c.warn : undefined}
             title={f.name} sub={`${Math.round(macrosFor(f, f.serving_g).kcal)} kcal · ${macrosFor(f, f.serving_g).protein.toFixed(1)} g P per ${f.serving_name}`}
             onPress={() => { setSel(f); setBy('serving'); setAmount('1'); }} />
         ))}
         {foods.length === 0 && <T v="muted">No match. Create a custom food from the label.</T>}
-      </Section>
+      </CardSection>
     </Screen>
   );
 }

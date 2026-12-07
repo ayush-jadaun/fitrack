@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { deleteRoutine, getRoutine, routineExercises, saveRoutine } from '@/database/repositories/workouts';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { useColors } from '@/components/theme';
-import { Btn, Icon, Input, Row, Screen, T } from '@/components/ui';
+import { Btn, Card, Icon, Input, Row, Screen, T } from '@/components/ui';
 import { num } from '@/utils/units';
 
 type Line = { exercise_id: string; name: string; target_sets: string; target_reps: string; rest_s: string };
@@ -50,10 +50,13 @@ export default function RoutineEditor() {
 
   return (
     <Screen>
-      <Input label="Name" value={name} onChangeText={setName} placeholder="Push Day" />
-      <Input label="Notes" value={notes} onChangeText={setNotes} placeholder="Optional" multiline />
+      <Card>
+        <Input label="Routine name" value={name} onChangeText={setName} placeholder="e.g. Chest, Legs, Push Day" />
+        <Input label="Notes" value={notes} onChangeText={setNotes} placeholder="Optional" multiline />
+      </Card>
+      {items.length === 0 && <T v="muted" style={{ textAlign: 'center' }}>Add the exercises for this routine. Set target sets, reps and rest for each.</T>}
       {items.map((x, i) => (
-        <View key={`${x.exercise_id}-${i}`} style={{ gap: 6, paddingVertical: 8, borderBottomWidth: 1, borderColor: c.border }}>
+        <Card key={`${x.exercise_id}-${i}`} style={{ gap: 8 }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <T v="h3" style={{ flex: 1 }}>{i + 1}. {x.name}</T>
             <Pressable hitSlop={8} onPress={() => move(i, -1)}><Icon name="chevron-up" color={c.muted} /></Pressable>
@@ -65,7 +68,7 @@ export default function RoutineEditor() {
             <Input label="Reps" keyboardType="number-pad" value={x.target_reps} onChangeText={(v) => set(i, { target_reps: v })} />
             <Input label="Rest (s)" keyboardType="number-pad" value={x.rest_s} onChangeText={(v) => set(i, { rest_s: v })} />
           </Row>
-        </View>
+        </Card>
       ))}
       <Btn title="Add exercise" icon="add-circle-outline" kind="secondary" onPress={() => setPicker(true)} />
       <Btn title="Save routine" icon="checkmark" onPress={save} />
