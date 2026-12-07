@@ -91,8 +91,12 @@ export default function Onboarding() {
       <T v="small">STEP {step + 1} OF {STEPS.length} · {STEPS[step].toUpperCase()}</T>
 
       {step === 0 && (<>
-        <T v="h1">What's your goal?</T>
+        <T v="h1">What's your body goal?</T>
         <T v="muted">This sets your calories and protein. You can change it anytime.</T>
+        <Row gap={8} style={{ backgroundColor: c.surface, padding: 10, borderRadius: 10 }}>
+          <Icon name="walk-outline" color={c.accent} />
+          <T v="muted" style={{ flex: 1 }}>Also running? You'll add a running goal in step 4. It combines with any of these.</T>
+        </Row>
         {GOALS.map((g) => <Choice key={g.key} title={g.label} sub={g.sub} on={goal === g.key} onPress={() => setGoal(g.key)} />)}
       </>)}
 
@@ -132,6 +136,7 @@ export default function Onboarding() {
 
       {step === 4 && t && (<>
         <T v="h1">Your targets</T>
+        <T v="h3" color={c.accent}>{GOALS.find((g) => g.key === goal)!.label}{runGoal !== 'none' ? ` · ${RUN_GOALS.find((g) => g.key === runGoal)!.label}` : ''}</T>
         <Row style={{ flexWrap: 'wrap' }}>
           <Stat label="BMI" value={t.bmi.toFixed(1)} sub={bmiCategory(t.bmi)} />
           <Stat label="BMR" value={`${Math.round(t.bmr)}`} sub="kcal at rest" />
