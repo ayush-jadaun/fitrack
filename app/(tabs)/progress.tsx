@@ -10,7 +10,7 @@ import { loggedExercises, muscleVolume } from '@/database/repositories/workouts'
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Bar, Card, Empty, Icon, Item, Row, Screen, Section, Segmented, Stat, T } from '@/components/ui';
+import { Bar, Card, CardSection, Empty, Icon, Item, Row, Screen, Segmented, Stat, T } from '@/components/ui';
 import { BarChart, LineChart } from '@/components/charts';
 import { distOut, fmtDist, fmtPace, fmtWeight, lengthOut, weightOut } from '@/utils/units';
 
@@ -52,21 +52,21 @@ export default function Progress() {
           <T v="small">Private, compare side by side</T>
         </Card>
       </Row>
-      <Section title="Consistency (6 months)">
+      <CardSection title="Consistency (6 months)" icon="flame" color={c.accent}>
         <Heatmap byDay={data.act.byDay} from={data.act.from} days={data.act.days} proteinGoal={goals.protein} streaks={data.streaks} />
-      </Section>
+      </CardSection>
 
       <Segmented value={period} onChange={setPeriod} options={[{ key: 'week', label: 'This week' }, { key: 'month', label: 'This month' }]} />
 
-      <Section title="Running">
+      <CardSection title="Running" icon="walk" color={c.good}>
         <Row style={{ flexWrap: 'wrap' }}>
           <Stat label="Runs" value={`${cur.runs}`} sub={delta(cur.runs, prev.runs, (n) => `${n}`)} />
           <Stat label="Distance" value={fmtDist(cur.runDistance, units, 1)} sub={delta(cur.runDistance, prev.runDistance, (n) => fmtDist(n, units, 1))} />
           <Stat label="Avg pace" value={fmtPace(cur.avgPace, units)} sub={delta(cur.avgPace, prev.avgPace, (n) => `${Math.round(n)}s/km`, true)} />
         </Row>
-      </Section>
+      </CardSection>
 
-      <Section title="Strength">
+      <CardSection title="Strength" icon="barbell" color={c.accent}>
         <Row style={{ flexWrap: 'wrap' }}>
           <Stat label="Sessions" value={`${cur.gymSessions}`} sub={`target ${period === 'week' ? goals.weeklyGym : goals.weeklyGym * 4}`} />
           <Stat label="Volume" value={fmtWeight(cur.gymVolume, units, 0)} sub={delta(cur.gymVolume, prev.gymVolume, (n) => fmtWeight(n, units, 0))} />
@@ -78,9 +78,9 @@ export default function Progress() {
             <Bar value={m.volume} max={data.muscles[0].volume} />
           </View>
         ))}
-      </Section>
+      </CardSection>
 
-      <Section title="Nutrition">
+      <CardSection title="Nutrition" icon="restaurant" color={c.carbs}>
         <Row style={{ flexWrap: 'wrap' }}>
           <Stat label="Avg kcal" value={cur.avgKcal == null ? '—' : `${Math.round(cur.avgKcal)}`} sub={`target ${goals.kcal}`} />
           <Stat label="Avg protein" value={cur.avgProtein == null ? '—' : `${Math.round(cur.avgProtein)} g`} sub={`target ${goals.protein} g`} />
@@ -97,9 +97,9 @@ export default function Progress() {
           </View>
         )}
         {cur.macroSplit && <T v="small">Calories from protein {Math.round(cur.macroSplit.p * 100)}% · carbs {Math.round(cur.macroSplit.c * 100)}% · fat {Math.round(cur.macroSplit.f * 100)}%</T>}
-      </Section>
+      </CardSection>
 
-      <Section title="Body" right={<T color={c.accent} v="small" >LOG ›</T>}>
+      <CardSection title="Body" icon="body" color={c.fat} right={<T color={c.accent} v="small" >LOG ›</T>}>
         <Item icon="body-outline" title={`Avg weight ${fmtWeight(cur.avgWeight, units)}`} sub="Measurements, body fat, photos" onPress={() => router.push('/body')} />
         {data.weight.length > 1 && (
           <LineChart points={data.weight.map((w) => ({ x: w.recorded_at, y: weightOut(w.value, units) }))} trend={wTrend.map((p) => ({ x: p.x, y: weightOut(p.y, units) }))} />
@@ -108,25 +108,25 @@ export default function Progress() {
           <T v="small">WAIST ({units.length})</T>
           <LineChart points={data.waist.map((w) => ({ x: w.recorded_at, y: lengthOut(w.value, units) }))} height={100} />
         </>)}
-      </Section>
+      </CardSection>
 
-      <Section title={`Weekly distance (${units.distance})`}>
+      <CardSection title={`Weekly distance (${units.distance})`} icon="bar-chart" color={c.good}>
         <BarChart values={data.weeks.map((w) => distOut(w.distance_m, units))} labels={data.weeks.map((w) => `${new Date(w.start).getDate()}/${new Date(w.start).getMonth() + 1}`)} fmt={(n) => n.toFixed(1)} target={distOut(goals.weeklyRunKm * 1000, units)} />
-      </Section>
-      <Section title={`Monthly distance (${units.distance})`}>
+      </CardSection>
+      <CardSection title={`Monthly distance (${units.distance})`} icon="bar-chart" color={c.good}>
         <BarChart values={data.months.map((m) => distOut(m.distance_m, units))} labels={data.months.map((m) => new Date(m.start).toLocaleDateString([], { month: 'short' }))} fmt={(n) => n.toFixed(0)} />
         <T v="small">Runs per month: {data.months.map((m) => m.runs).join(' · ')}</T>
-      </Section>
-      <Section title="Run distance distribution">
+      </CardSection>
+      <CardSection title="Run distance distribution" icon="stats-chart" color={c.good}>
         <BarChart values={data.dist} labels={['<3k', '3-5k', '5-10k', '10-21k', '21k+']} height={110} />
-      </Section>
+      </CardSection>
 
-      <Section title="Strength progression">
+      <CardSection title="Strength progression" icon="trending-up" color={c.protein}>
         {data.exercises.length === 0 && <Empty text="Complete workouts to see per-exercise progress." />}
         {data.exercises.slice(0, 12).map((e) => (
           <Item key={e.id} icon="trending-up" title={e.name} sub={`${e.sessions} sessions`} onPress={() => router.push({ pathname: '/workout/exercise', params: { id: e.id } })} />
         ))}
-      </Section>
+      </CardSection>
       <T v="small">All figures are computed from your saved records. Calorie and e1RM values are estimates.</T>
     </Screen>
   );

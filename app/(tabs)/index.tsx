@@ -90,7 +90,7 @@ export default function Dashboard() {
                 {left >= 0 ? `${Math.round(left).toLocaleString()} left` : `${Math.round(-left).toLocaleString()} over`}
               </T>
             </View>
-            <Ring value={d.m.kcal} max={goals.kcal} size={104} stroke={10} label="" />
+            <Ring value={d.m.kcal} max={goals.kcal} size={104} stroke={10} label={`${Math.round((d.m.kcal / goals.kcal) * 100)}%`} />
           </Row>
         </Card>
 
@@ -132,18 +132,18 @@ export default function Dashboard() {
         <Row style={{ alignItems: 'stretch' }}>
           <Card style={{ flex: 1 }} onPress={() => router.push('/workout')}>
             <Icon name="barbell" color={d.gymDone ? c.good : c.muted} />
-            <T v="h3">{d.gymDone ? 'Workout done' : 'No workout yet'}</T>
-            <T v="small">{d.weekGym}/{goals.weeklyGym} this week</T>
+            <T v="h2">{d.gymDone ? 'Done' : '—'}</T>
+            <T v="small">Workout · {d.weekGym}/{goals.weeklyGym} wk</T>
           </Card>
           <Card style={{ flex: 1 }} onPress={() => router.push('/run')}>
             <Icon name="walk" color={d.runDist ? c.good : c.muted} />
-            <T v="h3">{fmtDist(d.runDist, units, 1)}</T>
-            <T v="small">{round(distOut(d.weekKm, units), 1)}/{round(distOut(goals.weeklyRunKm * 1000, units), 1)} {units.distance} week</T>
+            <T v="h2">{round(distOut(d.runDist, units), 1)}<T v="small"> {units.distance}</T></T>
+            <T v="small">Run · {round(distOut(d.weekKm, units), 1)}/{round(distOut(goals.weeklyRunKm * 1000, units), 0)} wk</T>
           </Card>
           <Card style={{ flex: 1 }}>
             <Icon name="footsteps" color={c.protein} />
-            <T v="h3">{d.steps == null ? '—' : d.steps.toLocaleString()}</T>
-            <T v="small">of {goals.steps.toLocaleString()} steps</T>
+            <T v="h2">{d.steps == null ? '—' : d.steps >= 1000 ? `${(d.steps / 1000).toFixed(1)}k` : d.steps}</T>
+            <T v="small">Steps · {goals.steps / 1000}k goal</T>
           </Card>
         </Row>
 

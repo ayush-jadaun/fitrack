@@ -9,7 +9,7 @@ import { avgSince, trendChange, trendLine } from '@/features/body/trend';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Input, Item, Row, Screen, Section, Segmented, Stat, T } from '@/components/ui';
+import { Btn, Card, CardSection, Input, Item, Row, Screen, Segmented, Stat, T } from '@/components/ui';
 import { LineChart } from '@/components/charts';
 import { fmtWeight, lengthIn, lengthOut, num, round, weightIn, weightOut } from '@/utils/units';
 
@@ -69,30 +69,54 @@ export default function Body() {
         { key: 'weight', label: 'Weight' }, { key: 'tape', label: 'Tape' }, { key: 'comp', label: 'Comp.' }, { key: 'photos', label: 'Photos' },
       ]} />
 
-      {tab === 'weight' && (<>
-        <Row style={{ flexWrap: 'wrap' }}>
-          <Stat label="Current" value={fmtWeight(cur, units)} color={c.accent} />
-          <Stat label="Previous" value={fmtWeight(prevW, units)} sub={cur != null && prevW != null ? `${cur - prevW >= 0 ? '+' : ''}${round(weightOut(cur - prevW, units), 1)}` : undefined} />
-          <Stat label="7-day avg" value={fmtWeight(avgSince(w, 7), units)} />
-        </Row>
-        <Row style={{ flexWrap: 'wrap' }}>
-          <Stat label="30-day trend" value={(() => { const d = trendChange(w, 30); return d == null ? '—' : `${d >= 0 ? '+' : ''}${round(weightOut(d, units), 1)} ${units.weight}`; })()} />
-          <Stat label="Overall" value={w.length > 1 ? `${tl[tl.length - 1].y - w[0].value >= 0 ? '+' : ''}${round(weightOut(tl[tl.length - 1].y - w[0].value, units), 1)} ${units.weight}` : '—'} sub={w[0] ? `since ${new Date(w[0].recorded_at).toLocaleDateString()}` : undefined} />
-        </Row>
-        {w.length > 1 && <LineChart points={w.map((p) => ({ x: p.recorded_at, y: weightOut(p.value, units) }))} trend={tl.map((p) => ({ x: p.x, y: weightOut(p.y, units) }))} />}
-        <T v="small">Bold line = trend (smoothed). Daily numbers swing with water and food; judge progress by the trend.</T>
-        <Row>
-          <Input placeholder={`Weight (${units.weight})`} keyboardType="decimal-pad" value={val} onChangeText={setVal} />
-          <Btn title="Log" icon="add" onPress={() => save('weight', val, (n) => weightIn(n, units))} />
-        </Row>
-        <Input placeholder="Note (optional)" value={note} onChangeText={setNote} />
-        <Section title="Entries">
-          {[...w].reverse().slice(0, 30).map((m) => (
-            <Item key={m.id} title={fmtWeight(m.value, units)} sub={`${new Date(m.recorded_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${m.notes ? ` · ${m.notes}` : ''}`}
-              onLongPress={() => Alert.alert('Delete entry?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteMeasurement(m.id).then(reload) }])} />
-          ))}
-        </Section>
-      </>)}
+      {tab === 'weight' && (() => {
+        const d30 = trendChange(w, 30);
+        const overall = w.length > 1 ? tl[tl.length - 1].y - w[0].value : null;
+        const delta = cur != null && prevW != null ? cur - prevW : null;
+        const chip = (v: number | null, label: string) => (
+          <View style={{ flex: 1, backgroundColor: c.surface2, borderRadius: 12, padding: 10, gap: 2 }}>
+            <T v="small">{label}</T>
+            <T v="h3" color={v == null ? c.muted : v <= 0 ? c.good : c.carbs}>{v == null ? '—' : `${v > 0 ? '+' : ''}${round(weightOut(v, units), 1)} ${units.weight}`}</T>
+          </View>
+        );
+        return (<>
+          {/* hero: current weight + changes */}
+          <Card>
+            <T v="small">CURRENT WEIGHT</T>
+            <Row style={{ alignItems: 'flex-end' }}>
+              <T v="huge" style={{ fontSize: 52 }}>{cur != null ? round(weightOut(cur, units), 1) : '—'}</T>
+              <T v="h2" color={c.muted} style={{ marginBottom: 10 }}>{units.weight}</T>
+            </Row>
+            <T v="small">7-day average {fmtWeight(avgSince(w, 7), units)}</T>
+            <Row gap={8}>{chip(delta, 'Since last')}{chip(d30, '30-day trend')}{chip(overall, 'Overall')}</Row>
+            {w.length > 1
+              ? <LineChart points={w.map((p) => ({ x: p.recorded_at, y: weightOut(p.value, units) }))} trend={tl.map((p) => ({ x: p.x, y: weightOut(p.y, units) }))} />
+              : <T v="small">Weigh in on a few mornings to see your trend line.</T>}
+          </Card>
+
+          <CardSection title="Log weight" icon="scale" color={c.fat}>
+            <Row>
+              <Input placeholder={`Weight (${units.weight})`} keyboardType="decimal-pad" value={val} onChangeText={setVal} />
+              <Btn title="Save" icon="checkmark" onPress={() => save('weight', val, (n) => weightIn(n, units))} />
+            </Row>
+            <Input placeholder="Note (optional)" value={note} onChangeText={setNote} />
+            <T v="small">Tip: weigh in the morning, after the bathroom, before food. Judge progress by the trend, not single days.</T>
+          </CardSection>
+
+          {w.length > 0 && (
+            <CardSection title="History" icon="time-outline" color={c.muted}>
+              {[...w].reverse().slice(0, 30).map((m, i, a) => (
+                <Pressable key={m.id} onLongPress={() => Alert.alert('Delete entry?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteMeasurement(m.id).then(reload) }])}
+                  style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderColor: c.border }}>
+                  <T v="muted">{new Date(m.recorded_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}{m.notes ? ` · ${m.notes}` : ''}</T>
+                  <T v="h3">{fmtWeight(m.value, units)}</T>
+                </Pressable>
+              ))}
+              <T v="small">Hold an entry to delete it.</T>
+            </CardSection>
+          )}
+        </>);
+      })()}
 
       {tab === 'tape' && (<>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
@@ -112,12 +136,12 @@ export default function Body() {
           <Item key={m.id} title={`${round(lengthOut(m.value, units), 1)} ${units.length}`} sub={new Date(m.recorded_at).toLocaleDateString()}
             onLongPress={() => Alert.alert('Delete entry?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteMeasurement(m.id).then(reload) }])} />
         ))}
-        <Section title="Custom measurement">
+        <CardSection title="Custom measurement" icon="add-circle-outline">
           <Row>
             <Input placeholder="Name, e.g. Calf" value={custom} onChangeText={setCustom} />
             <Btn small kind="secondary" title="Add" onPress={() => { if (custom.trim()) { setTapeType(`custom:${custom.trim()}`); setCustom(''); } }} />
           </Row>
-        </Section>
+        </CardSection>
       </>)}
 
       {tab === 'comp' && (<>

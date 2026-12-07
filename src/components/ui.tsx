@@ -76,7 +76,7 @@ export function Input(props: TextInputProps & { label?: string }) {
       <TextInput
         placeholderTextColor={c.muted}
         {...rest}
-        style={[{ backgroundColor: c.surface, color: c.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 }, style]}
+        style={[{ backgroundColor: c.surface2, color: c.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, borderWidth: 1, borderColor: c.border }, style]}
       />
     </View>
   );
@@ -202,5 +202,24 @@ export function RowItem({ icon, title, sub, right, onPress, color, last }: {
       </View>
       {right ?? (onPress ? <Ionicons name="chevron-forward" size={16} color={c.muted} /> : null)}
     </Pressable>
+  );
+}
+
+/** Card with a titled header (optional icon + right-side element). Replaces bare floating sections. */
+export function CardSection({ title, icon, color, right, children, style }: {
+  title: string; icon?: IconName; color?: string; right?: ReactNode; children: ReactNode; style?: ViewStyle;
+}) {
+  const c = useColors();
+  return (
+    <Card style={style}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Row gap={8}>
+          {icon ? <Ionicons name={icon} size={18} color={color ?? c.accent} /> : null}
+          <T v="h3">{title}</T>
+        </Row>
+        {right}
+      </Row>
+      {children}
+    </Card>
   );
 }

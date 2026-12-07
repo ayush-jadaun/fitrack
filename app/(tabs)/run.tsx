@@ -1,25 +1,28 @@
 import { useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { getActiveRun, startRun, requestPermissions, checkPermissions } from '@/features/running/tracker';
-import { listRuns, runPRs } from '@/database/repositories/runs';
+import { listRuns, runPRs, runsBetween } from '@/database/repositories/runs';
+import { weekStart } from '@/features/analytics/summary';
+import { DAY_MS } from '@/database/db';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Empty, Item, Row, Screen, Section, Segmented, T } from '@/components/ui';
-import { fmtDist, fmtDuration, fmtPace } from '@/utils/units';
+import { RouteTrace } from '@/components/RouteTrace';
+import { Bar, Btn, Card, CardSection, Icon, Row, Screen, Segmented, T } from '@/components/ui';
+import { distOut, fmtDuration, fmtPace, round } from '@/utils/units';
 
-const PR_LABELS: Record<number, string> = { 1000: '1 km', 3000: '3 km', 5000: '5 km', 10000: '10 km', 21097.5: 'Half marathon', 42195: 'Marathon' };
-const modeIcon = (m: string) => (m === 'walk' || m === 'indoor_walk' ? 'footsteps-outline' : m === 'treadmill' ? 'speedometer-outline' : 'walk-outline') as 'walk-outline';
+const PR_TILES: { d: number; label: string }[] = [{ d: 1000, label: '1K' }, { d: 5000, label: '5K' }, { d: 10000, label: '10K' }, { d: 21097.5, label: 'Half' }];
 
 export default function RunTab() {
   const c = useColors();
-  const units = useSettings((s) => s.units);
+  const { units, goals } = useSettings();
   const [mode, setMode] = useState<'run' | 'walk'>('run');
   const [busy, setBusy] = useState(false);
   const { data } = useQuery(async () => {
-    const [active, runs, prs, perm] = await Promise.all([getActiveRun(), listRuns(), runPRs(), checkPermissions()]);
-    return { active, runs, prs, perm };
+    const ws = weekStart();
+    const [active, runs, prs, perm, week] = await Promise.all([getActiveRun(), listRuns(), runPRs(), checkPermissions(), runsBetween(ws, ws + 7 * DAY_MS)]);
+    return { active, runs, prs, perm, week };
   });
 
   async function start() {
@@ -35,7 +38,7 @@ export default function RunTab() {
       if (!p.background) {
         const go = await new Promise<boolean>((res) => Alert.alert(
           'Background location is off',
-          'Without "Allow all the time" (Android) or "Always" (iOS), recording may stop when the screen locks. Keep the app open, or enable it in settings.',
+          'Without "Allow all the time", recording may stop when the screen locks. Keep the app open, or enable it in settings.',
           [{ text: 'Open settings', onPress: () => { Linking.openSettings(); res(false); } }, { text: 'Record anyway', onPress: () => res(true) }],
         ));
         if (!go) return;
@@ -49,45 +52,89 @@ export default function RunTab() {
     }
   }
 
+  const weekM = data?.week.reduce((s, r) => s + (r.distance_m ?? 0), 0) ?? 0;
+  const weekRuns = data?.week.length ?? 0;
+  const targetU = distOut(goals.weeklyRunKm * 1000, units);
+
   return (
     <Screen>
       {data?.active ? (
-        <Btn title="Recording in progress: return" icon="radio-button-on" kind="danger" onPress={() => router.push('/run/active')} />
+        <Card accent onPress={() => router.push('/run/active')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Icon name="radio-button-on" color={c.danger} size={26} />
+          <View style={{ flex: 1 }}><T v="h3">Recording in progress</T><T v="small">Tap to return to your activity</T></View>
+          <Icon name="chevron-forward" color={c.muted} />
+        </Card>
       ) : (
-        <>
-          <Segmented value={mode} onChange={setMode} options={[{ key: 'run', label: 'Outdoor run' }, { key: 'walk', label: 'Walk' }]} />
-          <Btn title={busy ? 'Starting GPS…' : 'Start'} icon="play" onPress={start} disabled={busy} style={{ paddingVertical: 22 }} />
-          {data && (!data.perm.background) && (
-            <T v="muted">
-              Tip: allow background location ("All the time" / "Always") and disable battery optimisation for FitOS so runs keep recording with the screen locked.
-            </T>
+        <Card style={{ alignItems: 'center', gap: 16, paddingVertical: 24 }}>
+          <Segmented value={mode} onChange={setMode} options={[{ key: 'run', label: 'Run' }, { key: 'walk', label: 'Walk' }]} />
+          {/* big round record button (Strava / Nike pattern) */}
+          <Pressable onPress={start} disabled={busy} accessibilityLabel="Start recording"
+            style={({ pressed }) => ({
+              width: 140, height: 140, borderRadius: 70, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center',
+              transform: [{ scale: pressed ? 0.95 : 1 }], opacity: busy ? 0.6 : 1, borderWidth: 8, borderColor: `${c.accent}40`,
+            })}>
+            <Icon name="play" size={44} color={c.accentText} />
+            <T v="h3" color={c.accentText}>{busy ? 'GPS…' : 'START'}</T>
+          </Pressable>
+          {data && !data.perm.background && (
+            <Pressable onPress={() => Linking.openSettings()} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: `${c.warn}22`, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 }}>
+              <Icon name="warning-outline" size={16} color={c.warn} />
+              <T v="small" color={c.warn}>Allow location "All the time" for locked-screen runs</T>
+            </Pressable>
           )}
-          <Btn title="Treadmill / indoor (manual entry)" icon="create-outline" kind="secondary" onPress={() => router.push('/run/manual')} />
-        </>
+          <Btn small kind="ghost" icon="create-outline" title="Treadmill / indoor? Add manually" onPress={() => router.push('/run/manual')} />
+        </Card>
       )}
 
-      <Section title="Personal records">
-        {data && Object.keys(data.prs.efforts).length === 0 && !data.prs.longest && <Empty text="Records appear after runs with good GPS (1 km+)." />}
-        {data && Object.entries(data.prs.efforts).map(([d, pr]) => (
-          <Item key={d} icon="trophy-outline" iconColor={c.warn} title={PR_LABELS[Number(d)] ?? `${d} m`}
-            sub={`${fmtPace((pr.seconds / Number(d)) * 1000, units)} · ${new Date(pr.date).toLocaleDateString()}`}
-            right={<T v="h3">{fmtDuration(pr.seconds)}</T>} onPress={() => router.push(`/run/${pr.runId}`)} />
-        ))}
-        {data?.prs.longest && (
-          <Item icon="ribbon-outline" iconColor={c.warn} title="Longest run" sub={new Date(data.prs.longest.date).toLocaleDateString()}
-            right={<T v="h3">{fmtDist(data.prs.longest.distance_m, units)}</T>} onPress={() => router.push(`/run/${data.prs.longest!.runId}`)} />
-        )}
-      </Section>
+      <CardSection title="This week" icon="calendar-outline">
+        <Row style={{ alignItems: 'flex-end' }}>
+          <T v="big">{round(distOut(weekM, units), 1)}</T>
+          <T v="muted" style={{ marginBottom: 6 }}>/ {round(targetU, 0)} {units.distance} · {weekRuns} {weekRuns === 1 ? 'run' : 'runs'}</T>
+        </Row>
+        <Bar value={distOut(weekM, units)} max={targetU} />
+      </CardSection>
 
-      <Section title="History">
-        {data?.runs.length === 0 && <Empty text="No activities yet." />}
-        {data?.runs.map((r) => (
-          <Item key={r.id} icon={modeIcon(r.mode)}
-            title={`${fmtDist(r.distance_m, units)} · ${fmtDuration(r.duration_s)}`}
-            sub={`${new Date(r.start_time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${fmtPace(r.avg_pace, units)}`}
-            onPress={() => router.push(`/run/${r.id}`)} />
-        ))}
-      </Section>
+      <CardSection title="Personal records" icon="trophy" color={c.warn}>
+        <Row style={{ alignItems: 'stretch' }} gap={8}>
+          {PR_TILES.map(({ d, label }) => {
+            const pr = data?.prs.efforts[d];
+            return (
+              <Pressable key={d} disabled={!pr} onPress={() => pr && router.push(`/run/${pr.runId}`)}
+                style={{ flex: 1, backgroundColor: c.surface2, borderRadius: 12, padding: 10, alignItems: 'center', gap: 2 }}>
+                <T v="small" color={pr ? c.warn : c.muted}>{label}</T>
+                <T v="h3">{pr ? fmtDuration(pr.seconds) : '—'}</T>
+              </Pressable>
+            );
+          })}
+        </Row>
+        {data?.prs.longest
+          ? <T v="small">Longest run: {round(distOut(data.prs.longest.distance_m, units), 2)} {units.distance}</T>
+          : <T v="small">Records unlock after runs with good GPS (1 km+).</T>}
+      </CardSection>
+
+      <T v="h3">Activities</T>
+      {data?.runs.length === 0 && (
+        <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
+          <Icon name="map-outline" size={32} color={c.muted} />
+          <T v="muted">Your runs and walks will show up here.</T>
+        </Card>
+      )}
+      {data?.runs.map((r) => {
+        const route: [number, number][] = r.route ? JSON.parse(r.route) : [];
+        return (
+          <Card key={r.id} onPress={() => router.push(`/run/${r.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              {route.length > 1 ? <RouteTrace route={route} width={64} height={64} color={c.accent} glow={false} pad={8} />
+                : <Icon name={r.mode.includes('walk') ? 'footsteps' : 'speedometer'} color={c.muted} />}
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T v="h2">{round(distOut(r.distance_m ?? 0, units), 2)} <T v="small">{units.distance}</T></T>
+              <T v="small">{new Date(r.start_time).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} · {fmtDuration(r.duration_s)} · {fmtPace(r.avg_pace, units)}</T>
+            </View>
+            <Icon name="chevron-forward" color={c.muted} />
+          </Card>
+        );
+      })}
     </Screen>
   );
 }

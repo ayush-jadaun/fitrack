@@ -17,12 +17,15 @@ export function Ring({ value, max, size = 120, stroke = 12, color, label, sub }:
       <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
         <Svg width={size} height={size} style={{ position: 'absolute' }}>
           <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.surface2} strokeWidth={stroke} fill="none" />
-          <Circle
-            cx={size / 2} cy={size / 2} r={r} fill="none"
-            stroke={over ? c.danger : color ?? c.accent} strokeWidth={stroke} strokeLinecap="round"
-            strokeDasharray={`${circ} ${circ}`} strokeDashoffset={circ * (1 - pct)}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
+          {/* skip the arc at 0%: a round line cap would otherwise draw a stray dot */}
+          {pct > 0 && (
+            <Circle
+              cx={size / 2} cy={size / 2} r={r} fill="none"
+              stroke={over ? c.danger : color ?? c.accent} strokeWidth={stroke} strokeLinecap="round"
+              strokeDasharray={`${circ} ${circ}`} strokeDashoffset={circ * (1 - pct)}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          )}
         </Svg>
         <T v="h2">{label}</T>
         {sub ? <T v="small">{sub}</T> : null}
@@ -124,7 +127,7 @@ export function NetEnergyBar({ value, range = 750 }: { value: number; range?: nu
           <Circle cx={x} cy={6 + h / 2} r={9} fill={c.text} stroke={c.bg} strokeWidth={3} />
           <SvgText x={pad} y={36} fill={c.muted} fontSize={10}>−{range}</SvgText>
           <SvgText x={w / 2} y={36} fill={c.muted} fontSize={10} textAnchor="middle">0</SvgText>
-          <SvgText x={w - pad} y={36} fill={c.muted} fontSize={10} textAnchor="end">+{range}</SvgText>
+          <SvgText x={w - pad} y={36} fill={c.muted} fontSize={10} textAnchor="end">{range}</SvgText>
         </Svg>
       )}
     </View>

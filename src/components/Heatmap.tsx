@@ -82,8 +82,8 @@ export function Heatmap({ byDay, from, days, proteinGoal, streaks }: {
         </Row>
       </Row>
       <Row>
-        <Stat label="Current streak" value={`${streaks.current} d`} color={streaks.current ? c.accent : undefined} />
-        <Stat label="Longest streak" value={`${streaks.longest} d`} />
+        <Stat label="Streak" value={`${streaks.current} d`} color={streaks.current ? c.accent : undefined} />
+        <Stat label="Best" value={`${streaks.longest} d`} />
         <Stat label="Active days" value={`${streaks.total}`} sub={`last ${Math.round(days / 30)} months`} />
       </Row>
     </View>
