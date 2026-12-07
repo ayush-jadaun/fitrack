@@ -69,12 +69,11 @@ export default function Progress() {
       <CardSection title="Strength" icon="barbell" color={c.accent}>
         <Row style={{ flexWrap: 'wrap' }}>
           <Stat label="Sessions" value={`${cur.gymSessions}`} sub={`target ${period === 'week' ? goals.weeklyGym : goals.weeklyGym * 4}`} />
-          <Stat label="Volume" value={fmtWeight(cur.gymVolume, units, 0)} sub={delta(cur.gymVolume, prev.gymVolume, (n) => fmtWeight(n, units, 0))} />
-          <Stat label="Time" value={`${Math.round(cur.gymMinutes)} min`} />
+          <Stat label="Time" value={`${Math.round(cur.gymMinutes)} min`} sub={delta(cur.gymMinutes, prev.gymMinutes, (n) => `${Math.round(n)} min`)} />
         </Row>
         {data.muscles.length > 0 && data.muscles.map((m) => (
           <View key={m.category} style={{ gap: 3 }}>
-            <Row style={{ justifyContent: 'space-between' }}><T v="muted">{m.category}</T><T v="muted">{m.sets} sets · {fmtWeight(m.volume, units, 0)}</T></Row>
+            <Row style={{ justifyContent: 'space-between' }}><T v="muted">{m.category}</T><T v="muted">{m.sets} sets</T></Row>
             <Bar value={m.volume} max={data.muscles[0].volume} />
           </View>
         ))}
@@ -127,7 +126,7 @@ export default function Progress() {
           <Item key={e.id} icon="trending-up" title={e.name} sub={`${e.sessions} sessions`} onPress={() => router.push({ pathname: '/workout/exercise', params: { id: e.id } })} />
         ))}
       </CardSection>
-      <T v="small">All figures are computed from your saved records. Calorie and e1RM values are estimates.</T>
+      <T v="small">All figures are computed from your saved records. Calories and estimated maxes are estimates.</T>
     </Screen>
   );
 }

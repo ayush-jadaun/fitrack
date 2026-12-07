@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { getActiveWorkout, getPlan, listRoutines, listWorkouts, startWorkout } from '@/database/repositories/workouts';
+import { getActiveWorkout, getPlan, listRoutines, listWorkouts, startWorkout, workoutCalories } from '@/database/repositories/workouts';
+import { latestValue } from '@/database/repositories/body';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { PastWorkoutSheet } from '@/components/PastWorkoutSheet';
 import { DAY_NAMES, PlanDayEditor } from '@/components/PlanDayEditor';
@@ -22,8 +23,8 @@ export default function WorkoutTab() {
   const [pastOpen, setPastOpen] = useState(false);
   const [editDay, setEditDay] = useState<number | null>(null);
   const { data, reload } = useQuery(async () => {
-    const [active, routines, history, plan] = await Promise.all([getActiveWorkout(), listRoutines(), listWorkouts(30), getPlan()]);
-    return { active, routines, history, plan };
+    const [active, routines, history, plan, kg] = await Promise.all([getActiveWorkout(), listRoutines(), listWorkouts(30), getPlan(), latestValue('weight')]);
+    return { active, routines, history, plan, kg };
   });
 
   const start = async (routineIds: string | string[] = []) => {
@@ -110,7 +111,7 @@ export default function WorkoutTab() {
       <Card style={{ paddingVertical: 4 }}>
         <RowItem icon="create-outline" title="Log a past workout" sub="Forgot your phone? Enter the day, time, exercises, weights and reps"
           onPress={() => (data?.active ? Alert.alert('Workout in progress', 'Finish your current workout first.') : setPastOpen(true))} />
-        <RowItem icon="search" title="Exercise library" sub="History, PRs and 1RM trend per exercise" onPress={() => setBrowse(true)} last />
+        <RowItem icon="search" title="Exercise library" sub="History, records and strength trend per exercise" onPress={() => setBrowse(true)} last />
       </Card>
 
       <T v="h3">History</T>
@@ -124,7 +125,7 @@ export default function WorkoutTab() {
             <T v="h3" numberOfLines={1}>{w.name}</T>
             <T v="small">{new Date(w.start_time).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} · {fmtDuration(((w.end_time ?? w.start_time) - w.start_time) / 1000)} · {w.sets} sets</T>
           </View>
-          <T v="h3">{fmtWeight(w.volume, units, 0)}</T>
+          <View style={{ alignItems: 'flex-end' }}><T v="h3">~{Math.round(workoutCalories(w.start_time, w.end_time, data.kg))}</T><T v="small">kcal</T></View>
         </Card>
       ))}
 

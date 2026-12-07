@@ -47,17 +47,16 @@ export default function ExerciseScreen() {
         <CardSection title="Personal records" icon="trophy-outline">
           <Row style={{ flexWrap: 'wrap', rowGap: 12 }}>
             <Stat label="Heaviest" value={w(prs.heaviest.weight_kg)} sub={`× ${prs.heaviest.reps}`} color={c.accent} />
-            <Stat label="Best e1RM" value={w(e1rm(prs.bestE1rm!.weight_kg, prs.bestE1rm!.reps))} sub={`${round(weightOut(prs.bestE1rm!.weight_kg, units), 1)} × ${prs.bestE1rm!.reps}`} />
+            <Stat label="Est. max (1 rep)" value={w(e1rm(prs.bestE1rm!.weight_kg, prs.bestE1rm!.reps))} sub={`${round(weightOut(prs.bestE1rm!.weight_kg, units), 1)} × ${prs.bestE1rm!.reps}`} />
           </Row>
           <Row style={{ flexWrap: 'wrap', rowGap: 12 }}>
             <Stat label="Most reps" value={`${prs.mostReps!.reps}`} sub={`@ ${w(prs.mostReps!.weight_kg)}`} />
-            <Stat label="Best volume" value={w(prs.bestVolume?.v ?? 0)} sub="one session" />
           </Row>
         </CardSection>
       )}
 
       {sessions.length > 1 && (
-        <CardSection title={`Estimated 1RM (${units.weight})`} icon="trending-up">
+        <CardSection title={`Est. max for 1 rep (${units.weight})`} icon="trending-up">
           <LineChart points={sessions.map((s) => ({ x: s.t, y: weightOut(s.e1rm, units) }))} />
         </CardSection>
       )}
@@ -68,14 +67,14 @@ export default function ExerciseScreen() {
             <Row key={s.t} style={{ paddingVertical: 8, borderTopWidth: 1, borderColor: c.border }}>
               <View style={{ flex: 1 }}>
                 <T v="h3">{`${w(s.top.weight_kg)} × ${s.top.reps}`}</T>
-                <T v="small">{`${new Date(s.t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} · volume ${w(s.volume)}`}</T>
+                <T v="small">{`${new Date(s.t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}`}</T>
               </View>
-              <Badge variant="secondary">{`e1RM ${round(weightOut(s.e1rm, units), 1)}`}</Badge>
+              <Badge variant="secondary">{`max ~${round(weightOut(s.e1rm, units), 1)}`}</Badge>
             </Row>
           ))}
         </CardSection>
       )}
-      <T v="small">e1RM uses the Epley formula (weight × (1 + reps/30)), capped at 12 reps.</T>
+      <T v="small">Est. max = the heaviest weight you could probably lift for 1 rep, worked out from your sets: weight × (1 + reps ÷ 30). E.g. 60 kg × 8 reps ≈ 76 kg. It lets you compare a heavy set of 5 with a lighter set of 12, so if it goes up, you got stronger.</T>
     </Screen>
   );
 }

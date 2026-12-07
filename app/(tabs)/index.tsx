@@ -17,6 +17,7 @@ import { Bar, Btn, Card, Icon, Row, Screen, T } from '@/components/ui';
 import { LineChart, NetEnergyBar, Ring } from '@/components/charts';
 import { QuickAdd } from '@/components/QuickAdd';
 import { distOut, fmtDist, fmtWeight, round, weightOut } from '@/utils/units';
+import { proteinMet } from '@/features/analytics/summary';
 
 async function loadToday() {
   const today = dayKey(), t0 = startOfDay(), ws = weekStart();
@@ -44,6 +45,7 @@ function MacroMini({ label, value, goal, color }: { label: string; value: number
     <Card style={{ flex: 1, padding: 12, alignItems: 'center', gap: 4 }}>
       <Ring value={value} max={goal} size={64} stroke={7} color={color} label={`${goal ? Math.round((value / goal) * 100) : 0}%`} />
       <T v="h3">{Math.round(value)}<T v="small">/{goal}g</T></T>
+      {label === 'Protein' && proteinMet(value, goal) && <T v="small" color={color}>✓ goal hit</T>}
       <T v="small">{label}</T>
     </Card>
   );

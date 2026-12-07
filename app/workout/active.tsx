@@ -4,9 +4,11 @@ import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import {
   addExerciseToWorkout, addSet, deleteSet, deleteWorkout, finishWorkout, getActiveWorkout, previousSets,
-  removeWorkoutExercise, setExerciseRest, setWorkoutMeta, updateSet, workoutDetail, type SetType, type WExercise, type WSet,
+  removeWorkoutExercise, setExerciseRest, setWorkoutMeta, workoutCalories, updateSet, workoutDetail, type SetType, type WExercise, type WSet,
 } from '@/database/repositories/workouts';
 import { ExercisePicker } from '@/components/ExercisePicker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { latestValue } from '@/database/repositories/body';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
 import { Bar, Card, Icon, Row, Screen, T } from '@/components/ui';
@@ -26,7 +28,7 @@ type Detail = NonNullable<Awaited<ReturnType<typeof workoutDetail>>>;
 // column widths shared by the header and every set row so they line up like a table (Hevy pattern)
 const COL = { set: 34, prev: 74, check: 44 };
 
-function SetRow({ s, idx, prev, onDone, onChanged }: { s: WSet; idx: number; prev?: WSet; onDone: (s: WSet) => void; onChanged: () => void }) {
+function SetRow({ s, idx, prev, bw, onDone, onChanged }: { s: WSet; idx: number; prev?: WSet; bw: boolean; onDone: (s: WSet) => void; onChanged: () => void }) {
   const c = useColors();
   const units = useSettings((x) => x.units);
   const [w, setW] = useState(s.weight_kg ? `${round(weightOut(s.weight_kg, units), 2)}` : '');
@@ -54,7 +56,7 @@ function SetRow({ s, idx, prev, onDone, onChanged }: { s: WSet; idx: number; pre
       }}>
         <T v="small" color={c.muted} style={{ textAlign: 'center' }}>{prev ? `${round(weightOut(prev.weight_kg, units), 1)}×${prev.reps}` : '—'}</T>
       </Pressable>
-      <TextInput value={w} onChangeText={setW} onEndEditing={persist} keyboardType="decimal-pad" placeholder={units.weight} placeholderTextColor={c.muted} selectTextOnFocus
+      <TextInput value={w} onChangeText={setW} onEndEditing={persist} keyboardType="decimal-pad" placeholder={bw ? 'BW' : units.weight} placeholderTextColor={c.muted} selectTextOnFocus
         style={field} />
       <TextInput value={r} onChangeText={setR} onEndEditing={persist} keyboardType="number-pad" placeholder="reps" placeholderTextColor={c.muted} selectTextOnFocus
         style={field} />
@@ -81,6 +83,7 @@ function ExerciseBlock({ ex, onChanged, onRest, past }: { ex: WExercise; onChang
   const prevWork = prev.filter((p) => p.set_type !== 'warmup');
   const done = ex.sets.filter((s) => s.completed).length;
   const [menu, setMenu] = useState(false);
+  const bw = ex.equipment === 'Bodyweight';
 
   return (
     <Card style={{ gap: 6 }}>
@@ -95,17 +98,18 @@ function ExerciseBlock({ ex, onChanged, onRest, past }: { ex: WExercise; onChang
       <Row gap={8} style={{ marginTop: 4 }}>
         <T v="small" style={{ width: COL.set, textAlign: 'center' }}>SET</T>
         <T v="small" style={{ width: COL.prev, textAlign: 'center' }}>PREVIOUS</T>
-        <T v="small" style={{ flex: 1, textAlign: 'center' }}>{units.weight.toUpperCase()}</T>
+        <T v="small" style={{ flex: 1, textAlign: 'center' }}>{bw ? `+${units.weight.toUpperCase()}` : units.weight.toUpperCase()}</T>
         <T v="small" style={{ flex: 1, textAlign: 'center' }}>REPS</T>
         <View style={{ width: COL.check, alignItems: 'center' }}><Icon name="checkmark" size={14} color={c.muted} /></View>
       </Row>
       {ex.sets.map((s, i) => {
         const workIdx = ex.sets.slice(0, i + 1).filter((x) => x.set_type !== 'warmup').length;
         return (
-          <SetRow key={s.id} s={s} idx={workIdx} prev={s.set_type === 'warmup' ? undefined : prevWork[workIdx - 1]}
+          <SetRow key={s.id} s={s} idx={workIdx} bw={bw} prev={s.set_type === 'warmup' ? undefined : prevWork[workIdx - 1]}
             onChanged={onChanged} onDone={() => !past && onRest(ex.rest_s)} />
         );
       })}
+      {bw && <T v="small">Bodyweight: leave weight empty (BW). Only enter extra weight you held, e.g. a 10 kg dumbbell or vest.</T>}
       <Button variant="outline" size="sm" fullWidth iconLeft={<Icon name="add" size={16} />} onPress={() => {
         const last = ex.sets[ex.sets.length - 1];
         const p = prevWork[ex.sets.length];
@@ -128,7 +132,9 @@ function ExerciseBlock({ ex, onChanged, onRest, past }: { ex: WExercise; onChang
 export default function ActiveWorkout() {
   const c = useColors();
   const units = useSettings((x) => x.units);
+  const insets = useSafeAreaInsets();
   const [w, setW] = useState<Detail | null>(null);
+  const [kg, setKg] = useState<number | null>(null);
   const [picker, setPicker] = useState(false);
   const [restEnd, setRestEnd] = useState<number | null>(null);
   const [restTotal, setRestTotal] = useState(0);
@@ -139,6 +145,7 @@ export default function ActiveWorkout() {
     const a = await getActiveWorkout();
     if (!a) return router.replace('/workout');
     setW(await workoutDetail(a.id));
+    setKg(await latestValue('weight'));
   }, []);
   useEffect(() => { load(); const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [load]);
 
@@ -164,7 +171,7 @@ export default function ActiveWorkout() {
 
   if (!w) return <Screen><T v="muted">Loading…</T></Screen>;
   const done = w.exercises.flatMap((e) => e.sets).filter((s) => s.completed);
-  const vol = done.filter((s) => s.set_type !== 'warmup').reduce((a, s) => a + s.weight_kg * s.reps, 0);
+  const kcal = Math.round(workoutCalories(w.start_time, w.end_time, kg));
 
   const past = w.end_time != null;
   const finish = () => Alert.alert(past ? 'Save workout?' : 'Finish workout?', past ? 'Every set with reps is saved.' : 'Unchecked sets will be removed.', [
@@ -194,7 +201,7 @@ export default function ActiveWorkout() {
               ) : <T v="big">{fmtDuration((Date.now() - w.start_time) / 1000)}</T>}
               <Row gap={6}>
                 <Badge variant="success" appearance="soft">{`${done.length} set${done.length === 1 ? '' : 's'}`}</Badge>
-                <Badge variant="secondary">{`${Math.round(weightOut(vol, units)).toLocaleString()} ${units.weight} volume`}</Badge>
+                <Badge variant="secondary">{`~${kcal} kcal`}</Badge>
               </Row>
             </View>
             <Button onPress={finish} iconLeft={<Icon name={past ? 'checkmark' : 'flag'} size={18} color={c.accentText} />}>{past ? 'Save' : 'Finish'}</Button>
@@ -218,7 +225,7 @@ export default function ActiveWorkout() {
       </Screen>
 
       {restEnd && (
-        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 20, backgroundColor: c.surface2, borderRadius: 16, padding: 12, gap: 10, borderWidth: 1.5, borderColor: c.accent }}>
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 12, backgroundColor: c.surface2, borderRadius: 16, padding: 12, gap: 10, borderWidth: 1.5, borderColor: c.accent }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Row gap={8}><Icon name="timer-outline" color={c.accent} /><T v="h2">Rest {fmtDuration(restLeft)}</T></Row>
             <Row gap={6}>

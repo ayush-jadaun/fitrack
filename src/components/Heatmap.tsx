@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 import { DAY_MS, dayKey } from '@/database/db';
-import type { DayActivity } from '@/features/analytics/summary';
+import { proteinMet, type DayActivity } from '@/features/analytics/summary';
 import { useColors } from './theme';
 import { Row, Segmented, Stat, T } from './ui';
 
@@ -14,17 +14,17 @@ function level(d: DayActivity | undefined, m: HeatMetric, proteinGoal: number) {
   const steps = (v: number, t: [number, number, number, number]) => (v <= 0 ? 0 : v < t[0] ? 1 : v < t[1] ? 2 : v < t[2] ? 3 : 4);
   switch (m) {
     case 'training': return steps(d.gymMin + d.runMin, [20, 45, 75, 1e9]);
-    case 'gym': return steps(d.volume, [2000, 5000, 9000, 1e12]);
+    case 'gym': return steps(d.gymMin, [20, 45, 75, 1e9]);
     case 'run': return steps(d.runKm, [3, 6, 10, 1e9]);
-    case 'protein': return d.protein <= 0 ? 0 : steps(d.protein / proteinGoal, [0.5, 0.8, 1, 1e9]);
+    case 'protein': return d.protein <= 0 ? 0 : proteinMet(d.protein, proteinGoal) ? 4 : steps(d.protein / proteinGoal, [0.5, 0.8, 1, 1e9]);
   }
 }
 
 const LEGEND: Record<HeatMetric, string> = {
   training: 'Minutes trained (gym + run)',
-  gym: 'Gym volume (kg lifted)',
+  gym: 'Gym minutes',
   run: 'Distance run',
-  protein: 'Protein vs daily target (darkest = target hit)',
+  protein: 'Protein vs daily target (darkest = hit, within 10 g counts)',
 };
 
 /** GitHub-style contribution grid: columns are weeks (Mon-Sun), newest on the right. */

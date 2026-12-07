@@ -6,7 +6,7 @@ export type Exercise = {
 };
 export type SetType = 'warmup' | 'working' | 'drop' | 'failure';
 export type WSet = { id: string; workout_exercise_id: string; set_number: number; weight_kg: number; reps: number; set_type: SetType; completed: number };
-export type WExercise = { id: string; exercise_id: string; name: string; category: string; order_index: number; rest_s: number; notes: string | null; sets: WSet[] };
+export type WExercise = { id: string; exercise_id: string; name: string; category: string; equipment: string; order_index: number; rest_s: number; notes: string | null; sets: WSet[] };
 export type Workout = { id: string; routine_id: string | null; name: string; status: string; start_time: number; end_time: number | null; notes: string | null };
 
 /** Epley estimated 1RM. Reps > 12 are unreliable, so capped. */
@@ -162,7 +162,7 @@ export async function workoutDetail(id: string) {
   const w = await db.getFirstAsync<Workout>('SELECT * FROM workouts WHERE id = ?', id);
   if (!w) return null;
   const exs = await db.getAllAsync<Omit<WExercise, 'sets'>>(
-    'SELECT we.id, we.exercise_id, e.name, e.category, we.order_index, we.rest_s, we.notes FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = ? ORDER BY we.order_index',
+    'SELECT we.id, we.exercise_id, e.name, e.category, e.equipment, we.order_index, we.rest_s, we.notes FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = ? ORDER BY we.order_index',
     id,
   );
   const sets = await db.getAllAsync<WSet>(
@@ -201,6 +201,12 @@ export async function finishWorkout(id: string) {
     await db.runAsync("UPDATE workouts SET status = 'completed', end_time = COALESCE(end_time, ?), updated_at = ? WHERE id = ?", now(), now(), id);
   });
   return kept;
+}
+/** Reopen a finished workout for editing in the logger (keeps its times, so it behaves like a past log). */
+export async function reopenWorkout(id: string) {
+  const a = await getActiveWorkout();
+  if (a && a.id !== id) throw new Error('Finish your current workout first.');
+  await db.runAsync("UPDATE workouts SET status = 'active', updated_at = ? WHERE id = ? AND end_time IS NOT NULL", now(), id);
 }
 export const deleteWorkout = (id: string) => db.runAsync('DELETE FROM workouts WHERE id = ?', id);
 

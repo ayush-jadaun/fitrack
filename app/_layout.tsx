@@ -84,6 +84,7 @@ export default function RootLayout() {
         <Stack.Screen name="nutrition/food" options={{ title: 'Custom food', presentation: 'modal' }} />
         <Stack.Screen name="nutrition/recipe" options={{ title: 'Home recipe', presentation: 'modal' }} />
         <Stack.Screen name="nutrition/drink" options={{ title: 'Coffee / tea', presentation: 'modal' }} />
+        <Stack.Screen name="nutrition/protein" options={{ title: 'Protein shake', presentation: 'modal' }} />
         <Stack.Screen name="body/index" options={{ title: 'Body' }} />
       </Stack>
     </ThemeProvider>

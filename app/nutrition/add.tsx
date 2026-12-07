@@ -94,6 +94,8 @@ export default function AddFood() {
         <Btn small kind="secondary" icon="pricetag-outline" title="From label" style={{ flex: 1 }}
           onPress={() => router.push('/nutrition/food')} />
       </Row>
+      <Btn small kind="secondary" icon="barbell-outline" title="Protein shake (whey, yeast, plant…)"
+        onPress={() => router.push({ pathname: '/nutrition/protein', params: { meal, day } })} />
       {!q && templates.length > 0 && (
         <CardSection title="Meal templates (one tap)" icon="layers" color={c.protein}>
           {templates.map((t) => (

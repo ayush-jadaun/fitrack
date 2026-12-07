@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button as NmButton } from './nm/button';
 import { Input as NmInput } from './nm/input';
 
@@ -16,9 +17,10 @@ import { useColors, space } from './theme';
 
 export function Screen({ children, scroll = true, style }: { children: ReactNode; scroll?: boolean; style?: ViewStyle }) {
   const c = useColors();
+  const insets = useSafeAreaInsets();
   const inner = <Animated.View entering={FadeIn.duration(180)} style={[{ padding: space.lg, gap: space.lg }, style]}>{children}</Animated.View>;
   return scroll ? (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 48 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 48 }}>
       {inner}
     </ScrollView>
   ) : (
