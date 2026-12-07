@@ -14,10 +14,10 @@ const base = { sex: 'male' as const, age: 25, heightCm: 175, weightKg: 70, activ
 const m = computeTargets({ ...base, goal: 'muscle' });
 const l = computeTargets({ ...base, goal: 'lose' });
 const k = computeTargets({ ...base, goal: 'maintain' });
-// 1673.75 * 1.4 (daily life) + gym 4*4*70/7 (160) + run 10*0.9*70/7 (90) = 2593.25
-assert.ok(Math.abs(k.tdee - 2593.25) < 0.01, `tdee ${k.tdee}`);
-assert.ok(Math.abs(k.exerciseKcal - 250) < 0.01, `exercise ${k.exerciseKcal}`);
-assert.equal(k.kcal, 2600);
+// 1673.75 * 1.4 (daily life) + gym 4*2.5*70/7 (100) + run 10*0.9*70/7 (90) = 2533.25
+assert.ok(Math.abs(k.tdee - 2533.25) < 0.01, `tdee ${k.tdee}`);
+assert.ok(Math.abs(k.exerciseKcal - 190) < 0.01, `exercise ${k.exerciseKcal}`);
+assert.equal(k.kcal, 2550);
 assert.ok(m.kcal > k.kcal && l.kcal < k.kcal, 'surplus / deficit direction');
 assert.equal(m.protein, 125, '1.8 g/kg * 70 = 126 -> 125');
 assert.equal(l.protein, 140, '2.0 g/kg');

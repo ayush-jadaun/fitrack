@@ -62,7 +62,7 @@ export default function WorkoutDetail() {
       <Button variant="ghost" fullWidth color={c.danger} iconLeft={<Icon name="trash-outline" size={18} color={c.danger} />} onPress={() => Alert.alert('Delete workout?', 'This cannot be undone.', [
         { text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { await deleteWorkout(w.id); router.back(); } },
       ])}>Delete workout</Button>
-      <T v="small" color={c.muted}>Calories ≈ 5 kcal per kg of body weight per hour of gym time (MET 5). Estimate; it's added to your burn on Home.</T>
+      <T v="small" color={c.muted}>Burned = extra calories on top of what your body burns at rest anyway: ≈ 2.5 kcal per kg of body weight per hour of gym time (a typical weights session, rests included). Estimate; it's added to your burn on Home.</T>
     </Screen>
   );
 }

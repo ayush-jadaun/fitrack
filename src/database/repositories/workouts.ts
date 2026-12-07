@@ -270,9 +270,10 @@ export const loggedExercises = () =>
   );
 
 /**
- * Estimated gym calories (labelled "est." in UI). Compendium of Physical Activities:
- * resistance training ~5 MET averaged over a session incl. rest. kcal = MET × kg × hours.
+ * Estimated gym calories ABOVE resting (Home already counts resting burn, so gross MET would double-count it).
+ * Compendium of Physical Activities: resistance training, multiple exercises, 8-15 reps ≈ 3.5 MET averaged
+ * over a session incl. rest between sets. Net kcal = (MET − 1) × kg × hours ≈ 2.5 kcal/kg/h.
  */
-export const GYM_MET = 5;
+export const GYM_MET = 3.5;
 export const workoutCalories = (startMs: number, endMs: number | null, weightKg: number | null) =>
-  GYM_MET * (weightKg ?? 70) * Math.max(0, ((endMs ?? Date.now()) - startMs) / 3_600_000);
+  (GYM_MET - 1) * (weightKg ?? 70) * Math.max(0, ((endMs ?? Date.now()) - startMs) / 3_600_000);

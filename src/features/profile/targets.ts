@@ -44,7 +44,7 @@ const CAL_ADJ: Record<Goal, number> = { lose: -0.2, recomp: -0.1, maintain: 0, f
 const PROTEIN_G_PER_KG: Record<Goal, number> = { lose: 2.0, recomp: 2.2, maintain: 1.6, fit: 1.6, muscle: 1.8 };
 
 // net exercise cost (above resting), so BMR isn't counted twice
-const GYM_NET_KCAL_PER_KG_SESSION = 4;   // ~5 MET for ~60 min, minus 1 MET resting
+const GYM_NET_KCAL_PER_KG_SESSION = 2.5; // ~3.5 MET for ~60 min, minus 1 MET resting (same as workoutCalories)
 const RUN_NET_KCAL_PER_KG_KM = 0.9;
 
 export const bmi = (weightKg: number, heightCm: number) => weightKg / (heightCm / 100) ** 2;
