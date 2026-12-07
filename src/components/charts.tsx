@@ -4,8 +4,8 @@ import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as S
 import { useColors } from './theme';
 import { T } from './ui';
 
-export function Ring({ value, max, size = 120, stroke = 12, color, label, sub }: {
-  value: number; max: number; size?: number; stroke?: number; color?: string; label: string; sub?: string;
+export function Ring({ value, max, size = 120, stroke = 12, color, label, sub, labelColor }: {
+  value: number; max: number; size?: number; stroke?: number; color?: string; label: string; sub?: string; labelColor?: string;
 }) {
   const c = useColors();
   const r = (size - stroke) / 2;
@@ -27,7 +27,8 @@ export function Ring({ value, max, size = 120, stroke = 12, color, label, sub }:
             />
           )}
         </Svg>
-        <T v="h2">{label}</T>
+        {/* centre text scales with the ring so small rings stay tidy */}
+        <T v={size < 50 ? 'small' : size < 80 ? 'h3' : 'h2'} color={labelColor} style={size < 50 ? { fontWeight: '700' } : undefined}>{label}</T>
         {sub ? <T v="small">{sub}</T> : null}
       </View>
     </View>

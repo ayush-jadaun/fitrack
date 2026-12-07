@@ -73,8 +73,12 @@ export default function AddFood() {
       <Input placeholder="Search foods (dal, paneer, eggs…)" value={q} onChangeText={setQ} autoFocus />
       {/* three ways to log something that's not in the list */}
       <Row gap={8}>
+        <Btn small kind="secondary" icon="cafe-outline" title="Coffee / tea" style={{ flex: 1 }}
+          onPress={() => router.push({ pathname: '/nutrition/drink', params: { meal, day } })} />
         <Btn small kind="secondary" icon="restaurant-outline" title="Home recipe" style={{ flex: 1 }}
           onPress={() => router.push({ pathname: '/nutrition/recipe', params: { meal, day } })} />
+      </Row>
+      <Row gap={8}>
         <Btn small kind="secondary" icon="flash-outline" title="Quick add" style={{ flex: 1 }}
           onPress={() => router.push({ pathname: '/nutrition/food', params: { quick: '1', meal, day } })} />
         <Btn small kind="secondary" icon="pricetag-outline" title="From label" style={{ flex: 1 }}

@@ -1,0 +1,125 @@
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { db } from '@/database/db';
+import { type Food, type Meal, addCustomFood, getFood, logFood, macrosFor, sumMacros } from '@/database/repositories/nutrition';
+import { MICROS, type MicroKey } from '@/features/nutrition/micros';
+import { useColors } from '@/components/theme';
+import { Btn, Card, Row, Screen, Segmented, T } from '@/components/ui';
+
+// Built-in foods this builder combines (USDA values; see migrations v1/v4/v6)
+const BASES = {
+  coffee: { label: 'Coffee', id: 'food_coffee_black_brewed' },
+  instant: { label: 'Instant', id: 'food_coffee_instant_powder' },
+  tea: { label: 'Tea / chai', id: 'food_tea_black_no_milk' },
+} as const;
+const MILKS = {
+  none: { label: 'No milk', id: null },
+  skim: { label: 'Skim', id: 'food_milk_skim' },
+  double: { label: 'Double toned', id: 'food_milk_double_toned_1_5_2_fat' },
+  toned: { label: 'Toned', id: 'food_milk_whole' },
+  full: { label: 'Full cream', id: 'food_milk_full_cream_buffalo_6_7_fat' },
+} as const;
+const SUGAR_ID = 'food_sugar';
+const TSP_SUGAR_G = 4;
+const INSTANT_POWDER_G = 2; // per cup
+
+type Base = keyof typeof BASES;
+type Milk = keyof typeof MILKS;
+
+export default function DrinkBuilder() {
+  const c = useColors();
+  const { meal, day } = useLocalSearchParams<{ meal?: Meal; day?: string }>();
+  const [base, setBase] = useState<Base>('coffee');
+  const [cup, setCup] = useState('150');
+  const [milk, setMilk] = useState<Milk>('toned');
+  const [milkMl, setMilkMl] = useState('60');
+  const [sweet, setSweet] = useState<'none' | 'sugar' | 'zero'>('sugar');
+  const [tsp, setTsp] = useState('1');
+  const [cups, setCups] = useState('1');
+  const [foods, setFoods] = useState<Record<string, Food>>({});
+
+  useEffect(() => {
+    const ids = [...Object.values(BASES).map((b) => b.id), ...Object.values(MILKS).map((m) => m.id).filter(Boolean), SUGAR_ID] as string[];
+    Promise.all(ids.map(getFood)).then((fs) => setFoods(Object.fromEntries(fs.filter(Boolean).map((f) => [f!.id, f!]))));
+  }, []);
+
+  // ingredients of ONE cup, in grams (milk ≈ 1 g/ml)
+  const cupMl = Number(cup);
+  const mMl = milk === 'none' ? 0 : Math.min(Number(milkMl), cupMl);
+  const parts: { id: string; g: number }[] = [];
+  if (base === 'instant') parts.push({ id: BASES.instant.id, g: INSTANT_POWDER_G }); // rest is water (0 kcal)
+  else parts.push({ id: BASES[base].id, g: Math.max(0, cupMl - mMl) });
+  if (mMl > 0) parts.push({ id: MILKS[milk].id!, g: mMl });
+  if (sweet === 'sugar') parts.push({ id: SUGAR_ID, g: Number(tsp) * TSP_SUGAR_G });
+  const ready = parts.every((p) => foods[p.id]);
+  const cupG = cupMl + (sweet === 'sugar' ? Number(tsp) * TSP_SUGAR_G : 0);
+  const m = ready ? sumMacros(parts.map((p) => macrosFor(foods[p.id], p.g))) : null;
+  const calcium = ready ? parts.reduce((s, p) => s + ((foods[p.id].calcium_mg ?? 0) * p.g) / 100, 0) : 0;
+  const n = Number(cups);
+
+  const name = `${BASES[base].label}${mMl ? ` · ${mMl} ml ${MILKS[milk].label.toLowerCase()} milk` : ' · black'}${
+    sweet === 'sugar' ? ` · ${tsp} tsp sugar` : sweet === 'zero' ? ' · sweetener' : ''}${cupMl !== 150 ? ` · ${cupMl} ml cup` : ''}`;
+
+  async function log() {
+    if (!m || !meal || !day) return;
+    // reuse the same saved combination so "my usual coffee" shows up in frequent foods
+    const existing = await db.getFirstAsync<{ id: string }>('SELECT id FROM foods WHERE is_custom = 1 AND name = ?', name);
+    let id = existing?.id;
+    if (!id) {
+      const k = 100 / cupG;
+      const micro = Object.fromEntries(MICROS.map((x) => {
+        const known = parts.every((p) => foods[p.id][x.k] != null);
+        return [x.k, known ? parts.reduce((s, p) => s + ((foods[p.id][x.k] as number) * p.g) / 100, 0) * k : null];
+      })) as Partial<Record<MicroKey, number | null>>;
+      id = await addCustomFood({
+        name, serving_name: '1 cup', serving_g: cupG,
+        kcal: m.kcal * k, protein: m.protein * k, carbs: m.carbs * k, fat: m.fat * k, fibre: m.fibre * k, ...micro,
+        source: `Drink builder: ${parts.map((p) => `${p.g} g ${foods[p.id].name}`).join(' + ')}`,
+      });
+    }
+    await logFood(id, meal, cupG * n, day);
+    router.back(); router.back();
+  }
+
+  const Pick = <K extends string>({ title, value, onChange, options }: { title: string; value: K; onChange: (k: K) => void; options: { key: K; label: string }[] }) => (
+    <View style={{ gap: 6 }}>
+      <T v="small">{title}</T>
+      <Segmented value={value} onChange={onChange} options={options} />
+    </View>
+  );
+
+  return (
+    <Screen>
+      <Card>
+        <Pick title="DRINK" value={base} onChange={setBase} options={(Object.keys(BASES) as Base[]).map((k) => ({ key: k, label: BASES[k].label }))} />
+        <Pick title="CUP SIZE (ML)" value={cup} onChange={setCup} options={['120', '150', '250'].map((k) => ({ key: k, label: k === '120' ? 'Small 120' : k === '150' ? 'Regular 150' : 'Large 250' }))} />
+      </Card>
+      <Card>
+        <Pick title="MILK" value={milk} onChange={setMilk} options={(['none', 'skim', 'double', 'toned', 'full'] as Milk[]).map((k) => ({ key: k, label: MILKS[k].label.replace('Double toned', 'Dbl toned') }))} />
+        {milk !== 'none' && <Pick title="MILK AMOUNT (ML)" value={milkMl} onChange={setMilkMl} options={['30', '60', '100', '150'].map((k) => ({ key: k, label: `${k}` }))} />}
+      </Card>
+      <Card>
+        <Pick title="SWEETENER" value={sweet} onChange={setSweet} options={[{ key: 'none', label: 'None' }, { key: 'sugar', label: 'Sugar' }, { key: 'zero', label: 'Zero-cal' }]} />
+        {sweet === 'sugar' && <Pick title="TEASPOONS OF SUGAR" value={tsp} onChange={setTsp} options={['0.5', '1', '2', '3'].map((k) => ({ key: k, label: k === '0.5' ? '½' : k }))} />}
+        {sweet === 'zero' && <T v="small">Stevia, sucralose and aspartame add no meaningful calories, so they're counted as 0.</T>}
+      </Card>
+
+      {m && (
+        <Card accent>
+          <T v="small">PER CUP</T>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View><T v="big">{Math.round(m.kcal)}</T><T v="small">kcal</T></View>
+            <View><T v="h2" color={c.protein}>{m.protein.toFixed(1)} g</T><T v="small">protein</T></View>
+            <View><T v="h2" color={c.carbs}>{m.carbs.toFixed(1)} g</T><T v="small">carbs</T></View>
+            <View><T v="h2" color={c.fat}>{m.fat.toFixed(1)} g</T><T v="small">fat</T></View>
+          </Row>
+          <T v="small">Calcium {Math.round(calcium)} mg · milk and sugar count toward your micros too</T>
+        </Card>
+      )}
+
+      <Pick title="HOW MANY CUPS" value={cups} onChange={setCups} options={['1', '2', '3'].map((k) => ({ key: k, label: k }))} />
+      {meal && day && <Btn title={`Log ${cups} cup${cups === '1' ? '' : 's'} to ${meal}`} icon="cafe" onPress={log} disabled={!m} />}
+    </Screen>
+  );
+}

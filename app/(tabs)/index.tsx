@@ -42,7 +42,7 @@ async function loadToday() {
 function MacroMini({ label, value, goal, color }: { label: string; value: number; goal: number; color: string }) {
   return (
     <Card style={{ flex: 1, padding: 12, alignItems: 'center', gap: 4 }}>
-      <Ring value={value} max={goal} size={64} stroke={7} color={color} label="" />
+      <Ring value={value} max={goal} size={64} stroke={7} color={color} label={`${goal ? Math.round((value / goal) * 100) : 0}%`} />
       <T v="h3">{Math.round(value)}<T v="small">/{goal}g</T></T>
       <T v="small">{label}</T>
     </Card>
@@ -73,9 +73,9 @@ export default function Dashboard() {
               <Pressable key={x.t} disabled={future} onPress={() => router.push('/nutrition')} style={{ alignItems: 'center', gap: 4, opacity: future ? 0.35 : 1 }}>
                 <T v="small" color={isToday ? c.accent : c.muted}>{new Date(x.t).toLocaleDateString([], { weekday: 'short' }).slice(0, 3)}</T>
                 <View style={{ borderRadius: 22, borderWidth: isToday ? 1.5 : 0, borderColor: c.accent, padding: 1 }}>
-                  <Ring value={x.kcal} max={goals.kcal} size={38} stroke={4} color={x.kcal > goals.kcal * 1.1 ? c.danger : c.accent} label="" />
+                  <Ring value={x.kcal} max={goals.kcal} size={38} stroke={4} color={x.kcal > goals.kcal * 1.1 ? c.danger : c.accent}
+                    label={`${new Date(x.t).getDate()}`} labelColor={isToday ? c.accent : c.text} />
                 </View>
-                <T v="small" color={isToday ? c.text : c.muted}>{new Date(x.t).getDate()}</T>
               </Pressable>
             );
           })}
