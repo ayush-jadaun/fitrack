@@ -143,10 +143,12 @@ export function Segmented<K extends string>({ value, options, onChange }: {
     <Row gap={4} style={{ backgroundColor: c.surface, borderRadius: 10, padding: 3 }}>
       {options.map((o) => (
         <Pressable key={o.key} onPress={() => onChange(o.key)} style={{
+          // selected pill: lime tint + border + text so the choice is obvious at a glance
           flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center',
-          backgroundColor: value === o.key ? c.surface2 : 'transparent',
+          backgroundColor: value === o.key ? `${c.accent}26` : 'transparent',
+          borderWidth: 1.5, borderColor: value === o.key ? c.accent : 'transparent',
         }}>
-          <Text style={{ color: value === o.key ? c.text : c.muted, fontWeight: '600', fontSize: 13 }}>{o.label}</Text>
+          <Text style={{ color: value === o.key ? c.accent : c.muted, fontWeight: value === o.key ? '800' : '600', fontSize: 13 }}>{o.label}</Text>
         </Pressable>
       ))}
     </Row>
