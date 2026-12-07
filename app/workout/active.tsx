@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import {
   addExerciseToWorkout, addSet, deleteSet, deleteWorkout, finishWorkout, getActiveWorkout, previousSets,
-  removeWorkoutExercise, setWorkoutMeta, updateSet, workoutDetail, type SetType, type WExercise, type WSet,
+  removeWorkoutExercise, setExerciseRest, setWorkoutMeta, updateSet, workoutDetail, type SetType, type WExercise, type WSet,
 } from '@/database/repositories/workouts';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { useSettings } from '@/hooks/useSettings';
@@ -73,7 +73,7 @@ function SetRow({ s, idx, prev, onDone, onChanged }: { s: WSet; idx: number; pre
   );
 }
 
-function ExerciseBlock({ ex, onChanged, onRest }: { ex: WExercise; onChanged: () => void; onRest: (s: number) => void }) {
+function ExerciseBlock({ ex, onChanged, onRest, past }: { ex: WExercise; onChanged: () => void; onRest: (s: number) => void; past: boolean }) {
   const c = useColors();
   const units = useSettings((x) => x.units);
   const [prev, setPrev] = useState<WSet[]>([]);
@@ -87,7 +87,7 @@ function ExerciseBlock({ ex, onChanged, onRest }: { ex: WExercise; onChanged: ()
       <Row style={{ justifyContent: 'space-between' }}>
         <Pressable onPress={() => router.push({ pathname: '/workout/exercise', params: { id: ex.exercise_id } })} style={{ flex: 1 }}>
           <T v="h2" color={c.accent}>{ex.name}</T>
-          <T v="small">{done}/{ex.sets.length} sets done · rest {Math.round(ex.rest_s / 60 * 10) / 10} min</T>
+          <T v="small">{past ? `${ex.sets.length} set${ex.sets.length === 1 ? '' : 's'}` : `${done}/${ex.sets.length} sets done · rest ${ex.rest_s < 120 ? `${ex.rest_s} s` : `${ex.rest_s / 60} min`}`}</T>
         </Pressable>
         <Button variant="ghost" size="sm" iconOnly accessibilityLabel={`${ex.name} options`} onPress={() => setMenu(true)}
           iconLeft={<Icon name="ellipsis-horizontal" color={c.muted} />} />
@@ -103,7 +103,7 @@ function ExerciseBlock({ ex, onChanged, onRest }: { ex: WExercise; onChanged: ()
         const workIdx = ex.sets.slice(0, i + 1).filter((x) => x.set_type !== 'warmup').length;
         return (
           <SetRow key={s.id} s={s} idx={workIdx} prev={s.set_type === 'warmup' ? undefined : prevWork[workIdx - 1]}
-            onChanged={onChanged} onDone={() => onRest(ex.rest_s)} />
+            onChanged={onChanged} onDone={() => !past && onRest(ex.rest_s)} />
         );
       })}
       <Button variant="outline" size="sm" fullWidth iconLeft={<Icon name="add" size={16} />} onPress={() => {
@@ -113,6 +113,11 @@ function ExerciseBlock({ ex, onChanged, onRest }: { ex: WExercise; onChanged: ()
       }}>Add set</Button>
       <ActionSheet isOpen={menu} onClose={() => setMenu(false)} title={ex.name} actions={[
         { label: 'Exercise progress', icon: <Icon name="trending-up" size={18} />, onPress: () => { setMenu(false); router.push({ pathname: '/workout/exercise', params: { id: ex.exercise_id } }); } },
+        ...[60, 90, 120, 180].map((r) => ({
+          label: `Rest ${r < 120 ? `${r} s` : `${r / 60} min`}${ex.rest_s === r ? '  ✓' : ''}`,
+          icon: <Icon name="timer-outline" size={18} />,
+          onPress: () => { setMenu(false); setExerciseRest(ex.id, r).then(onChanged); },
+        })),
         { label: 'Remove from workout', variant: 'destructive', description: 'Its sets in this workout are deleted', icon: <Icon name="trash-outline" size={18} color={c.danger} />,
           onPress: () => { setMenu(false); removeWorkoutExercise(ex.id).then(onChanged); } },
       ]} />
@@ -161,9 +166,10 @@ export default function ActiveWorkout() {
   const done = w.exercises.flatMap((e) => e.sets).filter((s) => s.completed);
   const vol = done.filter((s) => s.set_type !== 'warmup').reduce((a, s) => a + s.weight_kg * s.reps, 0);
 
-  const finish = () => Alert.alert('Finish workout?', 'Unchecked sets will be removed.', [
+  const past = w.end_time != null;
+  const finish = () => Alert.alert(past ? 'Save workout?' : 'Finish workout?', past ? 'Every set with reps is saved.' : 'Unchecked sets will be removed.', [
     { text: 'Cancel' },
-    { text: 'Finish', onPress: async () => {
+    { text: past ? 'Save' : 'Finish', onPress: async () => {
       cancelRestNotif();
       const kept = await finishWorkout(w.id);
       if (!kept) { await deleteWorkout(w.id); router.replace('/workout'); return; }
@@ -180,13 +186,18 @@ export default function ActiveWorkout() {
         <Card accent>
           <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ gap: 6 }}>
-              <T v="big">{fmtDuration((Date.now() - w.start_time) / 1000)}</T>
+              {past ? (
+                <View>
+                  <T v="h2">{new Date(w.start_time).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</T>
+                  <T v="small">{`Past workout · ${new Date(w.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${Math.round((w.end_time! - w.start_time) / 60000)} min`}</T>
+                </View>
+              ) : <T v="big">{fmtDuration((Date.now() - w.start_time) / 1000)}</T>}
               <Row gap={6}>
                 <Badge variant="success" appearance="soft">{`${done.length} set${done.length === 1 ? '' : 's'}`}</Badge>
                 <Badge variant="secondary">{`${Math.round(weightOut(vol, units)).toLocaleString()} ${units.weight} volume`}</Badge>
               </Row>
             </View>
-            <Button onPress={finish} iconLeft={<Icon name="flag" size={18} color={c.accentText} />}>Finish</Button>
+            <Button onPress={finish} iconLeft={<Icon name={past ? 'checkmark' : 'flag'} size={18} color={c.accentText} />}>{past ? 'Save' : 'Finish'}</Button>
           </Row>
           <Input label="Workout name" value={w.name} onChangeText={(name) => setW({ ...w, name })} onEndEditing={() => setWorkoutMeta(w.id, { name: w.name })} />
         </Card>
@@ -196,14 +207,14 @@ export default function ActiveWorkout() {
             action={{ label: 'Add exercise', onPress: () => setPicker(true) }} />
         ) : (
           <>
-            {w.exercises.map((ex) => <ExerciseBlock key={ex.id} ex={ex} onChanged={load} onRest={startRest} />)}
+            {w.exercises.map((ex) => <ExerciseBlock key={ex.id} ex={ex} past={past} onChanged={load} onRest={startRest} />)}
             <Button variant="outline" size="lg" fullWidth iconLeft={<Icon name="add-circle-outline" />} onPress={() => setPicker(true)}>Add exercise</Button>
           </>
         )}
         <Textarea label="Notes" placeholder="How did it feel? Anything to change next time?" minRows={2} maxRows={6}
           value={w.notes ?? ''} onChangeText={(notes) => setW({ ...w, notes })} onEndEditing={() => setWorkoutMeta(w.id, { notes: w.notes ?? '' })} />
         <Button variant="ghost" fullWidth color={c.danger} iconLeft={<Icon name="trash-outline" size={18} color={c.danger} />} onPress={discard}>Discard workout</Button>
-        <T v="small">Tap a set number to change type (W warm-up, D drop, F failure). Hold to delete.</T>
+        <T v="small">Every set has its own weight and reps: change them to what you actually did. Add or remove sets freely; ⋯ on an exercise changes its rest time. Tap a set number to change type (W warm-up, D drop, F failure), hold it to delete.</T>
       </Screen>
 
       {restEnd && (

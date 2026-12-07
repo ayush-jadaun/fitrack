@@ -2,7 +2,7 @@
 // native-mate: sheet@0.5.1 | hash:8ea400e169f375f3
 import React, { useEffect } from 'react'
 import {
-  Modal, View, ScrollView, Pressable, StyleSheet, Keyboard, Platform,
+  Modal, View, ScrollView, Pressable, StyleSheet, Keyboard, Platform, useWindowDimensions,
   AccessibilityInfo, findNodeHandle,
 } from 'react-native'
 import Animated, {
@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useTheme, useMotion, withAlpha, Text, Separator, makeStyles, devWarn } from '@native-mate/core'
 import type { SheetProps } from './sheet.types'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 // Drag-to-dismiss and multi-snap need a real gesture system. RNGH is an
 // OPTIONAL peer — exactly like expo-haptics elsewhere in the registry — so the
@@ -130,6 +131,10 @@ export const Sheet: React.FC<SheetProps> = ({
   const backdropOpacity = useSharedValue(0)
   const sheetScale = useSharedValue(animation === 'fade' ? 0.97 : 1)
   const bottomOffset = useSharedValue(0)
+  // FitOS patch: never taller than the visible screen (status bar + open keyboard), never under the nav bar
+  const { height: winH } = useWindowDimensions()
+  const insets = useSafeAreaInsets()
+  const topRoom = insets.top + 12
   const dragStart = useSharedValue(0)
 
   // Latest-ref: the mount/visibility effect is keyed on `visible` only, so it
@@ -285,6 +290,7 @@ export const Sheet: React.FC<SheetProps> = ({
       { scale: sheetScale.value },
     ],
     bottom: bottomOffset.value,
+    maxHeight: winH - topRoom - bottomOffset.value,
   }))
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: backdropOpacity.value }))
@@ -296,7 +302,7 @@ export const Sheet: React.FC<SheetProps> = ({
   const contentPadding = {
     paddingHorizontal: padding,
     paddingTop: title ? 16 : 8,
-    paddingBottom: bottomInset ?? DEFAULT_BOTTOM_INSET,
+    paddingBottom: bottomInset ?? Math.max(DEFAULT_BOTTOM_INSET, insets.bottom + 8),
   }
 
   // The handle + title strip is the drag surface, mirroring native sheets.

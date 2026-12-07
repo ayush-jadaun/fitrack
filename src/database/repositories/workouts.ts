@@ -29,7 +29,16 @@ export async function addCustomExercise(e: { name: string; category: string; equ
 
 // ---------- routines ----------
 export type Routine = { id: string; name: string; notes: string | null; count: number };
-export type RoutineEx = { id: string; exercise_id: string; name: string; target_sets: number; target_reps: number; rest_s: number };
+export type RoutineEx = { id: string; exercise_id: string; name: string; target_sets: number; target_reps: number; rest_s: number; sets_json: string | null };
+export type PlanSet = { kg: number; reps: number };
+/** Per-set targets of a routine exercise; old rows without sets_json expand to target_sets x target_reps. */
+export function routineSets(re: Pick<RoutineEx, 'target_sets' | 'target_reps' | 'sets_json'>): PlanSet[] {
+  try {
+    const xs = re.sets_json ? (JSON.parse(re.sets_json) as PlanSet[]) : null;
+    if (Array.isArray(xs) && xs.length) return xs;
+  } catch { /* fall through */ }
+  return Array.from({ length: re.target_sets }, () => ({ kg: 0, reps: re.target_reps }));
+}
 
 export const listRoutines = () =>
   db.getAllAsync<Routine>(
@@ -38,11 +47,11 @@ export const listRoutines = () =>
 export const getRoutine = (id: string) => db.getFirstAsync<Routine>('SELECT *, 0 AS count FROM routines WHERE id = ?', id);
 export const routineExercises = (id: string) =>
   db.getAllAsync<RoutineEx>(
-    'SELECT re.id, re.exercise_id, e.name, re.target_sets, re.target_reps, re.rest_s FROM routine_exercises re JOIN exercises e ON e.id = re.exercise_id WHERE re.routine_id = ? ORDER BY re.order_index',
+    'SELECT re.id, re.exercise_id, e.name, re.target_sets, re.target_reps, re.rest_s, re.sets_json FROM routine_exercises re JOIN exercises e ON e.id = re.exercise_id WHERE re.routine_id = ? ORDER BY re.order_index',
     id,
   );
 
-export async function saveRoutine(r: { id?: string; name: string; notes: string; items: Omit<RoutineEx, 'id' | 'name'>[] }) {
+export async function saveRoutine(r: { id?: string; name: string; notes: string; items: { exercise_id: string; sets: PlanSet[]; rest_s: number }[] }) {
   const id = r.id ?? uuid(), t = now();
   await db.withTransactionAsync(async () => {
     await db.runAsync(
@@ -51,7 +60,10 @@ export async function saveRoutine(r: { id?: string; name: string; notes: string;
     );
     await db.runAsync('DELETE FROM routine_exercises WHERE routine_id = ?', id);
     for (const [i, it] of r.items.entries()) {
-      await db.runAsync('INSERT INTO routine_exercises VALUES (?,?,?,?,?,?,?)', uuid(), id, it.exercise_id, i, it.target_sets, it.target_reps, it.rest_s);
+      await db.runAsync(
+        'INSERT INTO routine_exercises (id, routine_id, exercise_id, order_index, target_sets, target_reps, rest_s, sets_json) VALUES (?,?,?,?,?,?,?,?)',
+        uuid(), id, it.exercise_id, i, it.sets.length, it.sets[0]?.reps ?? 10, it.rest_s, JSON.stringify(it.sets),
+      );
     }
   });
   return id;
@@ -62,7 +74,8 @@ export const deleteRoutine = (id: string) => db.runAsync('DELETE FROM routines W
 export const getActiveWorkout = () => db.getFirstAsync<Workout>("SELECT * FROM workouts WHERE status = 'active' LIMIT 1");
 
 /** Start a workout from zero, one or several routines (e.g. today's plan: Chest + Legs). */
-export async function startWorkout(routineIds: string | string[] = []) {
+/** `past` = logging a session after the fact: times are fixed up front, no live timer. */
+export async function startWorkout(routineIds: string | string[] = [], past?: { start: number; end: number }) {
   const existing = await getActiveWorkout();
   if (existing) return existing.id; // never create a duplicate
   const ids = Array.isArray(routineIds) ? routineIds : [routineIds];
@@ -70,8 +83,8 @@ export async function startWorkout(routineIds: string | string[] = []) {
   const id = uuid(), t = now();
   await db.withTransactionAsync(async () => {
     await db.runAsync(
-      "INSERT INTO workouts (id, routine_id, name, status, start_time, notes, created_at, updated_at) VALUES (?,?,?, 'active', ?, ?, ?, ?)",
-      id, routines[0]?.id ?? null, routines.map((r) => r.name).join(' + ') || 'Workout', t,
+      "INSERT INTO workouts (id, routine_id, name, status, start_time, end_time, notes, created_at, updated_at) VALUES (?,?,?, 'active', ?, ?, ?, ?, ?)",
+      id, routines[0]?.id ?? null, routines.map((r) => r.name).join(' + ') || 'Workout', past?.start ?? t, past?.end ?? null,
       routines.map((r) => r.notes).filter(Boolean).join('\n') || null, t, t,
     );
     let order = 0;
@@ -82,9 +95,9 @@ export async function startWorkout(routineIds: string | string[] = []) {
         seen.add(re.exercise_id);
         const weId = await addWorkoutExerciseRow(id, re.exercise_id, order++, re.rest_s);
         const prev = (await previousSets(re.exercise_id, id)).filter((x) => x.set_type !== 'warmup');
-        for (let s = 0; s < re.target_sets; s++) {
-          // pre-fill last session's weight so logging a set is one tap
-          await addSet(weId, s + 1, prev[s]?.weight_kg ?? prev[prev.length - 1]?.weight_kg ?? 0, re.target_reps, 'working');
+        for (const [s, p] of routineSets(re).entries()) {
+          // planned weight wins; otherwise last session's, so logging a set is one tap
+          await addSet(weId, s + 1, p.kg || (prev[s]?.weight_kg ?? prev[prev.length - 1]?.weight_kg ?? 0), p.reps, 'working');
         }
       }
     }
@@ -139,6 +152,7 @@ export async function deleteSet(s: WSet) {
   await db.runAsync('DELETE FROM workout_sets WHERE id = ?', s.id);
   await db.runAsync('UPDATE workout_sets SET set_number = set_number - 1 WHERE workout_exercise_id = ? AND set_number > ?', s.workout_exercise_id, s.set_number);
 }
+export const setExerciseRest = (weId: string, s: number) => db.runAsync('UPDATE workout_exercises SET rest_s = ? WHERE id = ?', s, weId);
 export const removeWorkoutExercise = (weId: string) => db.runAsync('DELETE FROM workout_exercises WHERE id = ?', weId);
 export const setWorkoutMeta = (id: string, p: { name?: string; notes?: string }) =>
   db.runAsync('UPDATE workouts SET name = COALESCE(?, name), notes = COALESCE(?, notes), updated_at = ? WHERE id = ?', p.name ?? null, p.notes ?? null, now(), id);
@@ -171,13 +185,19 @@ export async function previousSets(exerciseId: string, excludeWorkoutId = '') {
 export async function finishWorkout(id: string) {
   let kept = false;
   await db.withTransactionAsync(async () => {
+    // past log: every set with reps counts, ticked or not
+    await db.runAsync(
+      `UPDATE workout_sets SET completed = 1, completed_at = (SELECT start_time FROM workouts WHERE id = ?)
+       WHERE completed = 0 AND reps > 0 AND workout_exercise_id IN (SELECT we.id FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id WHERE w.id = ? AND w.end_time IS NOT NULL)`,
+      id, id,
+    );
     await db.runAsync(
       'DELETE FROM workout_sets WHERE completed = 0 AND workout_exercise_id IN (SELECT id FROM workout_exercises WHERE workout_id = ?)', id,
     );
     await db.runAsync('DELETE FROM workout_exercises WHERE workout_id = ? AND id NOT IN (SELECT workout_exercise_id FROM workout_sets)', id);
     const n = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM workout_exercises WHERE workout_id = ?', id);
     kept = (n?.n ?? 0) > 0;
-    await db.runAsync("UPDATE workouts SET status = 'completed', end_time = ?, updated_at = ? WHERE id = ?", now(), now(), id);
+    await db.runAsync("UPDATE workouts SET status = 'completed', end_time = COALESCE(end_time, ?), updated_at = ? WHERE id = ?", now(), now(), id);
   });
   return kept;
 }

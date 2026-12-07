@@ -104,4 +104,15 @@ db.prepare("INSERT INTO food_logs (id, food_id, meal, grams, day, logged_at, o_k
 const tot = db.prepare("SELECT SUM(COALESCE(l.o_kcal, f.kcal * l.grams / 100)) AS k FROM food_logs l JOIN foods f ON f.id = l.food_id WHERE l.day = '2099-01-01'").get() as { k: number };
 assert.equal(tot.k, 999, 'override used');
 
+// v9: per-set routine targets (named-column insert) + drinks with sugar/sodium
+db.exec('ALTER TABLE routine_exercises ADD COLUMN sets_json TEXT;');
+db.prepare("INSERT INTO routines (id, name, created_at, updated_at) VALUES ('r9','Push',1,1)").run();
+db.prepare(`INSERT INTO routine_exercises (id, routine_id, exercise_id, order_index, target_sets, target_reps, rest_s, sets_json)
+  VALUES ('re9','r9','e1',0,3,12,90,'[{"kg":40,"reps":12},{"kg":50,"reps":10},{"kg":60,"reps":8}]')`).run();
+const sj = db.prepare("SELECT sets_json FROM routine_exercises WHERE id = 're9'").get() as { sets_json: string };
+assert.deepEqual(JSON.parse(sj.sets_json).map((x: { kg: number }) => x.kg), [40, 50, 60]);
+db.prepare(`INSERT OR IGNORE INTO foods (id, name, serving_name, serving_g, kcal, protein, carbs, fat, fibre, source, is_custom, favorite, created_at, updated_at, sugar, sodium_mg)
+  VALUES ('food_diet_cola','Diet cola (Diet Coke, Pepsi Black)','1 can 330 ml',330,0.4,0,0.1,0,0,'x',0,0,1,1,0,12)`).run();
+assert.ok(db.prepare("SELECT 1 FROM foods WHERE name LIKE '%diet coke%'").get(), 'diet coke searchable');
+
 console.log('schema.test: all passed');

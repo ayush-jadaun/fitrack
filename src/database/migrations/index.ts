@@ -86,6 +86,34 @@ const MIGRATIONS: (() => Promise<void>)[] = [
       ALTER TABLE food_logs ADD COLUMN o_fat REAL;
     `);
   },
+  // v9: per-set targets in routines, JSON [{kg, reps}]; NULL = target_sets x target_reps at 0 kg
+  async () => {
+    await db.execAsync('ALTER TABLE routine_exercises ADD COLUMN sets_json TEXT;');
+    // drinks + protein products people log daily (per 100 g/ml, typical labels)
+    const t = now();
+    const L = 'Typical label (verify)';
+    const rows: [id: string, name: string, sn: string, sg: number, kcal: number, p: number, c: number, f: number, fib: number, sugar: number, na: number][] = [
+      ['food_diet_cola', 'Diet cola (Diet Coke, Pepsi Black)', '1 can 330 ml', 330, 0.4, 0, 0.1, 0, 0, 0, 12],
+      ['food_zero_cola', 'Zero-sugar cola (Coke Zero, Pepsi Zero)', '1 can 330 ml', 330, 0.3, 0, 0.1, 0, 0, 0, 12],
+      ['food_lemon_soda', 'Lemon-lime soda (Sprite, 7UP)', '1 can 330 ml', 330, 41, 0, 10.4, 0, 0, 10.4, 9],
+      ['food_lemon_soda_zero', 'Lemon-lime soda, zero sugar (Sprite Zero)', '1 can 330 ml', 330, 1, 0, 0.2, 0, 0, 0, 10],
+      ['food_orange_soda', 'Orange soda (Fanta, Mirinda)', '1 can 330 ml', 330, 48, 0, 12.3, 0, 0, 12.3, 12],
+      ['food_energy_drink', 'Energy drink (Red Bull, Monster)', '1 can 250 ml', 250, 45, 0, 11, 0, 0, 11, 40],
+      ['food_energy_drink_sf', 'Energy drink, sugar-free', '1 can 250 ml', 250, 1.2, 0, 0.3, 0, 0, 0, 40],
+      ['food_soda_water', 'Soda / sparkling water', '1 glass 250 ml', 250, 0, 0, 0, 0, 0, 0, 5],
+      ['food_tonic_water', 'Tonic water', '1 can 300 ml', 300, 34, 0, 8.8, 0, 0, 8.8, 4],
+      ['food_protein_shake_rtd', 'Protein shake, ready to drink', '1 bottle 250 ml', 250, 64, 10, 3.2, 1.2, 0.4, 2, 60],
+      ['food_protein_bar', 'Protein bar', '1 bar', 60, 340, 33, 37, 12, 8, 8, 250],
+      ['food_whey_isolate', 'Whey protein isolate', '1 scoop', 30, 370, 88, 3, 1.5, 0, 1.5, 300],
+    ];
+    for (const [id, name, sn, sg, kcal, p, c, f, fib, sugar, na] of rows) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO foods (id, name, serving_name, serving_g, kcal, protein, carbs, fat, fibre, source, is_custom, favorite, created_at, updated_at, sugar, sodium_mg)
+         VALUES (?,?,?,?,?,?,?,?,?,?,0,0,?,?,?,?)`,
+        id, name, sn, sg, kcal, p, c, f, fib, L, t, t, sugar, na,
+      );
+    }
+  },
 ];
 
 export async function migrate() {
