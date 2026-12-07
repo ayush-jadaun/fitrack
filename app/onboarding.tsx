@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { addMeasurement, latestValue } from '@/database/repositories/body';
-import { ACTIVITY, GOALS, bmiCategory, computeTargets, type Activity, type Goal } from '@/features/profile/targets';
+import { ACTIVITY, GOALS, RUN_GOALS, bmiCategory, computeTargets, type Activity, type Goal, type RunGoal } from '@/features/profile/targets';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
 import { Btn, Icon, Input, Row, Screen, Segmented, Stat, T } from '@/components/ui';
@@ -24,7 +24,7 @@ function Choice({ title, sub, on, onPress }: { title: string; sub: string; on: b
   );
 }
 
-const STEPS = ['Goal', 'Body', 'Training', 'Targets'];
+const STEPS = ['Goal', 'Body', 'Activity', 'Running', 'Targets'];
 
 export default function Onboarding() {
   const c = useColors();
@@ -33,6 +33,7 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [goal, setGoal] = useState<Goal>(profile.goal);
   const [activity, setActivity] = useState<Activity>(profile.activity);
+  const [runGoal, setRunGoal] = useState<RunGoal>(profile.runGoal);
   const [sex, setSex] = useState(profile.sex);
   const [age, setAge] = useState(profile.birthYear ? `${new Date().getFullYear() - profile.birthYear}` : '');
   const [height, setHeight] = useState(profile.heightCm ? `${round(lengthOut(profile.heightCm, units), 1)}` : '');
@@ -69,7 +70,7 @@ export default function Onboarding() {
     const goals = { ...s.goals };
     for (const [k, , , rec] of FIELDS) (goals as Record<string, number>)[k] = finalVal(k, rec);
     await s.update({
-      profile: { ...profile, sex, goal, activity, heightCm: hCm, birthYear: new Date().getFullYear() - ageN! },
+      profile: { ...profile, sex, goal, activity, runGoal, heightCm: hCm, birthYear: new Date().getFullYear() - ageN! },
       goals, onboarded: true,
     });
     const last = await latestValue('weight');
@@ -111,7 +112,8 @@ export default function Onboarding() {
       </>)}
 
       {step === 2 && (<>
-        <T v="h1">How active are you?</T>
+        <T v="h1">Your day outside workouts</T>
+        <T v="muted">Workouts are counted separately below, so pick based on your job and daily walking.</T>
         {ACTIVITY.map((a) => <Choice key={a.key} title={a.label} sub={a.sub} on={activity === a.key} onPress={() => setActivity(a.key)} />)}
         <T v="small">GYM SESSIONS YOU CAN DO PER WEEK</T>
         <Row gap={6}>
@@ -119,16 +121,24 @@ export default function Onboarding() {
             <Btn key={n} small title={n} kind={gym === n ? 'primary' : 'secondary'} onPress={() => setGym(n)} style={{ flex: 1, paddingHorizontal: 0 }} />
           ))}
         </Row>
-        <Input label="Running per week (km)" keyboardType="decimal-pad" value={runKm} onChangeText={setRunKm} placeholder="0" />
       </>)}
 
-      {step === 3 && t && (<>
+      {step === 3 && (<>
+        <T v="h1">Running goal</T>
+        <T v="muted">Sets weekly distance and makes sure you eat enough carbs to fuel it.</T>
+        {RUN_GOALS.map((g) => <Choice key={g.key} title={g.label} sub={g.sub} on={runGoal === g.key} onPress={() => { setRunGoal(g.key); setRunKm(`${g.km}`); }} />)}
+        <Input label="Planned running per week (km)" keyboardType="decimal-pad" value={runKm} onChangeText={setRunKm} placeholder="0" />
+      </>)}
+
+      {step === 4 && t && (<>
         <T v="h1">Your targets</T>
         <Row style={{ flexWrap: 'wrap' }}>
           <Stat label="BMI" value={t.bmi.toFixed(1)} sub={bmiCategory(t.bmi)} />
           <Stat label="BMR" value={`${Math.round(t.bmr)}`} sub="kcal at rest" />
           <Stat label="Daily burn" value={`${Math.round(t.tdee)}`} sub="TDEE kcal" />
         </Row>
+        <T v="small">Daily burn = BMR × daily life + {Math.round(t.exerciseKcal)} kcal/day average from {t.weeklyGym} gym sessions and {t.weeklyRunKm} km running per week.</T>
+        {t.carbNote && <T v="small" color={c.carbs}>{t.carbNote}</T>}
         <T v="muted">
           {GOALS.find((g) => g.key === goal)!.label}: {t.kcal > t.tdee + 50 ? `+${Math.round(t.kcal - t.tdee)} kcal surplus` : t.kcal < t.tdee - 50 ? `${Math.round(t.kcal - t.tdee)} kcal deficit` : 'eat at maintenance'}.
           {' '}Protein {t.proteinPerKg} g/kg{t.refKg < (wKg ?? 0) - 1 ? ` of a ${Math.round(t.refKg)} kg reference weight` : ''}, fat ≥25% of calories, carbs fill the rest, fibre 14 g per 1000 kcal, water ~35 ml/kg + training.
@@ -148,7 +158,7 @@ export default function Onboarding() {
 
       <Row>
         {step > 0 && <Btn title="Back" kind="secondary" icon="chevron-back" onPress={() => setStep(step - 1)} style={{ flex: 1 }} />}
-        {step < 3 ? <Btn title="Next" icon="chevron-forward" onPress={next} style={{ flex: 2 }} />
+        {step < STEPS.length - 1 ? <Btn title="Next" icon="chevron-forward" onPress={next} style={{ flex: 2 }} />
           : <Btn title="Save targets" icon="checkmark" onPress={save} style={{ flex: 2 }} />}
       </Row>
       {!s.onboarded && step === 0 && (

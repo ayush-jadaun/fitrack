@@ -14,8 +14,9 @@ const base = { sex: 'male' as const, age: 25, heightCm: 175, weightKg: 70, activ
 const m = computeTargets({ ...base, goal: 'muscle' });
 const l = computeTargets({ ...base, goal: 'lose' });
 const k = computeTargets({ ...base, goal: 'maintain' });
-// 1673.75 * 1.55 = 2594 TDEE
-assert.ok(Math.abs(k.tdee - 2594.3) < 1, `tdee ${k.tdee}`);
+// 1673.75 * 1.4 (daily life) + gym 4*4*70/7 (160) + run 10*0.9*70/7 (90) = 2593.25
+assert.ok(Math.abs(k.tdee - 2593.25) < 0.01, `tdee ${k.tdee}`);
+assert.ok(Math.abs(k.exerciseKcal - 250) < 0.01, `exercise ${k.exerciseKcal}`);
 assert.equal(k.kcal, 2600);
 assert.ok(m.kcal > k.kcal && l.kcal < k.kcal, 'surplus / deficit direction');
 assert.equal(m.protein, 125, '1.8 g/kg * 70 = 126 -> 125');
@@ -30,5 +31,21 @@ const o = computeTargets({ ...base, weightKg: 130, goal: 'lose' });
 assert.ok(o.protein < 2.0 * 130 && o.protein === 155, `ref protein ${o.protein}`);
 // calorie floor
 assert.ok(computeTargets({ ...base, sex: 'female', weightKg: 40, heightCm: 150, age: 60, activity: 'sedentary', goal: 'lose' }).kcal >= 1200);
+
+// recomp: between lose and maintain on calories, highest protein
+const r = computeTargets({ ...base, goal: 'recomp' });
+assert.ok(r.kcal < k.kcal && r.kcal > l.kcal, `recomp kcal ${r.kcal}`);
+assert.equal(r.protein, 155, '2.2 g/kg * 70 = 154 -> 155');
+
+// marathon volume: more calories, carbs >= 5 g/kg, more water
+const mara = computeTargets({ ...base, goal: 'fit', runKmPerWeek: 55 });
+assert.ok(mara.kcal > k.kcal + 300, `marathon kcal ${mara.kcal}`);
+assert.ok(mara.carbs >= 5 * 70 - 5, `marathon carbs ${mara.carbs}`);
+assert.ok(mara.waterMl > k.waterMl, 'more water for more running');
+// cutting while running a lot: carb floor protected even in a deficit
+const cutRun = computeTargets({ ...base, goal: 'lose', runKmPerWeek: 45 });
+assert.ok(cutRun.carbs >= 5 * 70 - 5 && cutRun.carbNote, `cut+run carbs ${cutRun.carbs}`);
+assert.ok(cutRun.fat >= 0.6 * 70 - 5, 'fat floor respected');
+for (const t of [r, mara, cutRun]) assert.ok(Math.abs(t.protein * 4 + t.carbs * 4 + t.fat * 9 - t.kcal) <= 40, `macro sum ${t.kcal}`);
 
 console.log('targets.test: all passed', { tdee: Math.round(k.tdee), kcal: k.kcal, protein: k.protein, water: k.waterMl });
