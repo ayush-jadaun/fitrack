@@ -31,7 +31,7 @@ export default function DrinkBuilder() {
   const c = useColors();
   const { meal, day } = useLocalSearchParams<{ meal?: Meal; day?: string }>();
   const [base, setBase] = useState<Base>('coffee');
-  const [cup, setCup] = useState('150');
+  const [water, setWater] = useState('100'); // brewed coffee / tea decoction, or water for instant
   const [milk, setMilk] = useState<Milk>('toned');
   const [milkMl, setMilkMl] = useState('60');
   const [sweet, setSweet] = useState<'none' | 'sugar' | 'zero'>('sugar');
@@ -45,11 +45,13 @@ export default function DrinkBuilder() {
   }, []);
 
   // ingredients of ONE cup, in grams (milk ≈ 1 g/ml)
-  const cupMl = Number(cup);
-  const mMl = milk === 'none' ? 0 : Math.min(Number(milkMl), cupMl);
+  // you pour milk and water separately; the cup is simply the sum (an all-milk coffee is milk + 0 water)
+  const wMl = Number(water);
+  const mMl = milk === 'none' ? 0 : Number(milkMl);
+  const cupMl = wMl + mMl;
   const parts: { id: string; g: number }[] = [];
   if (base === 'instant') parts.push({ id: BASES.instant.id, g: INSTANT_POWDER_G }); // rest is water (0 kcal)
-  else parts.push({ id: BASES[base].id, g: Math.max(0, cupMl - mMl) });
+  else if (wMl > 0) parts.push({ id: BASES[base].id, g: wMl });
   if (mMl > 0) parts.push({ id: MILKS[milk].id!, g: mMl });
   if (sweet === 'sugar') parts.push({ id: SUGAR_ID, g: Number(tsp) * TSP_SUGAR_G });
   const ready = parts.every((p) => foods[p.id]);
@@ -59,7 +61,7 @@ export default function DrinkBuilder() {
   const n = Number(cups);
 
   const name = `${BASES[base].label}${mMl ? ` · ${mMl} ml ${MILKS[milk].label.toLowerCase()} milk` : ' · black'}${
-    sweet === 'sugar' ? ` · ${tsp} tsp sugar` : sweet === 'zero' ? ' · sweetener' : ''}${cupMl !== 150 ? ` · ${cupMl} ml cup` : ''}`;
+    sweet === 'sugar' ? ` · ${tsp} tsp sugar` : sweet === 'zero' ? ' · sweetener' : ''}${wMl !== 100 ? ` · ${wMl} ml water` : ''}`;
 
   async function log() {
     if (!m || !meal || !day) return;
@@ -93,11 +95,13 @@ export default function DrinkBuilder() {
     <Screen>
       <Card>
         <Pick title="DRINK" value={base} onChange={setBase} options={(Object.keys(BASES) as Base[]).map((k) => ({ key: k, label: BASES[k].label }))} />
-        <Pick title="CUP SIZE (ML)" value={cup} onChange={setCup} options={['120', '150', '250'].map((k) => ({ key: k, label: k === '120' ? 'Small 120' : k === '150' ? 'Regular 150' : 'Large 250' }))} />
       </Card>
       <Card>
         <Pick title="MILK" value={milk} onChange={setMilk} options={(['none', 'skim', 'double', 'toned', 'full'] as Milk[]).map((k) => ({ key: k, label: MILKS[k].label.replace('Double toned', 'Dbl toned') }))} />
-        {milk !== 'none' && <Pick title="MILK AMOUNT (ML)" value={milkMl} onChange={setMilkMl} options={['30', '60', '100', '150'].map((k) => ({ key: k, label: `${k}` }))} />}
+        {milk !== 'none' && <Pick title="MILK (ML)" value={milkMl} onChange={setMilkMl} options={['30', '60', '100', '150', '200', '250'].map((k) => ({ key: k, label: k }))} />}
+        <Pick title={base === 'tea' ? 'WATER / TEA DECOCTION (ML)' : base === 'coffee' ? 'BREWED COFFEE / DECOCTION (ML)' : 'WATER (ML)'} value={water} onChange={setWater}
+          options={['0', '30', '60', '100', '150'].map((k) => ({ key: k, label: k }))} />
+        <T v="small">Cup ≈ {cupMl} ml{mMl && !wMl ? ' · all milk' : ''}. Water and black coffee/tea add almost no calories; the milk is what counts.</T>
       </Card>
       <Card>
         <Pick title="SWEETENER" value={sweet} onChange={setSweet} options={[{ key: 'none', label: 'None' }, { key: 'sugar', label: 'Sugar' }, { key: 'zero', label: 'Zero-cal' }]} />
@@ -119,7 +123,7 @@ export default function DrinkBuilder() {
       )}
 
       <Pick title="HOW MANY CUPS" value={cups} onChange={setCups} options={['1', '2', '3'].map((k) => ({ key: k, label: k }))} />
-      {meal && day && <Btn title={`Log ${cups} cup${cups === '1' ? '' : 's'} to ${meal}`} icon="cafe" onPress={log} disabled={!m} />}
+      {meal && day && <Btn title={`Log ${cups} cup${cups === '1' ? '' : 's'} to ${meal}`} icon="cafe" onPress={log} disabled={!m || cupG <= 0} />}
     </Screen>
   );
 }
