@@ -2,7 +2,7 @@ import { db, now } from '../db';
 import { SCHEMA_V1 } from '../schema/schema';
 import { EXERCISES, FOODS, exerciseId } from '../schema/seed';
 import { SCHEMA_V2, SCHEMA_V5 } from '../schema/sync';
-import { MICROS, SCHEMA_V3 } from '@/features/nutrition/micros';
+import { SCHEMA_V3, SCHEMA_V7, V3_KEYS, V7_KEYS } from '@/features/nutrition/micros';
 import { USDA_EXTRA, USDA_SR_LEGACY } from '../schema/usda';
 
 // Append-only: each entry upgrades from index -> index+1. Never edit a shipped migration.
@@ -33,7 +33,8 @@ const MIGRATIONS: (() => Promise<void>)[] = [
   },
   // v4: official USDA FDC (SR Legacy) macros + micros for built-in USDA foods, with FDC ID as source
   async () => {
-    const cols = ['kcal', 'protein', 'carbs', 'fat', 'fibre', ...MICROS.map((m) => m.k)] as const;
+    // frozen to the v3 columns: later nutrients do not exist yet when this runs on a fresh install
+    const cols = ['kcal', 'protein', 'carbs', 'fat', 'fibre', ...V3_KEYS] as const;
     for (const r of USDA_SR_LEGACY) {
       await db.runAsync(
         `UPDATE foods SET ${cols.map((c) => `${c} = ?`).join(', ')}, source = ?, updated_at = ? WHERE id = ? AND is_custom = 0`,
@@ -47,7 +48,8 @@ const MIGRATIONS: (() => Promise<void>)[] = [
   },
   // v6: more breads, milks, coffee/tea/chai (USDA or recipes of USDA ingredients); clearer Indian names
   async () => {
-    const cols = ['kcal', 'protein', 'carbs', 'fat', 'fibre', ...MICROS.map((m) => m.k)] as const;
+    // frozen to the v3 columns: later nutrients do not exist yet when this runs on a fresh install
+    const cols = ['kcal', 'protein', 'carbs', 'fat', 'fibre', ...V3_KEYS] as const;
     const t = now();
     for (const r of USDA_EXTRA) {
       await db.runAsync(
@@ -63,6 +65,17 @@ const MIGRATIONS: (() => Promise<void>)[] = [
       ['food_bread_whole_wheat', 'Bread, whole wheat (100% atta, 0% maida)'],
       ['food_milk_whole', 'Milk, whole / toned (~3% fat)'],
     ]) await db.runAsync('UPDATE foods SET name = ?, updated_at = ? WHERE id = ? AND is_custom = 0', name, t, id);
+  },
+  // v7: 12 more nutrients (B1/B2/B3/B6, E, K, phosphorus, selenium, copper, manganese, omega-3 ALA, EPA+DHA)
+  async () => {
+    await db.execAsync(SCHEMA_V7);
+    const t = now();
+    for (const r of [...USDA_SR_LEGACY, ...USDA_EXTRA]) {
+      await db.runAsync(
+        `UPDATE foods SET ${V7_KEYS.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND is_custom = 0`,
+        ...V7_KEYS.map((k) => r[k]), t, r.id,
+      );
+    }
   },
 ];
 

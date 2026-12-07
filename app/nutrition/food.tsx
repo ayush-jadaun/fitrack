@@ -56,9 +56,10 @@ export default function CustomFood() {
     });
     if (isQuick && meal && day) {
       await logFood(id, meal, S, day);
-      router.back(); // leave the add-food screen too
+      router.dismissTo('/nutrition');
+      return;
     }
-    router.back();
+    if (router.canGoBack()) router.back(); else router.replace('/nutrition');
   }
 
   if (isQuick) {

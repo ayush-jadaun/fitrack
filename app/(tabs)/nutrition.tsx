@@ -27,32 +27,44 @@ function MicrosCard({ logs }: { logs: Awaited<ReturnType<typeof dayLogs>> }) {
           <Icon name={open ? 'chevron-up' : 'chevron-down'} color={c.muted} />
         </Row>
       </Pressable>
-      {open && MICROS.map((m) => {
-        const target = m.target(profile.sex, goals.kcal);
-        const v = totals[m.k] ?? 0;
-        const cov = coverage(m.k);
-        const over = m.limit && v > target;
-        const amount = `${v < 10 ? v.toFixed(1) : Math.round(v)} ${m.unit}`;
-        return (
-          <Pressable key={m.k} onPress={() => setInfo(info === m.k ? null : m.k)} style={{ gap: 3, paddingVertical: 2 }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Row gap={4}>
-                <T v="small">{m.label}{m.limit ? ' · limit' : m.infoOnly ? ' · info' : ''}</T>
-                <Icon name="information-circle-outline" size={13} color={c.muted} />
-              </Row>
-              <T v="small" color={over ? c.danger : undefined}>
-                {cov === 0 ? 'no data' : m.infoOnly ? amount : `${amount} / ${target}`}{cov > 0 && cov < 0.95 ? ` · ${Math.round(cov * 100)}% known` : ''}
-              </T>
-            </Row>
-            {!m.infoOnly && <Bar value={v} max={target} color={over ? c.danger : m.limit ? c.warn : c.good} />}
-            {info === m.k && <T v="small" color={c.text}>{m.info}</T>}
-          </Pressable>
-        );
-      })}
+      {open && MICRO_GROUPS.map((g) => (
+        <View key={g.title} style={{ gap: 6, marginTop: 6 }}>
+          <T v="small" color={c.accent}>{g.title.toUpperCase()}</T>
+          {MICROS.filter((m) => g.keys.includes(m.k)).map((m) => {
+            const target = m.target(profile.sex, goals.kcal);
+            const v = totals[m.k] ?? 0;
+            const cov = coverage(m.k);
+            const over = m.limit && v > target;
+            const amount = `${v < 10 ? v.toFixed(v < 1 ? 2 : 1) : Math.round(v)} ${m.unit}`;
+            return (
+              <Pressable key={m.k} onPress={() => setInfo(info === m.k ? null : m.k)} style={{ gap: 3, paddingVertical: 2 }}>
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <Row gap={4}>
+                    <T v="small">{m.label}{m.limit ? ' · limit' : m.infoOnly ? ' · info' : ''}</T>
+                    <Icon name="information-circle-outline" size={13} color={c.muted} />
+                  </Row>
+                  <T v="small" color={over ? c.danger : undefined}>
+                    {cov === 0 ? 'no data' : m.infoOnly ? amount : `${amount} / ${target}`}{cov > 0 && cov < 0.95 ? ` · ${Math.round(cov * 100)}% known` : ''}
+                  </T>
+                </Row>
+                {!m.infoOnly && <Bar value={v} max={target} color={over ? c.danger : m.limit ? c.warn : c.good} />}
+                {info === m.k && <T v="small" color={c.text}>{m.info}</T>}
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
       {open && <T v="small">Tap any nutrient for what it does and why its target is set. "% known" = share of today's calories from foods with that nutrient recorded.</T>}
     </Card>
   );
 }
+
+const MICRO_GROUPS: { title: string; keys: string[] }[] = [
+  { title: 'Limits', keys: ['sugar', 'sat_fat', 'sodium_mg', 'cholesterol_mg'] },
+  { title: 'Vitamins', keys: ['vit_a_ug', 'vit_c_mg', 'vit_d_ug', 'vit_e_mg', 'vit_k_ug', 'thiamin_mg', 'riboflavin_mg', 'niacin_mg', 'vit_b6_mg', 'folate_ug', 'vit_b12_ug'] },
+  { title: 'Minerals', keys: ['calcium_mg', 'iron_mg', 'magnesium_mg', 'potassium_mg', 'zinc_mg', 'phosphorus_mg', 'selenium_ug', 'copper_mg', 'manganese_mg'] },
+  { title: 'Omega-3', keys: ['omega3_ala_g', 'epa_dha_g'] },
+];
 
 const MEAL_ICON = { breakfast: 'sunny', lunch: 'restaurant', snacks: 'cafe', dinner: 'moon' } as const;
 const title = (m: string) => m[0].toUpperCase() + m.slice(1);

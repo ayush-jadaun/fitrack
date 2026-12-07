@@ -48,8 +48,8 @@ export default function RecipeBuilder() {
       kcal: tot.kcal * k, protein: tot.protein * k, carbs: tot.carbs * k, fat: tot.fat * k, fibre: tot.fibre * k, ...micro,
       source: `Home recipe: ${items.map((l) => `${Math.round(l.g)} g ${l.food.name}`).join(', ')}`,
     });
-    if (logToo && meal && day) { await logFood(id, meal, dishG / nServ, day); router.back(); }
-    router.back();
+    if (logToo && meal && day) { await logFood(id, meal, dishG / nServ, day); router.dismissTo('/nutrition'); return; }
+    if (router.canGoBack()) router.back(); else router.replace('/nutrition');
   }
 
   return (

@@ -68,12 +68,18 @@ export default function DrinkBuilder() {
     // reuse the same saved combination so "my usual coffee" shows up in frequent foods
     const existing = await db.getFirstAsync<{ id: string }>('SELECT id FROM foods WHERE is_custom = 1 AND name = ?', name);
     let id = existing?.id;
-    if (!id) {
-      const k = 100 / cupG;
-      const micro = Object.fromEntries(MICROS.map((x) => {
-        const known = parts.every((p) => foods[p.id][x.k] != null);
-        return [x.k, known ? parts.reduce((s, p) => s + ((foods[p.id][x.k] as number) * p.g) / 100, 0) * k : null];
-      })) as Partial<Record<MicroKey, number | null>>;
+    const k = 100 / cupG;
+    const micro = Object.fromEntries(MICROS.map((x) => {
+      const known = parts.every((p) => foods[p.id][x.k] != null);
+      return [x.k, known ? parts.reduce((s, p) => s + ((foods[p.id][x.k] as number) * p.g) / 100, 0) * k : null];
+    })) as Partial<Record<MicroKey, number | null>>;
+    if (id) {
+      // refresh a reused drink so it picks up nutrients added after it was first saved
+      await db.runAsync(
+        `UPDATE foods SET ${MICROS.map((x) => `${x.k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
+        ...MICROS.map((x) => micro[x.k] ?? null), Date.now(), id,
+      );
+    } else {
       id = await addCustomFood({
         name, serving_name: '1 cup', serving_g: cupG,
         kcal: m.kcal * k, protein: m.protein * k, carbs: m.carbs * k, fat: m.fat * k, fibre: m.fibre * k, ...micro,
@@ -81,7 +87,7 @@ export default function DrinkBuilder() {
       });
     }
     await logFood(id, meal, cupG * n, day);
-    router.back(); router.back();
+    router.dismissTo('/nutrition');
   }
 
   const Pick = <K extends string>({ title, value, onChange, options }: { title: string; value: K; onChange: (k: K) => void; options: { key: K; label: string }[] }) => (

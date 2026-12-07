@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_V1 } from './schema/schema.ts';
 import { SCHEMA_V2, SCHEMA_V5 } from './schema/sync.ts';
-import { MICROS, SCHEMA_V3 } from '../features/nutrition/micros.ts';
+import { SCHEMA_V3, SCHEMA_V7, V3_KEYS, V7_KEYS } from '../features/nutrition/micros.ts';
 import { FOODS, exerciseId } from './schema/seed.ts';
 import { USDA_EXTRA, USDA_SR_LEGACY } from './schema/usda.ts';
 
@@ -58,7 +58,7 @@ assert.equal(count(), n + 1);
 db.exec("DELETE FROM sync_state WHERE key = 'enabled'");
 const ins = db.prepare('INSERT INTO foods (id, name, serving_name, serving_g, kcal, protein, carbs, fat, fibre, source, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
 for (const [name, sn, sg, kcal, p, c, f, fib, src] of FOODS) ins.run('food_' + exerciseId(name).slice(3), name, sn, sg, kcal, p, c, f, fib, src, t, t);
-const cols = ['kcal', 'protein', 'carbs', 'fat', 'fibre', ...MICROS.map((m) => m.k)];
+const cols = ['kcal', 'protein', 'carbs', 'fat', 'fibre', ...V3_KEYS];
 const upd = db.prepare(`UPDATE foods SET ${cols.map((c) => `${c} = ?`).join(', ')}, source = ? WHERE id = ? AND is_custom = 0`);
 for (const r of USDA_SR_LEGACY) {
   const res = upd.run(...cols.map((c) => (c === 'fibre' ? r.fibre ?? 0 : (r as Record<string, number | null>)[c])), `USDA FDC SR Legacy #${r.fdc}`, r.id);
@@ -90,5 +90,12 @@ const ins6 = db.prepare(`INSERT INTO foods (id, name, serving_name, serving_g, $
 for (const r of USDA_EXTRA) ins6.run(r.id, r.name, r.serving_name, r.serving_g, ...cols.map((c) => (c === 'fibre' ? r.fibre ?? 0 : (r as Record<string, number | null>)[c])), 't', t, t);
 const chai = db.prepare("SELECT kcal, serving_g FROM foods WHERE id = 'food_chai_milk_tea_with_sugar'").get() as { kcal: number; serving_g: number };
 assert.ok(chai && chai.kcal * chai.serving_g / 100 > 40 && chai.kcal * chai.serving_g / 100 < 120, `chai cup kcal`);
+
+// v7: new nutrient columns, filled for USDA foods
+db.exec(SCHEMA_V7);
+const upd7 = db.prepare(`UPDATE foods SET ${V7_KEYS.map((k) => `${k} = ?`).join(', ')} WHERE id = ? AND is_custom = 0`);
+for (const r of [...USDA_SR_LEGACY, ...USDA_EXTRA]) upd7.run(...V7_KEYS.map((k) => (r as Record<string, number | null>)[k]), r.id);
+const salmon = db.prepare("SELECT epa_dha_g, vit_b6_mg FROM foods WHERE id = 'food_salmon_atlantic_farmed_cooked'").get() as { epa_dha_g: number; vit_b6_mg: number };
+assert.ok(salmon.epa_dha_g > 1.5 && salmon.vit_b6_mg > 0.3, 'salmon omega-3 + B6');
 
 console.log('schema.test: all passed');

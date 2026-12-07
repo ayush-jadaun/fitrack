@@ -4,7 +4,14 @@
 
 export type MicroKey =
   | 'sugar' | 'sat_fat' | 'cholesterol_mg' | 'sodium_mg' | 'potassium_mg' | 'calcium_mg' | 'iron_mg'
-  | 'magnesium_mg' | 'zinc_mg' | 'vit_a_ug' | 'vit_c_mg' | 'vit_d_ug' | 'vit_b12_ug' | 'folate_ug';
+  | 'magnesium_mg' | 'zinc_mg' | 'vit_a_ug' | 'vit_c_mg' | 'vit_d_ug' | 'vit_b12_ug' | 'folate_ug'
+  // added in migration v7
+  | 'thiamin_mg' | 'riboflavin_mg' | 'niacin_mg' | 'vit_b6_mg' | 'vit_e_mg' | 'vit_k_ug'
+  | 'phosphorus_mg' | 'selenium_ug' | 'copper_mg' | 'manganese_mg' | 'omega3_ala_g' | 'epa_dha_g';
+
+// Frozen: the columns migration v3 created (and v4/v6 wrote). Never edit; new nutrients go in later migrations.
+export const V3_KEYS = ['sugar', 'sat_fat', 'cholesterol_mg', 'sodium_mg', 'potassium_mg', 'calcium_mg', 'iron_mg',
+  'magnesium_mg', 'zinc_mg', 'vit_a_ug', 'vit_c_mg', 'vit_d_ug', 'vit_b12_ug', 'folate_ug'] as const;
 
 type Sex = 'male' | 'female' | null;
 // limit = stay under it; infoOnly = shown without a pass/fail colour (no strict evidence-based cap)
@@ -44,9 +51,35 @@ export const MICROS: Micro[] = [
     info: 'Nerves and red blood cells. Found only in animal foods (eggs, milk, curd, meat) or fortified foods; vegetarians often fall short.' },
   { k: 'folate_ug', label: 'Folate', unit: 'µg', target: () => 400,
     info: 'Cell growth and red blood cells. Sources: leafy greens, dal, chickpeas, rajma.' },
+  { k: 'vit_b6_mg', label: 'Vitamin B6', unit: 'mg', target: () => 1.3,
+    info: 'Protein metabolism and red blood cells; needs rise with high protein intake. Sources: chicken, fish, banana, potato, chickpeas.' },
+  { k: 'thiamin_mg', label: 'Vitamin B1 (thiamin)', unit: 'mg', target: bySex(1.2, 1.1),
+    info: 'Turns carbs into energy. Sources: whole grains, dal, seeds, pork. Polished white rice is low in it.' },
+  { k: 'riboflavin_mg', label: 'Vitamin B2 (riboflavin)', unit: 'mg', target: bySex(1.3, 1.1),
+    info: 'Energy production. Sources: milk, curd, eggs, almonds, mushrooms.' },
+  { k: 'niacin_mg', label: 'Vitamin B3 (niacin)', unit: 'mg', target: bySex(16, 14),
+    info: 'Energy production and skin. Sources: chicken, fish, peanuts, whole grains.' },
+  { k: 'vit_e_mg', label: 'Vitamin E', unit: 'mg', target: () => 15,
+    info: 'Antioxidant that protects cells. Sources: almonds, sunflower seeds, peanuts, vegetable oils, spinach.' },
+  { k: 'vit_k_ug', label: 'Vitamin K', unit: 'µg', target: bySex(120, 90),
+    info: 'Blood clotting and bones. Sources: spinach, methi and other leafy greens, broccoli.' },
+  { k: 'phosphorus_mg', label: 'Phosphorus', unit: 'mg', target: () => 700,
+    info: 'Bones, teeth and energy (ATP). Easy to get from milk, meat, eggs, dal and grains; shortfalls are rare.' },
+  { k: 'selenium_ug', label: 'Selenium', unit: 'µg', target: () => 55,
+    info: 'Antioxidant enzymes and thyroid function. Sources: eggs, fish, chicken, Brazil nuts, whole grains.' },
+  { k: 'copper_mg', label: 'Copper', unit: 'mg', target: () => 0.9,
+    info: 'Iron use, energy and connective tissue. Sources: nuts, seeds, whole grains, dark chocolate, legumes.' },
+  { k: 'manganese_mg', label: 'Manganese', unit: 'mg', target: bySex(2.3, 1.8),
+    info: 'Bone formation and metabolism. Sources: oats, whole grains, nuts, tea, legumes.' },
+  { k: 'omega3_ala_g', label: 'Omega-3 (ALA, plant)', unit: 'g', target: bySex(1.6, 1.1),
+    info: 'Essential plant omega-3. Sources: flaxseed, chia, walnuts, mustard and soybean oil. The body converts only a little of it to EPA/DHA.' },
+  { k: 'epa_dha_g', label: 'Omega-3 (EPA + DHA)', unit: 'g', infoOnly: true, target: () => 0.25,
+    info: 'The heart- and brain-friendly omega-3s from fish and seafood (eggs have a little). There is no official RDA; ~250-500 mg a day is commonly advised. Vegetarians can consider algae oil.' },
 ];
 
-export const SCHEMA_V3 = MICROS.map((m) => `ALTER TABLE foods ADD COLUMN ${m.k} REAL;`).join('\n');
+export const SCHEMA_V3 = V3_KEYS.map((k) => `ALTER TABLE foods ADD COLUMN ${k} REAL;`).join('\n');
+export const V7_KEYS = MICROS.map((m) => m.k).filter((k) => !(V3_KEYS as readonly string[]).includes(k));
+export const SCHEMA_V7 = V7_KEYS.map((k) => `ALTER TABLE foods ADD COLUMN ${k} REAL;`).join('\n');
 
 export type MicroValues = Partial<Record<MicroKey, number | null>>;
 

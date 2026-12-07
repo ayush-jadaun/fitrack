@@ -28,7 +28,7 @@ export default function AddFood() {
   async function add() {
     if (!sel || grams <= 0) return;
     await logFood(sel.id, meal, grams, day);
-    router.back();
+    if (router.canGoBack()) router.back(); else router.replace('/nutrition');
   }
 
   if (sel && m) {
@@ -89,7 +89,7 @@ export default function AddFood() {
           {templates.map((t) => (
             <Item key={t.id} icon="layers-outline" title={t.name} sub={`${t.items} items · ${Math.round(t.kcal)} kcal · ${Math.round(t.protein)} g protein`}
               right={<T color={c.accent}>Add</T>}
-              onPress={async () => { await logTemplate(t.id, meal, day); router.back(); }}
+              onPress={async () => { await logTemplate(t.id, meal, day); if (router.canGoBack()) router.back(); else router.replace('/nutrition'); }}
               onLongPress={() => Alert.alert('Delete template?', t.name, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteTemplate(t.id).then(refresh) }])} />
           ))}
         </CardSection>
