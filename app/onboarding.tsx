@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { ACTIVITY, GOALS, RUN_GOALS, bmiCategory, carbFloorPerKg, computeTargets
 import { TRAINING_AGES, type TrainingAge } from '@/features/profile/forecast';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Card, Icon, Row, Screen, Segmented, T } from '@/components/ui';
+import { Btn, Card, Icon, Row, Segmented, T } from '@/components/ui';
 import { lengthIn, lengthOut, num, round, weightIn, weightOut } from '@/utils/units';
 
 type Step = 'goal' | 'body' | 'activity' | 'gym' | 'trainingAge' | 'runs' | 'runGoal' | 'runKm' | 'results';
@@ -156,8 +156,8 @@ export default function Onboarding() {
   );
 
   return (
-    <Screen style={{ paddingTop: insets.top + 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Row style={{ justifyContent: 'space-between', paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 8 }}>
         <Pressable onPress={back} hitSlop={12}><Icon name="chevron-back" /></Pressable>
         <View style={{ flex: 1, height: 4, marginHorizontal: 16, borderRadius: 2, backgroundColor: c.surface2, overflow: 'hidden' }}>
           <View style={{ width: `${((i + 1) / steps.length) * 100}%`, height: 4, backgroundColor: c.accent }} />
@@ -167,6 +167,7 @@ export default function Onboarding() {
           : <View style={{ width: 24 }} />}
       </Row>
 
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
       <Animated.View key={step} entering={FadeInRight.duration(220)} style={{ gap: 12 }}>
         {step === 'goal' && (<>
           <Q title="What's your goal?" />
@@ -283,16 +284,17 @@ export default function Onboarding() {
           {Object.keys(edit).length > 0 && <Btn small kind="ghost" icon="refresh" title="Reset to recommended" onPress={() => setEdit({})} />}
         </>)}
       </Animated.View>
+      </ScrollView>
 
-      {step !== 'results' ? (
-        <View style={{ gap: 4 }}>
-          {/* every step has an explicit Continue, so an already-selected option never leaves you stuck */}
+      {/* footer pinned to the bottom: same place on every step, content scrolls above it */}
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 12, gap: 4, borderTopWidth: 1, borderColor: c.surface, backgroundColor: c.bg }}>
+        {step !== 'results' ? (<>
           <Btn title="Continue" icon="chevron-forward" disabled={valid[step] === false} onPress={next} />
           {(['trainingAge', 'runs', 'runGoal', 'runKm'] as Step[]).includes(step) && (
             <Btn kind="ghost" small title="Skip" onPress={() => { if (step === 'runs') setRuns(false); next(); }} />
           )}
-        </View>
-      ) : <Btn title="Start with this plan" icon="checkmark" onPress={save} />}
-    </Screen>
+        </>) : <Btn title="Start with this plan" icon="checkmark" onPress={save} />}
+      </View>
+    </KeyboardAvoidingView>
   );
 }
