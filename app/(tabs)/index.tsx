@@ -69,10 +69,21 @@ export default function Dashboard() {
             <T v="small">ENERGY TODAY</T>
             <T v="small" color={c.accent}>Forecast ›</T>
           </Row>
-          <T v="big" color={e.balance < 0 ? c.good : c.carbs}>
-            {e.balance < 0 ? '−' : '+'}{Math.abs(Math.round(e.balance))} <T v="h3" color={c.muted}>kcal {e.balance < 0 ? 'deficit' : 'surplus'}</T>
+          <Row style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+            <View>
+              <T v="big" color={e.tonight < 0 ? c.good : c.carbs}>
+                {e.tonight < 0 ? '−' : '+'}{Math.abs(Math.round(e.tonight))}
+              </T>
+              <T v="small">kcal {e.tonight < 0 ? 'deficit' : 'surplus'} by tonight</T>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <T v="h3">{e.soFar < 0 ? '−' : '+'}{Math.abs(Math.round(e.soFar))}</T>
+              <T v="small">so far</T>
+            </View>
+          </Row>
+          <T v="small">
+            {e.eaten < e.target ? `If you eat your ${e.target} kcal target` : `Eaten ${Math.round(e.eaten)} kcal`} · burn ~{Math.round(e.burnDay)} today{e.exercise ? ` incl. ${Math.round(e.exercise)} exercise` : ''} (est.)
           </T>
-          <T v="small">Eaten {Math.round(e.eaten)} · burning ~{Math.round(e.burn)} ({Math.round(e.exercise)} from exercise, est.)</T>
         </Card>
       ) : (
         <Card onPress={() => router.push('/onboarding')}><T v="h3">Finish your profile</T><T v="muted">Add height, age and weight to see your daily deficit and forecast.</T></Card>

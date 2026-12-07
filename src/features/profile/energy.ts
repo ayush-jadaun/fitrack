@@ -28,14 +28,24 @@ async function exerciseByDay(from: number, weightKg: number) {
   return m;
 }
 
-/** Today's energy balance: eaten minus estimated burn so far. */
+/**
+ * Today's energy balance. Resting/daily-life burn accrues through the day, so "so far" prorates it
+ * by time elapsed; "tonight" assumes you finish the day at your calorie target (or what you've eaten, if more).
+ */
 export async function todayEnergy() {
   const base = await baseBurn();
   if (!base) return null;
   const eaten = sumMacros((await dayLogs(dayKey())).map((l) => l.m)).kcal;
   const exercise = (await exerciseByDay(startOfDay(), base.weightKg)).get(dayKey()) ?? 0;
-  const burn = base.kcal + exercise;
-  return { eaten, burn, exercise, balance: eaten - burn };
+  const dayFraction = Math.min(1, (Date.now() - startOfDay()) / DAY_MS);
+  const burnSoFar = base.kcal * dayFraction + exercise;
+  const burnDay = base.kcal + exercise;
+  const target = getSettings().goals.kcal;
+  return {
+    eaten, exercise, burnSoFar, burnDay, target,
+    soFar: eaten - burnSoFar,
+    tonight: Math.max(eaten, target) - burnDay,
+  };
 }
 
 /**

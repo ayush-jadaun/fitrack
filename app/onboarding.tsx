@@ -4,14 +4,14 @@ import Animated, { FadeInRight } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addMeasurement, latestValue } from '@/database/repositories/body';
-import { ACTIVITY, GOALS, RUN_GOALS, bmiCategory, computeTargets, type Activity, type Goal, type RunGoal } from '@/features/profile/targets';
+import { ACTIVITY, GOALS, RUN_GOALS, bmiCategory, carbFloorPerKg, computeTargets, type Activity, type Goal, type RunGoal } from '@/features/profile/targets';
 import { TRAINING_AGES, type TrainingAge } from '@/features/profile/forecast';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
 import { Btn, Card, Icon, Row, Screen, Segmented, T } from '@/components/ui';
 import { lengthIn, lengthOut, num, round, weightIn, weightOut } from '@/utils/units';
 
-type Step = 'goal' | 'sex' | 'age' | 'height' | 'weight' | 'activity' | 'gym' | 'trainingAge' | 'runs' | 'runGoal' | 'runKm' | 'results';
+type Step = 'goal' | 'body' | 'activity' | 'gym' | 'trainingAge' | 'runs' | 'runGoal' | 'runKm' | 'results';
 
 function Choice({ title, sub, on, onPress }: { title: string; sub?: string; on: boolean; onPress: () => void }) {
   const c = useColors();
@@ -38,6 +38,23 @@ function BigNumber({ value, onChange, unit, placeholder }: { value: string; onCh
   );
 }
 
+/** Compact number card for the combined "About you" screen; tap the unit to switch it. */
+function SmallNumber({ label, value, onChange, unit, placeholder, ok, onUnit }: {
+  label: string; value: string; onChange: (v: string) => void; unit: string; placeholder: string; ok?: boolean; onUnit?: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Card accent={!!value && !!ok} style={{ flex: 1, padding: 12, alignItems: 'center', gap: 2 }}>
+      <T v="small">{label.toUpperCase()}</T>
+      <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder={placeholder} placeholderTextColor={c.border}
+        style={{ color: c.text, fontSize: 28, fontWeight: '800', textAlign: 'center', minWidth: 60, padding: 0, fontVariant: ['tabular-nums'] }} />
+      <Pressable onPress={onUnit} disabled={!onUnit} hitSlop={8}>
+        <T v="small" color={onUnit ? c.accent : c.muted}>{unit}{onUnit ? ' ⇄' : ''}</T>
+      </Pressable>
+    </Card>
+  );
+}
+
 export default function Onboarding() {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -61,7 +78,7 @@ export default function Onboarding() {
   useEffect(() => { latestValue('weight').then((w) => w && setWeight(`${round(weightOut(w, units), 1)}`)); }, [units]);
 
   // the flow skips questions that don't apply
-  const steps: Step[] = ['goal', 'sex', 'age', 'height', 'weight', 'activity', 'gym',
+  const steps: Step[] = ['goal', 'body', 'activity', 'gym',
     ...(gym > 0 ? ['trainingAge' as const] : []), 'runs', ...(runs ? ['runGoal' as const, 'runKm' as const] : []), 'results'];
   const [i, setI] = useState(0);
   const step = steps[Math.min(i, steps.length - 1)];
@@ -70,12 +87,13 @@ export default function Onboarding() {
   const pick = (fn: () => void) => () => { fn(); setTimeout(next, 180); }; // tap a choice -> auto advance
 
   const ageN = num(age), hCm = num(height) != null ? lengthIn(num(height)!, units) : null, wKg = num(weight) != null ? weightIn(num(weight)!, units) : null;
-  const valid: Partial<Record<Step, boolean>> = {
+  const valid: Partial<Record<Step | 'age' | 'height' | 'weight', boolean>> = {
     age: ageN != null && ageN >= 13 && ageN <= 100,
     height: hCm != null && hCm > 100 && hCm < 250,
     weight: wKg != null && wKg > 25 && wKg < 350,
     runKm: num(runKm) != null && num(runKm)! >= 0,
   };
+  valid.body = !!(valid.age && valid.height && valid.weight);
   const runKmN = runs ? Math.max(0, num(runKm) ?? 0) : 0;
   const t = valid.age && valid.height && valid.weight
     ? computeTargets({ sex, age: ageN!, heightCm: hCm!, weightKg: wKg!, activity, goal, gymPerWeek: gym, runKmPerWeek: runKmN })
@@ -85,12 +103,26 @@ export default function Onboarding() {
   const kcal = t ? val('kcal', t.kcal) : 0;
   const balance = t ? kcal - t.tdee : 0; // follows the user's edited calories
 
+  // When calories are edited, fat/carbs/fibre re-derive from the new total (unless the user typed their own).
+  const kcalEdited = !!t && kcal !== t.kcal;
+  const protein = t ? val('protein', t.protein) : 0;
+  const fatFloor = 0.6 * (wKg ?? 0);
+  const r5 = (x: number) => Math.round(x / 5) * 5;
+  const recFat = t ? (kcalEdited ? r5(Math.max(fatFloor, (kcal * 0.25) / 9)) : t.fat) : 0;
+  const fat = val('fat', recFat);
+  const recCarbs = t ? (kcalEdited ? r5(Math.max(0, (kcal - protein * 4 - fat * 9) / 4)) : t.carbs) : 0;
+  const recFibre = t ? (kcalEdited ? Math.round((kcal / 1000) * 14) : t.fibre) : 0;
+  const carbMin = carbFloorPerKg(runKmN) * (wKg ?? 0);
+  const carbs = val('carbs', recCarbs);
+  const macroKcal = protein * 4 + carbs * 4 + fat * 9;
+  const minKcalForRunning = Math.ceil((protein * 4 + carbMin * 4 + fatFloor * 9) / 50) * 50;
+
   async function save() {
     if (!t) return;
     await s.update({
       profile: { ...profile, sex, goal, activity, trainingAge, runGoal: runs ? runGoal : 'none', heightCm: hCm, birthYear: new Date().getFullYear() - ageN! },
       goals: {
-        ...s.goals, kcal, protein: val('protein', t.protein), carbs: val('carbs', t.carbs), fat: val('fat', t.fat), fibre: val('fibre', t.fibre),
+        ...s.goals, kcal, protein, carbs, fat, fibre: val('fibre', recFibre),
         waterMl: val('waterMl', t.waterMl), steps: val('steps', t.steps), weeklyGym: gym, weeklyRunKm: runKmN,
       },
       onboarded: true,
@@ -141,25 +173,18 @@ export default function Onboarding() {
           {GOALS.map((g) => <Choice key={g.key} title={g.label} sub={g.sub} on={goal === g.key} onPress={pick(() => setGoal(g.key))} />)}
         </>)}
 
-        {step === 'sex' && (<>
-          <Q title="Sex" sub="Used only for the calorie formula." />
-          {([['male', 'Male'], ['female', 'Female'], [null, 'Prefer not to say']] as const).map(([k, l]) => (
-            <Choice key={l} title={l} on={sex === k} onPress={pick(() => setSex(k))} />
-          ))}
-        </>)}
-
-        {step === 'age' && (<><Q title="How old are you?" /><BigNumber value={age} onChange={setAge} unit="years" placeholder="25" /></>)}
-
-        {step === 'height' && (<>
-          <Q title="Your height" />
-          <BigNumber value={height} onChange={setHeight} unit={units.length} placeholder={units.length === 'cm' ? '175' : '69'} />
-          <Segmented value={units.length} onChange={(length) => { s.update({ units: { ...units, length } }); setHeight(''); }} options={[{ key: 'cm', label: 'cm' }, { key: 'in', label: 'inches' }]} />
-        </>)}
-
-        {step === 'weight' && (<>
-          <Q title="Your weight" />
-          <BigNumber value={weight} onChange={setWeight} unit={units.weight} placeholder={units.weight === 'kg' ? '70' : '155'} />
-          <Segmented value={units.weight} onChange={(w) => { s.update({ units: { ...units, weight: w } }); setWeight(''); }} options={[{ key: 'kg', label: 'kg' }, { key: 'lb', label: 'lb' }]} />
+        {step === 'body' && (<>
+          <Q title="About you" sub="For your calorie and BMI estimates." />
+          <Segmented value={sex ?? 'unset'} onChange={(v) => setSex(v === 'unset' ? null : v)}
+            options={[{ key: 'male', label: 'Male' }, { key: 'female', label: 'Female' }, { key: 'unset', label: 'Rather not say' }]} />
+          <Row style={{ alignItems: 'stretch' }}>
+            <SmallNumber label="Age" value={age} onChange={setAge} unit="yrs" placeholder="25" ok={valid.age} />
+            <SmallNumber label="Height" value={height} onChange={setHeight} unit={units.length} placeholder={units.length === 'cm' ? '175' : '69'} ok={valid.height}
+              onUnit={() => { s.update({ units: { ...units, length: units.length === 'cm' ? 'in' : 'cm' } }); setHeight(''); }} />
+            <SmallNumber label="Weight" value={weight} onChange={setWeight} unit={units.weight} placeholder={units.weight === 'kg' ? '70' : '155'} ok={valid.weight}
+              onUnit={() => { s.update({ units: { ...units, weight: units.weight === 'kg' ? 'lb' : 'kg' } }); setWeight(''); }} />
+          </Row>
+          {t && <T v="muted" style={{ textAlign: 'center' }}>BMI {t.bmi.toFixed(1)} · {bmiCategory(t.bmi)}</T>}
         </>)}
 
         {step === 'activity' && (<>
@@ -221,15 +246,23 @@ export default function Onboarding() {
 
           <Row style={{ alignItems: 'stretch' }}>
             <Target k="protein" label="Protein" unit="g" rec={t.protein} color={c.protein} />
-            <Target k="carbs" label="Carbs" unit="g" rec={t.carbs} color={c.carbs} />
-            <Target k="fat" label="Fat" unit="g" rec={t.fat} color={c.fat} />
+            <Target k="carbs" label="Carbs" unit="g" rec={recCarbs} color={c.carbs} />
+            <Target k="fat" label="Fat" unit="g" rec={recFat} color={c.fat} />
           </Row>
           <Row style={{ alignItems: 'stretch' }}>
             <Target k="waterMl" label="Water" unit="ml" rec={t.waterMl} />
-            <Target k="fibre" label="Fibre" unit="g" rec={t.fibre} />
+            <Target k="fibre" label="Fibre" unit="g" rec={recFibre} />
             <Target k="steps" label="Steps" unit="" rec={t.steps} />
           </Row>
-          {t.carbNote && <T v="small" color={c.carbs}>{t.carbNote}</T>}
+          {t.carbNote && !kcalEdited && <T v="small" color={c.carbs}>{t.carbNote}</T>}
+          {carbMin > 0 && carbs < carbMin - 5 && (
+            <Card style={{ backgroundColor: `${c.warn}22` }}>
+              <T v="small" color={c.warn}>At {kcal} kcal there's only room for {carbs} g carbs, but {runKmN} km/week of running needs ~{Math.round(carbMin)} g. Eat at least {minKcalForRunning} kcal, or run less, or expect tired runs.</T>
+            </Card>
+          )}
+          {Math.abs(macroKcal - kcal) > 100 && (
+            <T v="small" color={c.warn}>Your macros add up to {Math.round(macroKcal)} kcal, not {kcal}. Adjust one of them.</T>
+          )}
 
           <Card>
             <Row style={{ justifyContent: 'space-between' }}>
@@ -251,7 +284,7 @@ export default function Onboarding() {
         </>)}
       </Animated.View>
 
-      {(['age', 'height', 'weight', 'runKm'] as Step[]).includes(step) && (
+      {(['body', 'runKm'] as Step[]).includes(step) && (
         <Btn title="Continue" icon="chevron-forward" disabled={!valid[step]} onPress={next} />
       )}
       {step === 'results' && <Btn title="Start with this plan" icon="checkmark" onPress={save} />}
