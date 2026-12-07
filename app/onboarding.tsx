@@ -284,10 +284,15 @@ export default function Onboarding() {
         </>)}
       </Animated.View>
 
-      {(['body', 'runKm'] as Step[]).includes(step) && (
-        <Btn title="Continue" icon="chevron-forward" disabled={!valid[step]} onPress={next} />
-      )}
-      {step === 'results' && <Btn title="Start with this plan" icon="checkmark" onPress={save} />}
+      {step !== 'results' ? (
+        <View style={{ gap: 4 }}>
+          {/* every step has an explicit Continue, so an already-selected option never leaves you stuck */}
+          <Btn title="Continue" icon="chevron-forward" disabled={valid[step] === false} onPress={next} />
+          {(['trainingAge', 'runs', 'runGoal', 'runKm'] as Step[]).includes(step) && (
+            <Btn kind="ghost" small title="Skip" onPress={() => { if (step === 'runs') setRuns(false); next(); }} />
+          )}
+        </View>
+      ) : <Btn title="Start with this plan" icon="checkmark" onPress={save} />}
     </Screen>
   );
 }
