@@ -65,6 +65,20 @@ export const EXERCISES: Ex[] = [
   ["Farmer's Carry", 'Full body', 'Dumbbell', 'Forearms, Traps', 'Core', 'Walk holding heavy dumbbells at sides. Log metres as reps.'],
 ];
 
+// v10 additions (inserted by migration v10; v1's list above stays frozen)
+export const EXERCISES_V10: Ex[] = [
+  ['Hip Abduction Machine (outer thigh)', 'Glutes', 'Machine', 'Glute medius, Outer thigh', 'Glute minimus', 'Sit tall, push pads apart with knees, pause, return slowly.'],
+  ['Hip Adduction Machine (inner thigh)', 'Legs', 'Machine', 'Inner thigh (adductors)', '', 'Sit tall, squeeze pads together, pause, open slowly.'],
+  ['Cable Hip Abduction', 'Glutes', 'Cable', 'Glute medius, Outer thigh', '', 'Ankle strap on far leg, sweep leg out to the side, control back.'],
+  ['Cable Hip Adduction', 'Legs', 'Cable', 'Inner thigh (adductors)', '', 'Ankle strap on near leg, pull leg across in front of the other.'],
+  ['Standing Calf Raise (toe raise)', 'Legs', 'Bodyweight', 'Calves', '', 'Balls of feet on a step, rise onto toes, pause, lower heels below the step.'],
+  ['Dumbbell Calf Raise', 'Legs', 'Dumbbell', 'Calves', '', 'Hold dumbbells, rise onto toes, pause, lower to full stretch.'],
+  ['Seated Calf Raise', 'Legs', 'Machine', 'Calves (soleus)', '', 'Knees under pad, raise heels as high as possible, lower slowly.'],
+  ['Leg Press Calf Raise', 'Legs', 'Machine', 'Calves', '', 'Balls of feet on platform edge, push through toes, legs nearly straight.'],
+  ['Tibialis Raise (reverse toe raise)', 'Legs', 'Bodyweight', 'Shins (tibialis anterior)', '', 'Back against wall, heels forward, lift toes toward shins, lower slowly.'],
+  ['Copenhagen Plank', 'Core', 'Bodyweight', 'Inner thigh (adductors)', 'Obliques', 'Side plank with top leg on a bench, hold hips up.'],
+];
+
 export const exerciseId = (name: string) => 'ex_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/_$/, '');
 
 // Per 100 g. Source labels keep values traceable; "Recipe estimate"/"Typical label" entries vary by brand or recipe.

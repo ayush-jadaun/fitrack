@@ -1,6 +1,6 @@
 import { db, now } from '../db';
 import { SCHEMA_V1 } from '../schema/schema';
-import { EXERCISES, FOODS, exerciseId } from '../schema/seed';
+import { EXERCISES, EXERCISES_V10, FOODS, exerciseId } from '../schema/seed';
 import { SCHEMA_V2, SCHEMA_V5 } from '../schema/sync';
 import { SCHEMA_V3, SCHEMA_V7, V3_KEYS, V7_KEYS } from '@/features/nutrition/micros';
 import { USDA_EXTRA, USDA_SR_LEGACY } from '../schema/usda';
@@ -113,6 +113,19 @@ const MIGRATIONS: (() => Promise<void>)[] = [
         id, name, sn, sg, kcal, p, c, f, fib, L, t, t, sugar, na,
       );
     }
+  },
+  // v10: thigh abduction/adduction, calf and toe raise variants
+  async () => {
+    const t = now();
+    for (const [name, cat, eq, pri, sec, ins] of EXERCISES_V10) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO exercises (id, name, category, equipment, primary_muscles, secondary_muscles, instructions, is_custom, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,0,?,?)`,
+        exerciseId(name), name, cat, eq, pri, sec, ins, t, t,
+      );
+    }
+    // the original machine calf raise is a toe raise too: make it findable by that word
+    await db.runAsync("UPDATE exercises SET name = 'Calf Raise Machine (toe raise)', updated_at = ? WHERE id = 'ex_calf_raise' AND is_custom = 0", t);
   },
 ];
 

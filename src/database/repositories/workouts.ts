@@ -15,7 +15,8 @@ export const e1rm = (w: number, reps: number) => (reps <= 0 || w <= 0 ? 0 : reps
 // ---------- exercise library ----------
 export const listExercises = (q = '', category = '') =>
   db.getAllAsync<Exercise>(
-    `SELECT * FROM exercises WHERE name LIKE ? AND (? = '' OR category = ?) ORDER BY name`, `%${q}%`, category, category,
+    `SELECT * FROM exercises WHERE (name LIKE ? OR primary_muscles LIKE ? OR secondary_muscles LIKE ?) AND (? = '' OR category = ?)
+     ORDER BY name LIKE ? DESC, name`, `%${q}%`, `%${q}%`, `%${q}%`, category, category, `%${q}%`,
   );
 export const getExercise = (id: string) => db.getFirstAsync<Exercise>('SELECT * FROM exercises WHERE id = ?', id);
 export async function addCustomExercise(e: { name: string; category: string; equipment: string; primary_muscles?: string }) {
