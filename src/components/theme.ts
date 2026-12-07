@@ -5,7 +5,7 @@ const dark = {
   bg: '#0A0A0B',
   surface: '#141416',
   surface2: '#1E1E21',
-  border: '#2A2A2E',
+  border: '#3A3A42',
   text: '#F4F4F5',
   muted: '#9A9AA2',
   accent: '#C6F432', // lime

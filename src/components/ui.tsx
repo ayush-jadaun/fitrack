@@ -172,7 +172,8 @@ export function Card({ children, onPress, style, accent }: { children: ReactNode
   const c = useColors();
   const base: ViewStyle = {
     backgroundColor: c.surface, borderRadius: 18, padding: space.lg, gap: space.sm,
-    borderWidth: accent ? 1.5 : 0, borderColor: accent ? c.accent : 'transparent',
+    // every card gets a visible edge; highlighted ones switch it to lime
+    borderWidth: accent ? 1.5 : 1, borderColor: accent ? c.accent : c.border,
   };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
