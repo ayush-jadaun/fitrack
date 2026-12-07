@@ -73,8 +73,8 @@ const EXPORTS = {
              ws.weight_kg, ws.reps, ws.weight_kg * ws.reps AS volume_kg, w.notes
              FROM workout_sets ws JOIN workout_exercises we ON we.id = ws.workout_exercise_id JOIN workouts w ON w.id = we.workout_id
              JOIN exercises e ON e.id = we.exercise_id WHERE w.status = 'completed' AND ws.completed = 1 ORDER BY w.start_time, we.order_index, ws.set_number`,
-  nutrition: `SELECT l.day, l.meal, f.name AS food, l.grams, ROUND(f.kcal * l.grams / 100, 1) AS kcal, ROUND(f.protein * l.grams / 100, 1) AS protein_g,
-              ROUND(f.carbs * l.grams / 100, 1) AS carbs_g, ROUND(f.fat * l.grams / 100, 1) AS fat_g, ROUND(f.fibre * l.grams / 100, 1) AS fibre_g, f.source
+  nutrition: `SELECT l.day, l.meal, f.name AS food, l.grams, ROUND(COALESCE(l.o_kcal, f.kcal * l.grams / 100), 1) AS kcal, ROUND(COALESCE(l.o_protein, f.protein * l.grams / 100), 1) AS protein_g,
+              ROUND(COALESCE(l.o_carbs, f.carbs * l.grams / 100), 1) AS carbs_g, ROUND(COALESCE(l.o_fat, f.fat * l.grams / 100), 1) AS fat_g, ROUND(f.fibre * l.grams / 100, 1) AS fibre_g, f.source
               FROM food_logs l JOIN foods f ON f.id = l.food_id ORDER BY l.day, l.logged_at`,
   body: `SELECT ${iso('recorded_at')} AS recorded_utc, type, value, unit, source, notes FROM body_measurements ORDER BY recorded_at`,
   runs: `SELECT ${iso('start_time')} AS start_utc, mode, ROUND(distance_m) AS distance_m, ROUND(duration_s) AS duration_s, ROUND(moving_s) AS moving_s,

@@ -9,7 +9,15 @@ export type Food = {
   source: string; is_custom: number; favorite: number;
 } & MicroValues;
 export type Macros = { kcal: number; protein: number; carbs: number; fat: number; fibre: number };
-export type LogRow = Food & { log_id: string; meal: Meal; grams: number; day: string } & { m: Macros };
+export type LogOverride = { o_kcal: number | null; o_protein: number | null; o_carbs: number | null; o_fat: number | null };
+export type LogRow = Food & { log_id: string; meal: Meal; grams: number; day: string } & LogOverride & { m: Macros; overridden: boolean };
+
+/** Macros of one logged entry: the per-entry override when set (absolute for this portion), else food x grams. */
+export const entryMacros = (f: Pick<Food, 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre'>, grams: number, o?: Partial<LogOverride>): Macros => {
+  const base = macrosFor(f, grams);
+  if (!o || o.o_kcal == null) return base;
+  return { kcal: o.o_kcal, protein: o.o_protein ?? base.protein, carbs: o.o_carbs ?? base.carbs, fat: o.o_fat ?? base.fat, fibre: base.fibre };
+};
 
 export const macrosFor = (f: Pick<Food, 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre'>, grams: number): Macros => {
   const k = grams / 100;
@@ -48,17 +56,17 @@ export const updateLogGrams = (id: string, grams: number) => db.runAsync('UPDATE
 
 export async function dayLogs(day: string): Promise<LogRow[]> {
   const rows = await db.getAllAsync<Omit<LogRow, 'm'>>(
-    'SELECT f.*, l.id AS log_id, l.meal, l.grams, l.day FROM food_logs l JOIN foods f ON f.id = l.food_id WHERE l.day = ? ORDER BY l.logged_at',
+    'SELECT f.*, l.id AS log_id, l.meal, l.grams, l.day, l.o_kcal, l.o_protein, l.o_carbs, l.o_fat FROM food_logs l JOIN foods f ON f.id = l.food_id WHERE l.day = ? ORDER BY l.logged_at',
     day,
   );
-  return rows.map((r) => ({ ...r, m: macrosFor(r, r.grams) }));
+  return rows.map((r) => ({ ...r, m: entryMacros(r, r.grams, r), overridden: r.o_kcal != null }));
 }
 
 /** Daily totals for a range of local days (inclusive), for analytics. */
 export const dailyTotals = (fromDay: string, toDay: string) =>
   db.getAllAsync<Macros & { day: string }>(
-    `SELECT l.day, SUM(f.kcal * l.grams / 100) AS kcal, SUM(f.protein * l.grams / 100) AS protein, SUM(f.carbs * l.grams / 100) AS carbs,
-            SUM(f.fat * l.grams / 100) AS fat, SUM(f.fibre * l.grams / 100) AS fibre
+    `SELECT l.day, SUM(COALESCE(l.o_kcal, f.kcal * l.grams / 100)) AS kcal, SUM(COALESCE(l.o_protein, f.protein * l.grams / 100)) AS protein,
+            SUM(COALESCE(l.o_carbs, f.carbs * l.grams / 100)) AS carbs, SUM(COALESCE(l.o_fat, f.fat * l.grams / 100)) AS fat, SUM(f.fibre * l.grams / 100) AS fibre
      FROM food_logs l JOIN foods f ON f.id = l.food_id WHERE l.day BETWEEN ? AND ? GROUP BY l.day ORDER BY l.day`,
     fromDay, toDay,
   );
@@ -106,3 +114,27 @@ export async function undoWater(day: string) {
   await db.runAsync('DELETE FROM water_logs WHERE id = (SELECT id FROM water_logs WHERE day = ? ORDER BY logged_at DESC LIMIT 1)', day);
 }
 export const moveLog = (id: string, meal: Meal) => db.runAsync('UPDATE food_logs SET meal = ? WHERE id = ?', meal, id);
+
+/** Set (or clear with null) this entry's own macros. */
+export const setLogMacros = (id: string, o: { kcal: number; protein: number; carbs: number; fat: number } | null) =>
+  db.runAsync('UPDATE food_logs SET o_kcal = ?, o_protein = ?, o_carbs = ?, o_fat = ? WHERE id = ?',
+    o?.kcal ?? null, o?.protein ?? null, o?.carbs ?? null, o?.fat ?? null, id);
+
+/** Log the same food again (same amount and any per-entry macros) to a meal/day. */
+export async function logAgain(l: LogRow, meal: Meal, day: string) {
+  await db.runAsync(
+    'INSERT INTO food_logs (id, food_id, meal, grams, day, logged_at, o_kcal, o_protein, o_carbs, o_fat) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    uuid(), l.id, meal, l.grams, day, now(), l.o_kcal, l.o_protein, l.o_carbs, l.o_fat,
+  );
+}
+
+/** Recently logged foods (distinct), with the amount used last time, for one-tap re-adding. */
+export const recentFoods = (limit = 12) =>
+  db.getAllAsync<Food & { last_grams: number }>(
+    `SELECT f.*, (SELECT l2.grams FROM food_logs l2 WHERE l2.food_id = f.id ORDER BY l2.logged_at DESC LIMIT 1) AS last_grams
+     FROM foods f JOIN (SELECT food_id, MAX(logged_at) AS t FROM food_logs GROUP BY food_id) r ON r.food_id = f.id
+     ORDER BY r.t DESC LIMIT ?`, limit,
+  );
+
+/** Your own foods: custom entries, home recipes and saved drinks. */
+export const myFoods = () => db.getAllAsync<Food>('SELECT * FROM foods WHERE is_custom = 1 ORDER BY updated_at DESC LIMIT 50');

@@ -77,6 +77,15 @@ const MIGRATIONS: (() => Promise<void>)[] = [
       );
     }
   },
+  // v8: per-entry macro overrides ("today's dal had more oil"); NULL = use the food's values
+  async () => {
+    await db.execAsync(`
+      ALTER TABLE food_logs ADD COLUMN o_kcal REAL;
+      ALTER TABLE food_logs ADD COLUMN o_protein REAL;
+      ALTER TABLE food_logs ADD COLUMN o_carbs REAL;
+      ALTER TABLE food_logs ADD COLUMN o_fat REAL;
+    `);
+  },
 ];
 
 export async function migrate() {

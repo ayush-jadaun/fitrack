@@ -98,4 +98,10 @@ for (const r of [...USDA_SR_LEGACY, ...USDA_EXTRA]) upd7.run(...V7_KEYS.map((k) 
 const salmon = db.prepare("SELECT epa_dha_g, vit_b6_mg FROM foods WHERE id = 'food_salmon_atlantic_farmed_cooked'").get() as { epa_dha_g: number; vit_b6_mg: number };
 assert.ok(salmon.epa_dha_g > 1.5 && salmon.vit_b6_mg > 0.3, 'salmon omega-3 + B6');
 
+// v8: per-entry overrides win over food x grams in daily totals
+db.exec("ALTER TABLE food_logs ADD COLUMN o_kcal REAL; ALTER TABLE food_logs ADD COLUMN o_protein REAL; ALTER TABLE food_logs ADD COLUMN o_carbs REAL; ALTER TABLE food_logs ADD COLUMN o_fat REAL;");
+db.prepare("INSERT INTO food_logs (id, food_id, meal, grams, day, logged_at, o_kcal) VALUES ('ov1','food_egg_whole_boiled','dinner',100,'2099-01-01',1,999)").run();
+const tot = db.prepare("SELECT SUM(COALESCE(l.o_kcal, f.kcal * l.grams / 100)) AS k FROM food_logs l JOIN foods f ON f.id = l.food_id WHERE l.day = '2099-01-01'").get() as { k: number };
+assert.equal(tot.k, 999, 'override used');
+
 console.log('schema.test: all passed');

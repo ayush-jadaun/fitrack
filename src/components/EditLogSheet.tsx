@@ -1,69 +1,141 @@
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MEALS, type LogRow, type Meal, deleteLog, macrosFor, moveLog, updateLogGrams } from '@/database/repositories/nutrition';
+import { Alert, Dimensions, ScrollView, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  MEALS, type LogRow, type Meal, deleteLog, entryMacros, logAgain, macrosFor, moveLog, setLogMacros, updateLogGrams,
+} from '@/database/repositories/nutrition';
+import { dayKey } from '@/database/db';
 import { num } from '@/utils/units';
 import { useColors } from './theme';
-import { Btn, Input, Row, Segmented, T } from './ui';
+import { T } from './ui';
+import { Sheet } from './nm/sheet';
+import { Tabs } from './nm/tabs';
+import { Tag } from './nm/tag';
+import { Input } from './nm/input';
+import { Button } from './nm/button';
+import { Switch } from './nm/switch';
 
 const title = (m: string) => m[0].toUpperCase() + m.slice(1);
+const QUICK = [0.5, 1, 1.5, 2, 3];
 
-/** Bottom sheet for a logged food: change amount, move to another meal, or remove it. */
+/**
+ * Edit a logged food: amount (quick servings or grams), meal, and optionally this entry's own macros
+ * (today's portion differs: more oil, bigger piece). The saved food itself never changes.
+ */
 export function EditLogSheet({ log, onClose }: { log: LogRow | null; onClose: (changed: boolean) => void }) {
   const c = useColors();
-  const insets = useSafeAreaInsets();
-  const [by, setBy] = useState<'serving' | 'grams'>('serving');
-  const [amount, setAmount] = useState('');
+  const [grams, setGrams] = useState('');
   const [meal, setMeal] = useState<Meal>('breakfast');
+  const [custom, setCustom] = useState(false);
+  const [o, setO] = useState({ kcal: '', protein: '', carbs: '', fat: '' });
 
   useEffect(() => {
     if (!log) return;
-    setBy('serving');
-    setAmount(`${Math.round((log.grams / log.serving_g) * 100) / 100}`);
+    setGrams(`${Math.round(log.grams)}`);
     setMeal(log.meal);
+    setCustom(log.overridden);
+    setO({ kcal: `${Math.round(log.m.kcal)}`, protein: `${round1(log.m.protein)}`, carbs: `${round1(log.m.carbs)}`, fat: `${round1(log.m.fat)}` });
   }, [log]);
   if (!log) return null;
 
-  const grams = by === 'serving' ? (num(amount) ?? 0) * log.serving_g : num(amount) ?? 0;
-  const m = macrosFor(log, grams);
+  const g = num(grams) ?? 0;
+  const servings = log.serving_g ? g / log.serving_g : 0;
+  const auto = macrosFor(log, g);
+  const m = custom
+    ? entryMacros(log, g, { o_kcal: num(o.kcal), o_protein: num(o.protein), o_carbs: num(o.carbs), o_fat: num(o.fat) })
+    : auto;
+
+  const setServ = (s: number) => {
+    const ng = s * log.serving_g;
+    setGrams(`${Math.round(ng)}`);
+    // keep custom macros proportional when the amount changes
+    if (custom && g > 0) {
+      const k = ng / g;
+      setO({ kcal: `${Math.round((num(o.kcal) ?? 0) * k)}`, protein: `${round1((num(o.protein) ?? 0) * k)}`, carbs: `${round1((num(o.carbs) ?? 0) * k)}`, fat: `${round1((num(o.fat) ?? 0) * k)}` });
+    }
+  };
 
   async function save() {
-    if (grams <= 0) return Alert.alert('Enter an amount', 'Or use Remove to delete it.');
-    if (Math.abs(grams - log!.grams) > 0.01) await updateLogGrams(log!.log_id, grams);
+    if (g <= 0) return Alert.alert('Enter an amount', 'Or use Remove to delete it.');
+    if (Math.abs(g - log!.grams) > 0.01) await updateLogGrams(log!.log_id, g);
     if (meal !== log!.meal) await moveLog(log!.log_id, meal);
+    await setLogMacros(log!.log_id, custom && num(o.kcal) != null
+      ? { kcal: num(o.kcal)!, protein: num(o.protein) ?? auto.protein, carbs: num(o.carbs) ?? auto.carbs, fat: num(o.fat) ?? auto.fat }
+      : null);
     onClose(true);
   }
-  const remove = () => Alert.alert('Remove from today?', log.name, [
+  const remove = () => Alert.alert('Remove this entry?', log.name, [
     { text: 'Cancel' },
     { text: 'Remove', style: 'destructive', onPress: async () => { await deleteLog(log.log_id); onClose(true); } },
   ]);
+  const again = async () => { await logAgain(log, meal, log.day ?? dayKey()); onClose(true); };
+
+  const Tile = ({ label, v, unit, color }: { label: string; v: number; unit: string; color?: string }) => (
+    <View style={{ flex: 1, backgroundColor: c.surface2, borderRadius: 12, padding: 10, alignItems: 'center' }}>
+      <T v="h2" color={color}>{unit === 'kcal' ? Math.round(v) : round1(v)}</T>
+      <T v="small">{label}</T>
+    </View>
+  );
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={() => onClose(false)}>
-      <Pressable onPress={() => onClose(false)} style={{ flex: 1, backgroundColor: '#000000AA' }} />
-      <View style={{ backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: insets.bottom + 20, gap: 14, borderWidth: 1, borderColor: c.border }}>
-        <T v="h2" numberOfLines={2}>{log.name}</T>
-
-        <View style={{ gap: 6 }}>
-          <T v="small">AMOUNT</T>
-          <Segmented value={by} onChange={(v) => { setBy(v); setAmount(v === 'serving' ? `${Math.round((grams / log.serving_g) * 100) / 100}` : `${Math.round(grams)}`); }}
-            options={[{ key: 'serving', label: `Servings (${log.serving_name})` }, { key: 'grams', label: 'Grams' }]} />
-          {/* Input is built to share a Row; give it one so it keeps its height */}
-          <Row><Input keyboardType="decimal-pad" value={amount} onChangeText={setAmount} selectTextOnFocus /></Row>
-          <T v="small">{Math.round(grams)} g · {Math.round(m.kcal)} kcal · {m.protein.toFixed(1)} g protein</T>
+    <Sheet visible onClose={() => onClose(false)} title={log.name} height={Math.round(Dimensions.get('window').height * 0.85)}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16, paddingBottom: 24 }}>
+        {/* live summary */}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Tile label="kcal" v={m.kcal} unit="kcal" />
+          <Tile label="protein" v={m.protein} unit="g" color={c.protein} />
+          <Tile label="carbs" v={m.carbs} unit="g" color={c.carbs} />
+          <Tile label="fat" v={m.fat} unit="g" color={c.fat} />
         </View>
 
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
+          <T v="small">AMOUNT · {round1(servings)} × {log.serving_name}</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {QUICK.map((s) => (
+              <Tag key={s} label={s === 0.5 ? '½' : `${s}`} selected={Math.abs(servings - s) < 0.01} onPress={() => setServ(s)} />
+            ))}
+          </View>
+          <Input label="Grams" keyboardType="decimal-pad" value={grams} onChangeText={setGrams} suffixText="g" selectTextOnFocus />
+        </View>
+
+        <View style={{ gap: 8 }}>
           <T v="small">MEAL</T>
-          <Segmented value={meal} onChange={setMeal} options={MEALS.map((x) => ({ key: x, label: title(x) }))} />
+          <Tabs variant="pill" size="sm" activeKey={meal} onChange={(k) => setMeal(k as Meal)} items={MEALS.map((x) => ({ key: x, label: title(x) }))} />
         </View>
 
-        <Btn title="Save changes" icon="checkmark" onPress={save} />
-        <Row>
-          <Btn title="Remove" icon="trash-outline" kind="danger" onPress={remove} style={{ flex: 1 }} />
-          <Btn title="Cancel" kind="secondary" onPress={() => onClose(false)} style={{ flex: 1 }} />
-        </Row>
-      </View>
-    </Modal>
+        {/* per-entry macros */}
+        <View style={{ gap: 10, backgroundColor: c.surface2, borderRadius: 14, padding: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Ionicons name="options-outline" size={20} color={c.accent} />
+            <View style={{ flex: 1 }}>
+              <T v="h3">Different today?</T>
+              <T v="small">Set this entry's own macros (more oil, bigger piece). Your saved food stays the same.</T>
+            </View>
+            <Switch value={custom} onValueChange={setCustom} />
+          </View>
+          {custom && (
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}><Input size="sm" label="Calories" suffixText="kcal" keyboardType="decimal-pad" value={o.kcal} onChangeText={(v) => setO({ ...o, kcal: v })} selectTextOnFocus /></View>
+                <View style={{ flex: 1 }}><Input size="sm" label="Protein" suffixText="g" keyboardType="decimal-pad" value={o.protein} onChangeText={(v) => setO({ ...o, protein: v })} selectTextOnFocus /></View>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}><Input size="sm" label="Carbs" suffixText="g" keyboardType="decimal-pad" value={o.carbs} onChangeText={(v) => setO({ ...o, carbs: v })} selectTextOnFocus /></View>
+                <View style={{ flex: 1 }}><Input size="sm" label="Fat" suffixText="g" keyboardType="decimal-pad" value={o.fat} onChangeText={(v) => setO({ ...o, fat: v })} selectTextOnFocus /></View>
+              </View>
+              <T v="small">Food default for {Math.round(g)} g: {Math.round(auto.kcal)} kcal · P {round1(auto.protein)} · C {round1(auto.carbs)} · F {round1(auto.fat)}. Micronutrients still follow the food.</T>
+            </View>
+          )}
+        </View>
+
+        <Button size="lg" fullWidth onPress={save} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />}>Save changes</Button>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}><Button variant="outline" fullWidth onPress={again} iconLeft={<Ionicons name="repeat" size={18} color={c.text} />}>Log again</Button></View>
+          <View style={{ flex: 1 }}><Button variant="ghost" fullWidth color={c.danger} onPress={remove} iconLeft={<Ionicons name="trash-outline" size={18} color={c.danger} />}>Remove</Button></View>
+        </View>
+      </ScrollView>
+    </Sheet>
   );
 }
+
+const round1 = (n: number) => Math.round(n * 10) / 10;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-  type Food, type Meal, type Template, deleteTemplate, listTemplates, logFood, logTemplate, macrosFor, searchFoods, toggleFavorite,
+  type Food, type Meal, type Template, deleteTemplate, listTemplates, logFood, logTemplate, macrosFor, myFoods, recentFoods, searchFoods, toggleFavorite,
 } from '@/database/repositories/nutrition';
 import { useColors } from '@/components/theme';
 import { Btn, CardSection, Icon, Input, Item, Row, Screen, Segmented, T } from '@/components/ui';
@@ -14,12 +14,22 @@ export default function AddFood() {
   const { meal = 'breakfast', day } = useLocalSearchParams<{ meal: Meal; day: string }>();
   const [q, setQ] = useState('');
   const [foods, setFoods] = useState<Food[]>([]);
+  const [recent, setRecent] = useState<(Food & { last_grams: number })[]>([]);
+  const [mine, setMine] = useState<Food[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [sel, setSel] = useState<Food | null>(null);
   const [amount, setAmount] = useState('1');
   const [by, setBy] = useState<'serving' | 'grams'>('serving');
 
-  const refresh = () => { searchFoods(q).then(setFoods); listTemplates().then(setTemplates); };
+  const refresh = () => {
+    searchFoods(q).then(setFoods); listTemplates().then(setTemplates);
+    recentFoods(8).then(setRecent); myFoods().then(setMine);
+  };
+  // pick a food; recents open with the amount you used last time
+  const pick = (f: Food, lastGrams?: number) => {
+    setSel(f);
+    if (lastGrams) { setBy('grams'); setAmount(`${Math.round(lastGrams)}`); } else { setBy('serving'); setAmount('1'); }
+  };
   useEffect(refresh, [q]);
 
   const grams = sel ? (by === 'serving' ? (num(amount) ?? 0) * sel.serving_g : num(amount) ?? 0) : 0;
@@ -94,11 +104,32 @@ export default function AddFood() {
           ))}
         </CardSection>
       )}
-      <CardSection title={q ? 'Results' : 'Favorites & frequent'} icon={q ? 'search' : 'star'} color={c.warn}>
+      {!q && recent.length > 0 && (
+        <CardSection title="Recent" icon="time-outline" color={c.protein}>
+          {recent.map((f) => (
+            <Item key={`r-${f.id}`} icon="refresh-outline" title={f.name}
+              sub={`Last time ${Math.round(f.last_grams)} g · ${Math.round(macrosFor(f, f.last_grams).kcal)} kcal`}
+              right={<T color={c.accent}>Add</T>}
+              onPress={async () => { await logFood(f.id, meal, f.last_grams, day); if (router.canGoBack()) router.back(); else router.replace('/nutrition'); }}
+              onLongPress={() => pick(f, f.last_grams)} />
+          ))}
+          <T v="small">Tap Add to log the same amount again · hold to change the amount</T>
+        </CardSection>
+      )}
+      {!q && mine.length > 0 && (
+        <CardSection title="My foods & recipes" icon="bookmark-outline" color={c.accent}>
+          {mine.map((f) => (
+            <Item key={`m-${f.id}`} icon={f.source.startsWith('Home recipe') ? 'restaurant-outline' : f.source.startsWith('Drink') ? 'cafe-outline' : 'create-outline'}
+              title={f.name} sub={`${Math.round(macrosFor(f, f.serving_g).kcal)} kcal · ${macrosFor(f, f.serving_g).protein.toFixed(1)} g P per ${f.serving_name}`}
+              onPress={() => pick(f)} />
+          ))}
+        </CardSection>
+      )}
+      <CardSection title={q ? 'Results' : 'All foods'} icon={q ? 'search' : 'nutrition-outline'} color={c.warn}>
         {foods.map((f) => (
           <Item key={f.id} icon={f.favorite ? 'star' : f.is_custom ? 'create-outline' : 'nutrition-outline'} iconColor={f.favorite ? c.warn : undefined}
             title={f.name} sub={`${Math.round(macrosFor(f, f.serving_g).kcal)} kcal · ${macrosFor(f, f.serving_g).protein.toFixed(1)} g P per ${f.serving_name}`}
-            onPress={() => { setSel(f); setBy('serving'); setAmount('1'); }} />
+            onPress={() => pick(f)} />
         ))}
         {foods.length === 0 && <T v="muted">No match. Create a custom food from the label.</T>}
       </CardSection>
