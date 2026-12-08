@@ -1,135 +1,113 @@
 import { useState } from 'react';
-import { Dimensions, Pressable, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { addGoal, deleteGoal, goalsWithProgress, type Exercise } from '@/database/repositories/workouts';
+import { goalsWithProgress, type Exercise } from '@/database/repositories/workouts';
 import { fmtSpan } from '@/features/workouts/goals';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
 import { Bar, Card, Info, Loading, Row, Screen, T } from '@/components/ui';
-import { Alert } from '@/components/Dialog';
 import { ExercisePicker } from '@/components/ExercisePicker';
-import { Sheet } from '@/components/nm/sheet';
-import { Input } from '@/components/nm/input';
-import { Tag } from '@/components/nm/tag';
+import { GoalSheet } from '@/components/GoalSheet';
 import { Button } from '@/components/nm/button';
 import { EmptyState } from '@/components/nm/empty-state';
-import { num, round, weightIn, weightOut } from '@/utils/units';
+import { round, weightOut } from '@/utils/units';
 
-const DEADLINES = [{ label: 'No deadline', days: 0 }, { label: '4 weeks', days: 28 }, { label: '8 weeks', days: 56 }, { label: '3 months', days: 91 }, { label: '6 months', days: 182 }];
-const REPS = [1, 5, 8, 10, 12];
-type Draft = { exercise_id: string; name: string; target: string; reps: number; days: number };
+type G = Awaited<ReturnType<typeof goalsWithProgress>>[number];
 
+/** One card per exercise: its ladder of steps, and progress toward the next one. Tap for the full goal screen. */
 export default function Goals() {
   const c = useColors();
   const units = useSettings((s) => s.units);
   const { data, reload } = useQuery(goalsWithProgress);
   const [picker, setPicker] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [showDone, setShowDone] = useState(false);
+  const [adding, setAdding] = useState<{ id: string; name: string } | null>(null);
   if (!data) return <Loading />;
-  const kg = (v: number) => `${round(weightOut(v, units), 1)} ${units.weight}`;
-  const active = data.filter((g) => g.p.status !== 'done').sort((a, b) => (a.deadline ?? 9e15) - (b.deadline ?? 9e15));
-  const done = data.filter((g) => g.p.status === 'done').sort((a, b) => (b.p.achievedAt ?? 0) - (a.p.achievedAt ?? 0));
+  const kg = (v: number) => `${round(weightOut(v, units), 1)}`;
 
-  async function save() {
-    if (!draft) return;
-    const t = num(draft.target);
-    if (!t || t <= 0) return Alert.alert('Target weight', `Enter the weight you want to lift, in ${units.weight}.`);
-    await addGoal({ exercise_id: draft.exercise_id, target_kg: weightIn(t, units), reps: draft.reps, deadline: draft.days ? Date.now() + draft.days * 86_400_000 : null });
-    setDraft(null);
-    reload();
-  }
-  // next rung of the ladder: ~20 % heavier, rounded to 5 (kg or lb)
-  const next = (g: (typeof data)[number]) => setDraft({
-    exercise_id: g.exercise_id, name: g.name, reps: g.reps, days: 56,
-    target: `${Math.round((weightOut(g.target_kg, units) * 1.2) / 5) * 5 || 5}`,
-  });
+  const byEx = new Map<string, G[]>();
+  for (const g of data) byEx.set(g.exercise_id, [...(byEx.get(g.exercise_id) ?? []), g]);
+  const ladders = [...byEx.values()].map((steps) => {
+    steps.sort((a, b) => a.target_kg - b.target_kg);
+    const next = steps.find((s) => s.p.status !== 'done') ?? null;
+    return { steps, next, name: steps[0].name, reps: steps[0].reps, exercise_id: steps[0].exercise_id };
+  }).sort((a, b) => Number(!a.next) - Number(!b.next) || (a.next?.deadline ?? 9e15) - (b.next?.deadline ?? 9e15));
 
-  const statusLine = (g: (typeof data)[number]) => {
+  const statusText = (g: G) => {
     const p = g.p;
-    if (p.status === 'done') return { icon: 'checkmark-circle' as const, color: c.good, text: `Reached ${new Date(p.achievedAt!).toLocaleDateString([], { day: 'numeric', month: 'short' })}` };
-    if (p.status === 'overdue') return { icon: 'alert-circle' as const, color: c.danger, text: `Deadline passed ${fmtSpan(-p.daysLeft!)} ago` };
+    if (p.status === 'overdue') return { color: c.danger, text: `Deadline passed ${fmtSpan(-p.daysLeft!)} ago` };
     const left = p.daysLeft != null ? ` · ${fmtSpan(p.daysLeft)} left` : '';
-    if (p.status === 'on-track') return { icon: 'trending-up' as const, color: c.good, text: `On track · ~${fmtSpan(p.etaDays!)} to go${left}` };
-    if (p.status === 'behind') return { icon: 'speedometer-outline' as const, color: c.warn, text: `Needs ~${fmtSpan(p.etaDays!)} at this pace${left}` };
-    return { icon: 'time-outline' as const, color: c.muted, text: `Estimate after 2 sessions a week apart${left}` };
-  };
-
-  const GoalCard = ({ g }: { g: (typeof data)[number] }) => {
-    const s = statusLine(g);
-    return (
-      <Card accent={g.p.status === 'done'} style={{ gap: 10 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}>
-            <T v="h3" numberOfLines={1}>{g.name}</T>
-            <T v="small">{`Goal ${kg(g.target_kg)}${g.reps > 1 ? ` × ${g.reps}` : ''}`}</T>
-          </View>
-          <Pressable hitSlop={10} accessibilityLabel={`Delete goal ${g.name}`} onPress={() => Alert.alert('Delete this goal?', `${g.name} · ${kg(g.target_kg)}`, [
-            { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteGoal(g.id).then(reload) },
-          ])}><Ionicons name="trash-outline" size={18} color={c.muted} /></Pressable>
-        </Row>
-        <Bar value={g.p.best} max={g.target_kg} color={g.p.status === 'done' ? c.good : c.accent} />
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T v="small" color={c.text}>{g.p.best ? `Best ${kg(g.p.best)}` : 'Not lifted yet'}{g.p.remaining > 0 && g.p.best ? ` · ${kg(g.p.remaining)} to go` : ''}</T>
-          <T v="small">{Math.round(g.p.pct * 100)}%</T>
-        </Row>
-        <Row gap={6}><Ionicons name={s.icon} size={15} color={s.color} /><T v="small" color={s.color} style={{ flexShrink: 1 }}>{s.text}</T></Row>
-        {g.p.status === 'done' && (
-          <Button variant="outline" size="sm" fullWidth onPress={() => next(g)} iconLeft={<Ionicons name="arrow-up" size={16} color={c.text} />}>Set the next goal</Button>
-        )}
-      </Card>
-    );
+    if (p.status === 'on-track') return { color: c.good, text: `On track · ~${fmtSpan(p.etaDays!)}${left}` };
+    if (p.status === 'behind') return { color: c.warn, text: `Needs ~${fmtSpan(p.etaDays!)} at this pace${left}` };
+    return { color: c.muted, text: p.daysLeft != null ? `${fmtSpan(p.daysLeft)} left` : 'No deadline' };
   };
 
   return (
     <Screen>
-      {data.length === 0 ? (
+      {ladders.length === 0 ? (
         <EmptyState icon={<Ionicons name="flag-outline" size={36} color={c.accent} />} title="No goals yet"
-          description="Pick an exercise and a weight to reach, e.g. Chest Press 30 kg, then 50, then 70."
+          description="Pick an exercise and set steps to reach, e.g. Chest Press 30 kg, then 50, then 70."
           action={{ label: 'Add a goal', onPress: () => setPicker(true) }} />
       ) : (
         <>
           <Row style={{ justifyContent: 'space-between' }}>
-            <T v="small">{`${active.length} ACTIVE · ${done.length} REACHED`}</T>
-            <Info title="Strength goals" text={'Progress uses your best set with at least the goal\'s reps. The estimate draws a line through each session\'s best weight, so it needs 2+ sessions a week apart. Reaching a goal in a workout marks it done automatically.'} />
+            <T v="small">{`${ladders.length} GOAL${ladders.length === 1 ? '' : 'S'}`}</T>
+            <Info title="Strength goals" text={'Each goal is one exercise with steps (e.g. 30 → 50 → 70 kg). A step counts when a logged set reaches it with at least the goal\'s reps, or when you tick it yourself. Tap a goal for its chart and timeline.'} />
           </Row>
-          {active.map((g) => <GoalCard key={g.id} g={g} />)}
+          {ladders.map((l) => {
+            const s = l.next ? statusText(l.next) : null;
+            return (
+              <Card key={l.exercise_id} onPress={() => router.push({ pathname: '/workout/goal', params: { ex: l.exercise_id } })} style={{ gap: 12 }}>
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <View style={{ flex: 1 }}>
+                    <T v="h3" numberOfLines={1}>{l.name}</T>
+                    <T v="small">{l.reps > 1 ? `for ${l.reps} reps` : 'heaviest single'}</T>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={c.muted} />
+                </Row>
+                {/* ladder chips: ✓ reached, ● next, ○ later */}
+                <Row gap={6} style={{ flexWrap: 'wrap' }}>
+                  {l.steps.map((g) => {
+                    const done = g.p.status === 'done', isNext = g.id === l.next?.id;
+                    return (
+                      <View key={g.id} style={{
+                        flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999,
+                        backgroundColor: done ? `${c.good}22` : isNext ? `${c.accent}22` : 'transparent',
+                        borderWidth: 1, borderColor: done ? c.good : isNext ? c.accent : c.line,
+                      }}>
+                        {done && <Ionicons name="checkmark" size={12} color={c.good} />}
+                        <T v="small" color={done ? c.good : isNext ? c.accent : c.muted} style={{ fontWeight: '700' }}>{`${kg(g.target_kg)} ${units.weight}`}</T>
+                      </View>
+                    );
+                  })}
+                </Row>
+                {l.next ? (
+                  <View style={{ gap: 6 }}>
+                    <Row style={{ justifyContent: 'space-between' }}>
+                      <T v="small" color={c.text}>{l.next.p.best ? `${kg(l.next.p.best)} / ${kg(l.next.target_kg)} ${units.weight}` : `Next: ${kg(l.next.target_kg)} ${units.weight}`}</T>
+                      <T v="small">{Math.round(l.next.p.pct * 100)}%</T>
+                    </Row>
+                    <Bar value={l.next.p.best} max={l.next.target_kg} />
+                    {s && <T v="small" color={s.color}>{s.text}</T>}
+                  </View>
+                ) : (
+                  <Row gap={6}><Ionicons name="trophy" size={15} color={c.good} /><T v="small" color={c.good}>All steps reached. Add the next one.</T></Row>
+                )}
+              </Card>
+            );
+          })}
           <Button size="lg" fullWidth onPress={() => setPicker(true)} iconLeft={<Ionicons name="add" size={20} color={c.accentText} />}>Add a goal</Button>
-          {done.length > 0 && (
-            <>
-              <Pressable onPress={() => setShowDone(!showDone)} hitSlop={8}>
-                <Row gap={6}><T v="h3">{`Reached (${done.length})`}</T><Ionicons name={showDone ? 'chevron-up' : 'chevron-down'} size={16} color={c.muted} /></Row>
-              </Pressable>
-              {showDone && done.map((g) => <GoalCard key={g.id} g={g} />)}
-            </>
-          )}
         </>
       )}
 
-      <ExercisePicker visible={picker} onClose={() => setPicker(false)}
-        onPick={(e: Exercise) => { setPicker(false); setDraft({ exercise_id: e.id, name: e.name, target: '', reps: 1, days: 56 }); }} />
-      <Sheet visible={!!draft} onClose={() => setDraft(null)} title={draft?.name ?? 'New goal'} height={Math.round(Dimensions.get('window').height * 0.7)}>
-        {draft && (
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16, paddingBottom: 24 }}>
-            <Input label="Target weight" value={draft.target} onChangeText={(v) => setDraft({ ...draft, target: v })} keyboardType="decimal-pad"
-              suffixText={units.weight} placeholder="30" autoFocus selectTextOnFocus />
-            <View style={{ gap: 8 }}>
-              <T v="small">FOR AT LEAST (REPS IN ONE SET)</T>
-              <Row gap={6} style={{ flexWrap: 'wrap' }}>
-                {REPS.map((r) => <Tag key={r} label={r === 1 ? '1 rep' : `${r} reps`} selected={draft.reps === r} onPress={() => setDraft({ ...draft, reps: r })} />)}
-              </Row>
-            </View>
-            <View style={{ gap: 8 }}>
-              <T v="small">DEADLINE</T>
-              <Row gap={6} style={{ flexWrap: 'wrap' }}>
-                {DEADLINES.map((d) => <Tag key={d.days} label={d.label} selected={draft.days === d.days} onPress={() => setDraft({ ...draft, days: d.days })} />)}
-              </Row>
-            </View>
-            <Button size="lg" fullWidth onPress={save} iconLeft={<Ionicons name="flag" size={18} color={c.accentText} />}>Save goal</Button>
-          </ScrollView>
-        )}
-      </Sheet>
+      <ExercisePicker visible={picker} onClose={() => setPicker(false)} onPick={(e: Exercise) => {
+        setPicker(false);
+        // an exercise that already has a goal: open it instead of starting a second ladder
+        if (byEx.has(e.id)) router.push({ pathname: '/workout/goal', params: { ex: e.id } });
+        else setAdding({ id: e.id, name: e.name });
+      }} />
+      <GoalSheet exercise={adding} existing={[]} onClose={(saved) => { setAdding(null); if (saved) reload(); }} />
     </Screen>
   );
 }

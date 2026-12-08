@@ -114,10 +114,11 @@ export default function WorkoutTab() {
           onPress={() => (data?.active ? Alert.alert('Workout in progress', 'Finish your current workout first.') : setPastOpen(true))} />
         <RowItem icon="flag-outline" title="Strength goals"
           sub={(() => {
-            const open = data?.goals.filter((g) => g.p.status !== 'done') ?? [];
-            if (!open.length) return 'Set a target, e.g. Chest Press 30 kg';
-            const g = open[0];
-            return `${open.length} active · ${g.name} ${Math.round(g.p.pct * 100)}%`;
+            const goals = data?.goals ?? [];
+            if (!goals.length) return 'Set steps, e.g. Chest Press 30 → 50 → 70 kg';
+            const exercises = new Set(goals.map((g) => g.exercise_id)).size;
+            const next = goals.filter((g) => g.p.status !== 'done').sort((a, b) => b.p.pct - a.p.pct)[0];
+            return `${exercises} goal${exercises === 1 ? '' : 's'}${next ? ` · ${next.name} ${Math.round(next.p.pct * 100)}%` : ' · all reached'}`;
           })()}
           onPress={() => router.push('/workout/goals')} />
         <RowItem icon="trophy-outline" color={c.warn} title="Personal records"

@@ -13,6 +13,17 @@ export function fmtSpan(days: number) {
   return `${Math.round(d / 30.4)} months`;
 }
 
+/** Best qualifying weight per session (sets with at least `reps` reps), oldest first: the goal chart's line. */
+export function sessionBests(sets: PRSet[], exerciseId: string, reps: number) {
+  const m = new Map<string, { t: number; w: number }>();
+  for (const s of sets) {
+    if (s.exercise_id !== exerciseId || s.reps < reps || s.weight_kg <= 0) continue;
+    const cur = m.get(s.workout_id);
+    if (!cur || s.weight_kg > cur.w) m.set(s.workout_id, { t: s.start_time, w: s.weight_kg });
+  }
+  return [...m.values()].sort((a, b) => a.t - b.t);
+}
+
 /**
  * Where a goal stands, from that exercise's completed working sets.
  * Only sets with at least `goal.reps` reps count. The trend is a least-squares line through each
@@ -24,12 +35,7 @@ export function goalProgress(goal: StrengthGoal, sets: PRSet[], now = Date.now()
   const hit = ok.filter((s) => s.weight_kg >= goal.target_kg).sort((a, b) => a.start_time - b.start_time)[0];
   const achievedAt = goal.achieved_at ?? hit?.start_time ?? null;
 
-  const sessions = new Map<string, { t: number; w: number }>();
-  for (const s of ok) {
-    const cur = sessions.get(s.workout_id);
-    if (!cur || s.weight_kg > cur.w) sessions.set(s.workout_id, { t: s.start_time, w: s.weight_kg });
-  }
-  const pts = [...sessions.values()].sort((a, b) => a.t - b.t);
+  const pts = sessionBests(sets, goal.exercise_id, goal.reps);
   let perWeek: number | null = null;
   if (pts.length >= 2 && pts[pts.length - 1].t - pts[0].t >= 7 * DAY) {
     const xs = pts.map((p) => p.t / (7 * DAY)), ys = pts.map((p) => p.w);

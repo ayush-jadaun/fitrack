@@ -1,5 +1,5 @@
 import { bestsByExercise, newPRs, type PRSet } from '@/features/workouts/prs';
-import { goalProgress, type StrengthGoal } from '@/features/workouts/goals';
+import { goalProgress, sessionBests, type StrengthGoal } from '@/features/workouts/goals';
 import { db, now, uuid } from '../db';
 
 export type Exercise = {
@@ -281,14 +281,26 @@ export async function goalsWithProgress() {
     db.getAllAsync<GoalRow>('SELECT g.*, e.name, e.equipment FROM strength_goals g JOIN exercises e ON e.id = g.exercise_id ORDER BY g.created_at'),
     prSets(),
   ]);
-  return goals.map((g) => ({ ...g, p: goalProgress(g, sets) }));
+  // auto = date a logged set reached it (null if only ticked by hand), so the UI knows what can be unticked
+  return goals.map((g) => ({ ...g, p: goalProgress(g, sets), auto: goalProgress({ ...g, achieved_at: null }, sets).achievedAt }));
 }
 export async function addGoal(g: { exercise_id: string; target_kg: number; reps: number; deadline: number | null }) {
   const t = now();
   await db.runAsync('INSERT INTO strength_goals (id, exercise_id, target_kg, reps, deadline, created_at, updated_at) VALUES (?,?,?,?,?,?,?)',
     uuid(), g.exercise_id, g.target_kg, g.reps, g.deadline, t, t);
 }
+/** One exercise's goal ladder plus its session-best history, for the goal detail screen. */
+export async function goalLadder(exerciseId: string) {
+  const [all, sets] = await Promise.all([goalsWithProgress(), prSets()]);
+  const steps = all.filter((g) => g.exercise_id === exerciseId).sort((a, b) => a.target_kg - b.target_kg);
+  const reps = steps[0]?.reps ?? 1;
+  return { steps, reps, name: steps[0]?.name ?? '', sessions: sessionBests(sets, exerciseId, reps) };
+}
+export const deleteGoalsFor = (exerciseId: string) => db.runAsync('DELETE FROM strength_goals WHERE exercise_id = ?', exerciseId);
 export const deleteGoal = (id: string) => db.runAsync('DELETE FROM strength_goals WHERE id = ?', id);
+/** Tick / untick a step by hand (e.g. reached on a day you didn't log). */
+export const setGoalAchieved = (id: string, at: number | null) =>
+  db.runAsync('UPDATE strength_goals SET achieved_at = ?, updated_at = ? WHERE id = ?', at, now(), id);
 /** Stamp goals reached by any logged set; returns the ones newly reached (for the finish screen). */
 export async function syncGoalAchievements() {
   const fresh: GoalRow[] = [];
