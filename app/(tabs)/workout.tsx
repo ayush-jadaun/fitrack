@@ -124,6 +124,7 @@ export default function WorkoutTab() {
         <RowItem icon="trophy-outline" color={c.warn} title="Personal records"
           sub={data?.prs.length ? `${data.prs.length} exercise${data.prs.length === 1 ? '' : 's'} · best set and est. max` : 'Your best set for every exercise'}
           onPress={() => router.push('/workout/records')} />
+        <RowItem icon="body-outline" color={c.danger} title="Muscle map" sub="What you've trained, and what to focus on" onPress={() => router.push('/workout/muscles')} />
         <RowItem icon="search" title="Exercise library" sub="History, records and strength trend per exercise" onPress={() => setBrowse(true)} last />
       </Card>
 

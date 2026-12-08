@@ -1,3 +1,4 @@
+import { muscleLoad } from '@/features/workouts/muscles';
 import { bestsByExercise, newPRs, type PRSet } from '@/features/workouts/prs';
 import { goalProgress, sessionBests, type StrengthGoal } from '@/features/workouts/goals';
 import { db, now, uuid } from '../db';
@@ -336,3 +337,13 @@ export const loggedExercises = () =>
 export const GYM_MET = 3.5;
 export const workoutCalories = (startMs: number, endMs: number | null, weightKg: number | null) =>
   (GYM_MET - 1) * (weightKg ?? 70) * Math.max(0, ((endMs ?? Date.now()) - startMs) / 3_600_000);
+
+/** Muscle map: last-4-weeks load per muscle group, plus every exercise's muscles (for suggestions). */
+export async function muscleMap() {
+  const [sets, exercises] = await Promise.all([
+    prSets(),
+    db.getAllAsync<{ id: string; name: string; primary_muscles: string; secondary_muscles: string }>(
+      'SELECT id, name, primary_muscles, secondary_muscles FROM exercises'),
+  ]);
+  return { load: muscleLoad(sets, exercises), exercises };
+}
