@@ -23,8 +23,9 @@ export type Micro = {
 const bySex = (m: number, f: number) => (sex: Sex) => (sex === 'female' ? f : m);
 
 export const MICROS: Micro[] = [
-  { k: 'sugar', label: 'Sugar', unit: 'g', limit: true, target: (_, kcal) => Math.round((kcal * 0.1) / 4),
-    info: 'Includes natural sugar in fruit and milk. The WHO limit (<10% of calories) is about added sugar; sugar from whole fruit and milk is not a concern.' },
+  // info only: labels and USDA give TOTAL sugar, and the WHO limit applies to added/free sugar, so a red "over" would mislead
+  { k: 'sugar', label: 'Total sugar (incl. milk & fruit)', unit: 'g', infoOnly: true, target: (_, kcal) => Math.round((kcal * 0.1) / 4),
+    info: 'All sugar, including the natural sugar in milk (lactose) and fruit. The WHO guideline limits only ADDED sugar (table sugar, sweets, soft drinks, honey, jaggery, juice) to under 10% of calories, about 45 g on 1,800 kcal. Sugar inside whole fruit and milk does not count toward that limit. Every gram still has 4 kcal, so it counts toward your calories either way.' },
   { k: 'sat_fat', label: 'Saturated fat', unit: 'g', limit: true, target: (_, kcal) => Math.round((kcal * 0.1) / 9),
     info: 'Keep under ~10% of calories. It is the main diet driver of LDL ("bad") cholesterol. Big sources: ghee, butter, cheese, fatty meat, coconut oil.' },
   { k: 'cholesterol_mg', label: 'Cholesterol', unit: 'mg', infoOnly: true, target: () => 300,
