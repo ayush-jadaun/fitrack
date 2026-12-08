@@ -13,7 +13,7 @@ const ACircle = Animated.createAnimatedComponent(Circle);
 type J = 'head' | 'sh' | 'el' | 'ha' | 'hip' | 'kn' | 'an' | 'toe' | 'ne' | 'pe' | 'sh2' | 'el2' | 'ha2' | 'hip2' | 'kn2' | 'an2';
 type Pose = Partial<Record<J, [number, number]>>;
 type Part = 'torso' | 'uarm' | 'farm' | 'thigh' | 'shin' | 'foot' | 'shoulders' | 'pelvis';
-type Pat = { view: 'side' | 'front'; a: Pose; b: Pose; hi: Part[]; w?: 'bar' | 'db'; seat?: boolean };
+type Pat = { view: 'side' | 'front'; a: Pose; b: Pose; hi: Part[]; w?: 'bar' | 'db'; seat?: boolean; bench?: number[][] };
 
 // Side view faces right. viewBox 0 -12 200 212, floor at y 190.
 const STAND: Pose = { head: [100, 28], sh: [100, 52], el: [100, 82], ha: [100, 110], hip: [100, 112], kn: [101, 150], an: [100, 188], toe: [114, 190] };
@@ -32,6 +32,16 @@ const PATTERNS: Record<string, Pat> = {
   legext: { view: 'side', seat: true, a: { ...SEAT, el: [96, 98], ha: [108, 116], an: [124, 170], toe: [132, 178] }, b: { an: [168, 128], toe: [172, 116] }, hi: ['shin'] },
   calf: { view: 'side', a: STAND, b: up(STAND, 10, ['toe']), hi: ['shin', 'foot'] },
   press: { view: 'side', seat: true, a: { ...SEAT, el: [76, 96], ha: [104, 84] }, b: { el: [118, 78], ha: [148, 76] }, hi: ['uarm', 'farm'] },
+  incline: {
+    view: 'side', bench: [[96, 168, 50, 112], [84, 168, 122, 168], [88, 168, 88, 192], [118, 168, 118, 192]],
+    a: { head: [45, 87], sh: [60, 106], el: [46, 126], ha: [54, 98], hip: [100, 158], kn: [136, 154], an: [140, 190], toe: [152, 192] },
+    b: { el: [64, 76], ha: [66, 46] }, hi: ['uarm', 'farm'], w: 'db',
+  },
+  bench: {
+    view: 'side', bench: [[48, 160, 140, 160], [56, 160, 56, 192], [132, 160, 132, 192]],
+    a: { head: [140, 144], sh: [122, 150], el: [108, 166], ha: [124, 140], hip: [62, 150], kn: [30, 152], an: [34, 190], toe: [46, 192] },
+    b: { el: [122, 120], ha: [124, 92] }, hi: ['uarm', 'farm'], w: 'bar',
+  },
   ohpress: { view: 'side', seat: true, a: { ...SEAT, el: [100, 96], ha: [100, 66] }, b: { el: [96, 46], ha: [96, 16] }, hi: ['uarm', 'farm'], w: 'db' },
   pulldown: { view: 'side', seat: true, a: { ...SEAT, el: [98, 46], ha: [104, 16] }, b: { el: [80, 100], ha: [98, 80] }, hi: ['uarm', 'farm'] },
   row: { view: 'side', seat: true, a: { ...SEAT, el: [116, 80], ha: [146, 82] }, b: { el: [68, 90], ha: [98, 86] }, hi: ['uarm', 'farm'] },
@@ -52,7 +62,7 @@ const MATCH: [RegExp, string][] = [
   [/abduction|adduction|copenhagen/, 'hipab'], [/deadlift|good morning|hip thrust|glute bridge|back extension|hyperextension/, 'hinge'],
   [/squat|lunge|split|step/, 'squat'], [/lateral raise|front raise|upright/, 'raise'], [/fly|pec deck|crossover/, 'fly'], [/shrug/, 'shrug'],
   [/pulldown|pull-up|pull up|chin/, 'pulldown'], [/row|face pull|reverse fly/, 'row'], [/shoulder press|overhead press|military|arnold/, 'ohpress'],
-  [/overhead tricep|skull|french/, 'ohext'], [/pushdown|kickback|dip/, 'pushdown'], [/curl/, 'curl'],
+  [/incline.*press|incline bench/, 'incline'], [/bench press|floor press|dumbbell press|chest press dumbbell/, 'bench'], [/overhead tricep|skull|french/, 'ohext'], [/pushdown|kickback|dip/, 'pushdown'], [/curl/, 'curl'],
   [/crunch|sit-up|situp|leg raise|knee raise/, 'crunch'], [/plank|hold|dead hang/, 'plank'], [/press|push-up|push up|bench/, 'press'],
 ];
 export const movementFor = (name: string) => MATCH.find(([re]) => re.test(name.toLowerCase()))?.[1] ?? null;
@@ -89,10 +99,11 @@ function Figure({ name, p, size, color }: { name: string; p: SharedValue<number>
   return (
     <Svg key={key} width={size} height={size * 1.06} viewBox="0 -12 200 212">
       {!pat.seat && <Line x1={10} y1={194} x2={190} y2={194} stroke={c.line} strokeWidth={3} strokeLinecap="round" />}
+      {pat.bench?.map(([x1, y1, x2, y2], i) => <Line key={`b${i}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke={c.line} strokeWidth={6} strokeLinecap="round" />)}
       {pat.seat && (key === 'legpress' ? <>{seat(44, 96, 82, 160)}{seat(82, 160, 116, 160)}</> : <>{seat(78, 58, 80, 142)}{seat(80, 142, 136, 142)}</>)}
-      {segs.map(([part, j1, j2], i) => <Seg key={i} A={A} B={B} j1={j1} j2={j2} p={p} color={pat.hi.includes(part) ? color : c.muted} />)}
       <Dot A={A} B={B} j="head" p={p} r={13} color={c.muted} />
-      {pat.w && <Dot A={A} B={B} j="ha" p={p} r={pat.w === 'bar' ? 8 : 6} color={c.text} />}
+      {segs.map(([part, j1, j2], i) => <Seg key={i} A={A} B={B} j1={j1} j2={j2} p={p} color={pat.hi.includes(part) ? color : c.muted} />)}
+      {pat.w && <Dot A={A} B={B} j="ha" p={p} r={/dumbbell/i.test(name) ? 6 : pat.w === 'bar' ? 8 : 6} color={c.text} />}
       {pat.w && pat.view === 'front' && <Dot A={A} B={B} j="ha2" p={p} r={6} color={c.text} />}
     </Svg>
   );
