@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
-import { getActiveWorkout, getPlan, listRoutines, listWorkouts, startWorkout, workoutCalories } from '@/database/repositories/workouts';
+import { allPRs, getActiveWorkout, getPlan, listRoutines, listWorkouts, startWorkout, workoutCalories } from '@/database/repositories/workouts';
+import { round, weightOut } from '@/utils/units';
 import { latestValue } from '@/database/repositories/body';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { PastWorkoutSheet } from '@/components/PastWorkoutSheet';
@@ -22,10 +23,11 @@ export default function WorkoutTab() {
   const { units, goals } = useSettings();
   const [browse, setBrowse] = useState(false);
   const [pastOpen, setPastOpen] = useState(false);
+  const [allPr, setAllPr] = useState(false);
   const [editDay, setEditDay] = useState<number | null>(null);
   const { data, reload } = useQuery(async () => {
-    const [active, routines, history, plan, kg] = await Promise.all([getActiveWorkout(), listRoutines(), listWorkouts(30), getPlan(), latestValue('weight')]);
-    return { active, routines, history, plan, kg };
+    const [active, routines, history, plan, kg, prs] = await Promise.all([getActiveWorkout(), listRoutines(), listWorkouts(30), getPlan(), latestValue('weight'), allPRs()]);
+    return { active, routines, history, plan, kg, prs };
   });
 
   const start = async (routineIds: string | string[] = []) => {
@@ -114,6 +116,24 @@ export default function WorkoutTab() {
           onPress={() => (data?.active ? Alert.alert('Workout in progress', 'Finish your current workout first.') : setPastOpen(true))} />
         <RowItem icon="search" title="Exercise library" sub="History, records and strength trend per exercise" onPress={() => setBrowse(true)} last />
       </Card>
+
+      {(data?.prs.length ?? 0) > 0 && (
+        <CardSection title="Personal records" icon="trophy" color={c.warn} right={<T v="small">{data!.prs.length} exercises</T>}>
+          {data!.prs.slice(0, allPr ? undefined : 5).map((p, i) => (
+            <Pressable key={p.exercise_id} onPress={() => router.push({ pathname: '/workout/exercise', params: { id: p.exercise_id } })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderColor: c.line, opacity: pressed ? 0.6 : 1 })}>
+              <View style={{ flex: 1 }}>
+                <T numberOfLines={1}>{p.name}</T>
+                <T v="small">{p.max ? `est. max ~${round(weightOut(p.max.value, units), 1)} ${units.weight} · ` : ''}{p.sessions} session{p.sessions === 1 ? '' : 's'}</T>
+              </View>
+              <T v="h3" color={c.warn}>{p.heaviest ? `${round(weightOut(p.heaviest.weight_kg, units), 1)} ${units.weight} × ${p.heaviest.reps}` : p.reps ? `${p.reps.reps} reps` : '—'}</T>
+            </Pressable>
+          ))}
+          {data!.prs.length > 5 && (
+            <Pressable onPress={() => setAllPr(!allPr)} hitSlop={8}><T v="small" color={c.accent}>{allPr ? 'Show less' : `Show all ${data!.prs.length}`}</T></Pressable>
+          )}
+        </CardSection>
+      )}
 
       <T v="h3">History</T>
       {data?.history.length === 0 && <Card><T v="muted">Finished workouts appear here.</T></Card>}

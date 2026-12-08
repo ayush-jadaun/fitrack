@@ -30,4 +30,11 @@ const pts = Array.from({ length: 15 }, (_, i) => ({ recorded_at: i * 2 * day, va
 assert.ok(Math.abs((weightSlopePerWeek(pts) ?? 0) + 0.5) < 1e-6);
 assert.equal(weightSlopePerWeek(pts.slice(0, 3)), null, 'too few points');
 
-console.log('forecast.test: all passed', { recompMuscle: recomp.muscleKg.toFixed(2), recompFat: recomp.fatKg.toFixed(2) });
+// research allowance: new lifter, BMI 27.5, 1.7 g/kg protein, -725 kcal/day -> penalty halved (0.3 -> 0.65)
+const you = { sex: 'male' as const, weightKg: 81.5, trainingAge: 'new' as const, gymPerWeek: 6, proteinPerKg: 1.7, dailyBalance: -725 };
+const lean = forecast(you, 4).muscleKg, over = forecast({ ...you, bmi: 27.5 }, 4).muscleKg;
+assert.ok(Math.abs(over / lean - 0.65 / 0.3) < 1e-9, `recomp ratio ${over / lean}`);
+assert.equal(forecast({ ...you, bmi: 27.5, proteinPerKg: 1.2 }, 4).muscleKg, forecast({ ...you, proteinPerKg: 1.2 }, 4).muscleKg, 'needs high protein');
+assert.equal(forecast({ ...you, bmi: 27.5, trainingAge: '3plus' }, 4).muscleKg, forecast({ ...you, trainingAge: '3plus' }, 4).muscleKg, 'not for advanced');
+console.log('you (4 wk):', over.toFixed(2), 'kg muscle;',
+'forecast.test: all passed', { recompMuscle: recomp.muscleKg.toFixed(2), recompFat: recomp.fatKg.toFixed(2) });

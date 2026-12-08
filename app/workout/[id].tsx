@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Alert } from '@/components/Dialog';
 import { router, useLocalSearchParams } from 'expo-router';
-import { deleteWorkout, e1rm, reopenWorkout, workoutCalories, workoutDetail } from '@/database/repositories/workouts';
+import { deleteWorkout, e1rm, reopenWorkout, workoutCalories, workoutDetail, workoutNewPRs } from '@/database/repositories/workouts';
 import { latestValue } from '@/database/repositories/body';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
@@ -17,7 +17,7 @@ export default function WorkoutDetail() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const units = useSettings((s) => s.units);
-  const { data } = useQuery(async () => ({ w: await workoutDetail(id), kg: await latestValue('weight') }), [id]);
+  const { data } = useQuery(async () => ({ w: await workoutDetail(id), kg: await latestValue('weight'), prs: await workoutNewPRs(id) }), [id]);
   if (!data) return <Loading />;
   const { w, kg } = data;
   if (!w) return <Screen><T v="muted">Workout not found.</T></Screen>;
@@ -44,7 +44,8 @@ export default function WorkoutDetail() {
       {w.exercises.map((ex) => {
         const best = Math.max(0, ...ex.sets.filter((s) => s.set_type !== 'warmup').map((s) => e1rm(s.weight_kg, s.reps)));
         return (
-          <CardSection key={ex.id} title={ex.name} icon="barbell-outline" right={best ? <Badge variant="secondary">{`max ~${round(weightOut(best, units), 1)} ${units.weight}`}</Badge> : undefined}>
+          <CardSection key={ex.id} title={ex.name} icon="barbell-outline" right={data.prs.some((p) => p.exercise_id === ex.exercise_id) ? <Badge variant="warning" icon={<Icon name="trophy" size={12} color={c.warn} />}>PR</Badge>
+            : best ? <Badge variant="secondary">{`max ~${round(weightOut(best, units), 1)} ${units.weight}`}</Badge> : undefined}>
             {ex.sets.map((s, i) => (
               <Row key={s.id} style={{ paddingVertical: 6, borderTopWidth: 1, borderColor: c.border }}>
                 <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>

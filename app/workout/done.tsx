@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { listWorkouts, workoutCalories, workoutDetail, e1rm } from '@/database/repositories/workouts';
+import { listWorkouts, workoutCalories, workoutDetail, workoutNewPRs, e1rm } from '@/database/repositories/workouts';
 import { latestValue } from '@/database/repositories/body';
 import { weekStart } from '@/features/analytics/summary';
 import { useQuery } from '@/hooks/useQuery';
@@ -25,13 +25,15 @@ export default function WorkoutDone() {
   const units = useSettings((s) => s.units);
   const weeklyGym = useSettings((s) => s.goals.weeklyGym);
   const { data } = useQuery(async () => {
-    const [w, kg, week] = await Promise.all([workoutDetail(id), latestValue('weight'), listWorkouts(50, weekStart(), Date.now() + 1)]);
-    return { w, kg, nth: week.length };
+    const [w, kg, week, prs] = await Promise.all([workoutDetail(id), latestValue('weight'), listWorkouts(50, weekStart(), Date.now() + 1), workoutNewPRs(id)]);
+    return { w, kg, nth: week.length, prs };
   }, [id]);
   useEffect(() => { if (data?.w) celebrate(); }, [data?.w]);
   const kcal = useCountUp(data?.w ? workoutCalories(data.w.start_time, data.w.end_time, data.kg) : 0, 900);
   if (!data?.w) return <Loading />;
-  const { w, nth } = data;
+  const { w, nth, prs } = data;
+  const exName = (eid: string) => w.exercises.find((e) => e.exercise_id === eid)?.name ?? '';
+  const kgs = (k: number) => `${round(weightOut(k, units), 1)} ${units.weight}`;
   const sets = w.exercises.flatMap((e) => e.sets).filter((s) => s.set_type !== 'warmup');
   const stats = [
     { label: 'Duration', value: fmtDuration(((w.end_time ?? w.start_time) - w.start_time) / 1000) },
@@ -48,7 +50,7 @@ export default function WorkoutDone() {
           <Ionicons name="trophy" size={40} color={c.accent} />
         </Animated.View>
         <Animated.View entering={FadeInDown.delay(150)} style={{ alignItems: 'center', gap: 4 }}>
-          <T v="h1">Nice work!</T>
+          <T v="h1">{prs.length ? `${prs.length} new PR${prs.length === 1 ? '' : 's'}!` : 'Nice work!'}</T>
           <T v="muted">{`Your ${ordinal(nth)} workout this week${weeklyGym ? ` · goal ${weeklyGym}` : ''}`}</T>
         </Animated.View>
       </View>
@@ -65,6 +67,22 @@ export default function WorkoutDone() {
           </View>
         </Card>
       </Animated.View>
+
+      {prs.length > 0 && (
+        <Animated.View entering={FadeInDown.delay(380)}>
+          <Card accent style={{ gap: 10 }}>
+            <T v="small" color={c.accent}>PERSONAL RECORDS</T>
+            {prs.map((p) => (
+              <Row key={p.exercise_id + p.kind} style={{ justifyContent: 'space-between' }}>
+                <Row gap={6} style={{ flex: 1 }}><Ionicons name="trophy" size={14} color={c.warn} /><T numberOfLines={1} style={{ flexShrink: 1 }}>{exName(p.exercise_id)}</T></Row>
+                <T v="small" color={c.text}>{p.kind === 'heaviest' ? `${kgs(p.set.weight_kg)} × ${p.set.reps} (was ${kgs(p.previous)})`
+                  : p.kind === 'max' ? `est. max ${kgs(e1rm(p.set.weight_kg, p.set.reps))} (was ${kgs(p.previous)})`
+                  : `${p.set.reps} reps (was ${p.previous})`}</T>
+              </Row>
+            ))}
+          </Card>
+        </Animated.View>
+      )}
 
       <Animated.View entering={FadeInDown.delay(450)} style={{ flex: 1 }}>
         <Card style={{ gap: 10 }}>

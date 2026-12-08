@@ -1,3 +1,4 @@
+import { bestsByExercise, newPRs, type PRSet } from '@/features/workouts/prs';
 import { db, now, uuid } from '../db';
 
 export type Exercise = {
@@ -252,6 +253,24 @@ export function sessionsSeries(rows: SetRow[]) {
     m.set(r.workout_id, cur);
   }
   return [...m.values()].sort((a, b) => a.t - b.t);
+}
+
+/** Every completed working set (for personal records). */
+export const prSets = () =>
+  db.getAllAsync<PRSet>(
+    `SELECT we.exercise_id, w.id AS workout_id, w.start_time, ws.weight_kg, ws.reps
+     FROM workout_sets ws JOIN workout_exercises we ON we.id = ws.workout_exercise_id JOIN workouts w ON w.id = we.workout_id
+     WHERE w.status = 'completed' AND ws.completed = 1 AND ws.set_type != 'warmup'`,
+  );
+export async function allPRs() {
+  const [sets, names] = await Promise.all([prSets(), db.getAllAsync<{ id: string; name: string; equipment: string }>('SELECT id, name, equipment FROM exercises')]);
+  const nm = new Map(names.map((n) => [n.id, n]));
+  return [...bestsByExercise(sets).values()]
+    .map((p) => ({ ...p, name: nm.get(p.exercise_id)?.name ?? '?', equipment: nm.get(p.exercise_id)?.equipment ?? '' }))
+    .sort((a, b) => b.last - a.last);
+}
+export async function workoutNewPRs(workoutId: string) {
+  return newPRs(await prSets(), workoutId);
 }
 
 export const muscleVolume = (from: number, to: number) =>

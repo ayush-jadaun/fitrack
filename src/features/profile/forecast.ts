@@ -18,6 +18,7 @@ export type ForecastInput = {
   gymPerWeek: number;        // actual average
   proteinPerKg: number;      // actual average g/kg/day
   dailyBalance: number;      // intake - burn, kcal/day (negative = deficit)
+  bmi?: number;              // lets newer lifters with extra body fat get the recomp allowance
 };
 
 const KCAL_PER_KG_FAT = 7700;
@@ -29,7 +30,13 @@ export function forecast(p: ForecastInput, weeks: number) {
   const sexF = p.sex === 'female' ? 0.5 : p.sex === 'male' ? 1 : 0.75;
   const trainF = clamp(p.gymPerWeek / 3, 0, 1);                 // 3+ sessions/week = full stimulus
   const proteinF = clamp((p.proteinPerKg - 0.8) / (1.6 - 0.8), 0, 1); // full at >= 1.6 g/kg
-  const energyF = p.dailyBalance >= 200 ? 1 : p.dailyBalance >= -200 ? 0.75 : p.dailyBalance >= -500 ? 0.5 : 0.3;
+  // Deficits blunt lean-mass gain (Murphy & Koehler 2022 meta-analysis: ~500 kcal/day roughly cancels the average gain).
+  const baseEnergyF = p.dailyBalance >= 200 ? 1 : p.dailyBalance >= -200 ? 0.75 : p.dailyBalance >= -500 ? 0.5 : 0.3;
+  // ...but newer lifters carrying extra fat keep building in a deficit when protein is high: overweight young men,
+  // ~40 % deficit, 2.4 g/kg protein, 6 sessions/week gained ~1.2 kg lean mass in 4 weeks (Longland et al. 2016).
+  // So for them the deficit penalty is halved (conservative: DXA lean mass includes water/glycogen).
+  const recomp = (p.trainingAge === 'new' || p.trainingAge === 'lt1') && (p.bmi ?? 0) >= 25 && p.proteinPerKg >= 1.6 && p.dailyBalance < 200;
+  const energyF = recomp ? 1 - (1 - baseEnergyF) / 2 : baseEnergyF;
   const months = weeks / 4.345;
   const muscleKg = p.weightKg * (pct / 100) * sexF * trainF * proteinF * energyF * months;
 
@@ -40,6 +47,7 @@ export function forecast(p: ForecastInput, weeks: number) {
     limits: [
       trainF < 1 ? `Training ${p.gymPerWeek.toFixed(1)}×/week limits muscle gain (3+ is ideal).` : null,
       proteinF < 1 ? `Protein ${p.proteinPerKg.toFixed(1)} g/kg limits muscle gain (1.6+ is ideal).` : null,
+      recomp ? 'New to lifting with some extra fat: a deficit slows muscle gain less for you (Longland 2016).' : null,
       p.dailyBalance < -750 ? 'A deficit this large risks losing muscle.' : null,
     ].filter((x): x is string => !!x),
   };

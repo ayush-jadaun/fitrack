@@ -78,10 +78,11 @@ export async function buildForecast(days = 28) {
   const input = (balance: number, protein: number, gym: number) => ({
     sex: profile.sex, weightKg: base.weightKg, trainingAge: profile.trainingAge,
     gymPerWeek: gym, proteinPerKg: protein / base.weightKg, dailyBalance: balance,
+    bmi: profile.heightCm ? base.weightKg / (profile.heightCm / 100) ** 2 : undefined,
   });
   const current = avgIntake != null && avgProtein != null ? input(avgIntake - burn, avgProtein, gymPerWeek) : null;
   // on-plan burn assumes the planned training happens (net costs as in computeTargets)
-  const plannedEx = (goals.weeklyGym * 4 * base.weightKg + goals.weeklyRunKm * 0.9 * base.weightKg) / 7;
+  const plannedEx = (goals.weeklyGym * 2.5 * base.weightKg + goals.weeklyRunKm * 0.9 * base.weightKg) / 7; // same net costs as computeTargets
   const onPlan = input(goals.kcal - (base.kcal + Math.max(exAvg, plannedEx)), goals.protein, Math.max(gymPerWeek, goals.weeklyGym));
   return {
     loggedDays: food.length, days, avgIntake, avgProtein, burn, gymPerWeek, trendKgPerWeek: trend, weightKg: base.weightKg,
