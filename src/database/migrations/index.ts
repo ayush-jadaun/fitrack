@@ -147,6 +147,22 @@ const MIGRATIONS: (() => Promise<void>)[] = [
       );
     }
   },
+  // v13: high-protein oats (from the user's pack label: 50 g = 182 kcal, 13 P, 28.7 C, 3 F, 8 g sugar, 0 added)
+  // and the same bowl made with 250 ml skimmed milk (USDA nonfat milk: per 100 g 34 kcal, 3.4 P, 5 C, 0.1 F, 42 mg Na)
+  async () => {
+    const t = now();
+    const rows: [string, string, string, number, number, number, number, number, number, number, string][] = [
+      ['food_protein_oats', 'High-protein oats, dry', '50 g', 50, 364, 26, 57.4, 6, 16, 38, 'Pack label'],
+      ['food_protein_oats_skim_milk', 'High-protein oats + 250 ml skimmed milk', '1 bowl (50 g + 250 ml)', 309, 87.1, 7, 13.3, 1.1, 6.6, 40, 'Pack label + USDA nonfat milk'],
+    ];
+    for (const [id, name, sn, sg, kcal, p, c, f, sugar, na, src] of rows) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO foods (id, name, serving_name, serving_g, kcal, protein, carbs, fat, fibre, source, is_custom, favorite, created_at, updated_at, sugar, sodium_mg)
+         VALUES (?,?,?,?,?,?,?,?,0,?,0,1,?,?,?,?)`,
+        id, name, sn, sg, kcal, p, c, f, src, t, t, sugar, na,
+      );
+    }
+  },
 ];
 
 export async function migrate() {

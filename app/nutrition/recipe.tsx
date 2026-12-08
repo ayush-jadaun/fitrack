@@ -24,7 +24,11 @@ export default function RecipeBuilder() {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Food[]>([]);
 
-  useEffect(() => { if (q.trim().length >= 2) searchFoods(q).then((r) => setResults(r.slice(0, 8))); else setResults([]); }, [q]);
+  useEffect(() => {
+    let live = true;
+    if (q.trim().length >= 2) searchFoods(q).then((r) => live && setResults(r.slice(0, 8))); else setResults([]);
+    return () => { live = false; };
+  }, [q]);
 
   const items = lines.map((l) => ({ ...l, g: num(l.grams) ?? 0 }));
   const totalG = items.reduce((s, l) => s + l.g, 0);

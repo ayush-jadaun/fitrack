@@ -23,15 +23,20 @@ export default function AddFood() {
   const [by, setBy] = useState<'serving' | 'grams'>('serving');
 
   const refresh = () => {
-    searchFoods(q).then(setFoods); listTemplates().then(setTemplates);
-    recentFoods(8).then(setRecent); myFoods().then(setMine);
+    listTemplates().then(setTemplates); recentFoods(8).then(setRecent); myFoods().then(setMine);
   };
+  // one query per keystroke: drop answers to older searches so a slow "a" can't overwrite "aloo"
+  useEffect(() => {
+    let live = true;
+    searchFoods(q).then((r) => live && setFoods(r));
+    return () => { live = false; };
+  }, [q]);
   // pick a food; recents open with the amount you used last time
   const pick = (f: Food, lastGrams?: number) => {
     setSel(f);
     if (lastGrams) { setBy('grams'); setAmount(`${Math.round(lastGrams)}`); } else { setBy('serving'); setAmount('1'); }
   };
-  useEffect(refresh, [q]);
+  useEffect(refresh, []);
 
   const grams = sel ? (by === 'serving' ? (num(amount) ?? 0) * sel.serving_g : num(amount) ?? 0) : 0;
   const m = sel ? macrosFor(sel, grams) : null;
