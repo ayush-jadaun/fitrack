@@ -6,6 +6,7 @@ import { SCHEMA_V11, SCHEMA_V2, SCHEMA_V5 } from './schema/sync.ts';
 import { SCHEMA_V3, SCHEMA_V7, V3_KEYS, V7_KEYS } from '../features/nutrition/micros.ts';
 import { FOODS, exerciseId } from './schema/seed.ts';
 import { USDA_EXTRA, USDA_SR_LEGACY } from './schema/usda.ts';
+import { USDA_V15 } from './schema/usda_v15.ts';
 
 const db = new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys = ON');
@@ -120,5 +121,14 @@ db.exec(SCHEMA_V11);
 db.prepare("INSERT INTO strength_goals (id, exercise_id, target_kg, reps, deadline, created_at, updated_at) VALUES ('g1','e1',30,8,NULL,1,1)").run();
 assert.equal((db.prepare("SELECT COUNT(*) AS n FROM strength_goals").get() as { n: number }).n, 1);
 assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'sync_strength_goals_insert'").get(), 'goal changes sync');
+
+// v15: new fruits insert with every column known to the schema
+for (const r of USDA_V15) {
+  const cols = Object.keys(r).filter((k) => !['id', 'name', 'serving_name', 'serving_g', 'fdc', 'description'].includes(k));
+  db.prepare(`INSERT OR IGNORE INTO foods (id, name, serving_name, serving_g, source, is_custom, favorite, created_at, updated_at, ${cols.join(', ')})
+    VALUES (?,?,?,?,?,0,0,1,1, ${cols.map(() => '?').join(',')})`).run(r.id, r.name, r.serving_name, r.serving_g, 'x', ...cols.map((k) => (k === 'fibre' ? r[k] ?? 0 : r[k]) as number | null));
+}
+const guava = db.prepare("SELECT vit_c_mg FROM foods WHERE id = 'food_guava_amrood'").get() as { vit_c_mg: number };
+assert.ok(guava.vit_c_mg > 200, 'guava vitamin C');
 
 console.log('schema.test: all passed');

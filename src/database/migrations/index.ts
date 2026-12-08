@@ -5,6 +5,7 @@ import { SCHEMA_V11, SCHEMA_V2, SCHEMA_V5 } from '../schema/sync';
 import { SCHEMA_V3, SCHEMA_V7, V3_KEYS, V7_KEYS } from '@/features/nutrition/micros';
 import { USDA_EXTRA, USDA_SR_LEGACY } from '../schema/usda';
 import { MICROS_V14 } from '../schema/usda_v14';
+import { USDA_V15 } from '../schema/usda_v15';
 
 // Append-only: each entry upgrades from index -> index+1. Never edit a shipped migration.
 const MIGRATIONS: (() => Promise<void>)[] = [
@@ -172,6 +173,18 @@ const MIGRATIONS: (() => Promise<void>)[] = [
       await db.runAsync(
         `UPDATE foods SET ${keys.map((k) => `${k} = COALESCE(${k}, ?)`).join(', ')}, updated_at = ? WHERE id = ?`,
         ...keys.map((k) => row[k] as number), now(), row.id,
+      );
+    }
+  },
+  // v15: fruits that were missing (guava, pomegranate, pineapple, chikoo, jamun, ...), full USDA values
+  async () => {
+    const t = now();
+    for (const r of USDA_V15) {
+      const cols = Object.keys(r).filter((k) => !['id', 'name', 'serving_name', 'serving_g', 'fdc', 'description'].includes(k));
+      await db.runAsync(
+        `INSERT OR IGNORE INTO foods (id, name, serving_name, serving_g, source, is_custom, favorite, created_at, updated_at, ${cols.join(', ')})
+         VALUES (?,?,?,?,?,0,0,?,?, ${cols.map(() => '?').join(',')})`,
+        r.id, r.name, r.serving_name, r.serving_g, `USDA FDC SR Legacy #${r.fdc}`, t, t, ...cols.map((k) => (k === 'fibre' ? r[k] ?? 0 : r[k]) as number | null),
       );
     }
   },
