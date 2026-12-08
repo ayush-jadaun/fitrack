@@ -1,3 +1,4 @@
+import { buildReviews, PPL_WEEK, TEMPLATES, type DayType } from '@/features/workouts/split';
 import { muscleLoad } from '@/features/workouts/muscles';
 import { bestsByExercise, newPRs, type PRSet } from '@/features/workouts/prs';
 import { goalProgress, sessionBests, type StrengthGoal } from '@/features/workouts/goals';
@@ -346,4 +347,38 @@ export async function muscleMap() {
       'SELECT id, name, primary_muscles, secondary_muscles FROM exercises'),
   ]);
   return { load: muscleLoad(sets, exercises), exercises };
+}
+
+/** Session reviews (score, what was good, what to fix) for workouts since a time, plus raw data for week/month ratings. */
+export async function reviewData(since: number) {
+  const [sets, exercises] = await Promise.all([
+    prSets(),
+    db.getAllAsync<{ id: string; name: string; primary_muscles: string; secondary_muscles: string }>(
+      'SELECT id, name, primary_muscles, secondary_muscles FROM exercises'),
+  ]);
+  return { reviews: buildReviews(sets, exercises, since), sets, exercises };
+}
+
+/** Create Push / Pull / Legs routines (exercises pre-filled, last used weights) and put them on Mon–Sat. */
+export async function buildPPLPlan() {
+  const [exs, sets, routines] = await Promise.all([db.getAllAsync<{ id: string; name: string }>('SELECT id, name FROM exercises'), prSets(), listRoutines()]);
+  const byName = new Map(exs.map((e) => [e.name, e.id]));
+  const lastKg = (id: string) => {
+    const mine = sets.filter((s) => s.exercise_id === id);
+    if (!mine.length) return 0;
+    const t = Math.max(...mine.map((s) => s.start_time));
+    return Math.max(...mine.filter((s) => s.start_time === t).map((s) => s.weight_kg));
+  };
+  const ids = {} as Record<DayType, string>;
+  for (const d of ['Push', 'Pull', 'Legs'] as DayType[]) {
+    const name = `${d} day`;
+    ids[d] = await saveRoutine({
+      id: routines.find((r) => r.name === name)?.id, name, notes: 'Made by Plan my week',
+      items: TEMPLATES[d].filter((t) => byName.has(t.name)).map((t) => {
+        const id = byName.get(t.name)!;
+        return { exercise_id: id, rest_s: 90, sets: Array.from({ length: t.sets }, () => ({ kg: lastKg(id), reps: t.reps })) };
+      }),
+    });
+  }
+  for (const [dow, d] of PPL_WEEK.entries()) await setPlanDay(dow, d ? [ids[d]] : []);
 }

@@ -115,7 +115,7 @@ export default function WorkoutDone() {
 
       <View style={{ gap: 8 }}>
         <Button size="lg" fullWidth onPress={() => router.replace('/workout')}>Done</Button>
-        <Button variant="ghost" fullWidth onPress={() => router.replace(`/workout/${w.id}`)}>View full workout</Button>
+        <Button variant="ghost" fullWidth onPress={() => router.replace(`/workout/${w.id}`)}>Session review & details</Button>
       </View>
     </View>
   );

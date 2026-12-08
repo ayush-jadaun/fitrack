@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 import { Alert } from '@/components/Dialog';
 import { router, useLocalSearchParams } from 'expo-router';
-import { deleteWorkout, e1rm, reopenWorkout, workoutCalories, workoutDetail, workoutNewPRs } from '@/database/repositories/workouts';
+import { WorkoutReview } from '@/components/WorkoutReview';
+import { deleteWorkout, reviewData, e1rm, reopenWorkout, workoutCalories, workoutDetail, workoutNewPRs } from '@/database/repositories/workouts';
 import { latestValue } from '@/database/repositories/body';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
@@ -17,7 +18,7 @@ export default function WorkoutDetail() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const units = useSettings((s) => s.units);
-  const { data } = useQuery(async () => ({ w: await workoutDetail(id), kg: await latestValue('weight'), prs: await workoutNewPRs(id) }), [id]);
+  const { data } = useQuery(async () => ({ w: await workoutDetail(id), kg: await latestValue('weight'), prs: await workoutNewPRs(id), review: await reviewData(0).then((d) => d.reviews.find((r) => r.id === id)) }), [id]);
   if (!data) return <Loading />;
   const { w, kg } = data;
   if (!w) return <Screen><T v="muted">Workout not found.</T></Screen>;
@@ -41,6 +42,7 @@ export default function WorkoutDetail() {
         </Row>
         <Button variant="outline" fullWidth onPress={edit} iconLeft={<Icon name="create-outline" size={18} />}>Edit · add exercises or sets</Button>
       </Card>
+      {data.review && <WorkoutReview r={data.review} />}
       {w.exercises.map((ex) => {
         const best = Math.max(0, ...ex.sets.filter((s) => s.set_type !== 'warmup').map((s) => e1rm(s.weight_kg, s.reps)));
         return (
