@@ -76,12 +76,15 @@ export default function Plan() {
               <T v="small">{`${TEMPLATES[day].length} exercises · ~${TEMPLATES[day].reduce((n, t) => n + t.sets, 0) * 3} min`}</T>
             </Row>
             {TEMPLATES[day].map((t) => (
-              <Row key={t.name} gap={10}>
-                <T style={{ flex: 1 }} numberOfLines={1}>{t.name.replace(/ \(.*\)$/, '')}</T>
-                <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: c.surface2 }}>
-                  <T v="small" color={c.text}>{`${t.sets}×${t.reps}`}</T>
-                </View>
-              </Row>
+              <Pressable key={t.name} onPress={() => { const id = byName.get(t.name)?.id; if (id) router.push({ pathname: '/workout/exercise', params: { id } }); }}>
+                <Row gap={10}>
+                  <T style={{ flex: 1 }} numberOfLines={1}>{t.name.replace(/ \(.*\)$/, '')}</T>
+                  <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: c.surface2 }}>
+                    <T v="small" color={c.text}>{`${t.sets}×${t.reps}`}</T>
+                  </View>
+                  <Ionicons name="play-circle-outline" size={18} color={c.muted} />
+                </Row>
+              </Pressable>
             ))}
           </>
         ) : (

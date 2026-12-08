@@ -10,8 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { View } from 'react-native';
 import { LineChart } from '@/components/charts';
 import { round, weightOut } from '@/utils/units';
-import { BodyMap } from '@/components/BodyMap';
-import { toGroups, type Group } from '@/features/workouts/muscles';
+import { ExerciseMotion } from '@/components/ExerciseDemo';
 
 export default function ExerciseScreen() {
   const c = useColors();
@@ -37,16 +36,7 @@ export default function ExerciseScreen() {
       </View>
       {ex.primary_muscles || ex.instructions ? (
         <CardSection title="How to" icon="information-circle-outline">
-          {ex.primary_muscles ? (() => {
-            const p = toGroups(ex.primary_muscles), s2 = toGroups(ex.secondary_muscles);
-            const fill = (g: Group) => (p.includes(g) ? c.accent : s2.includes(g) ? `${c.accent}55` : c.line);
-            return (
-              <Row style={{ justifyContent: 'center', gap: 24 }}>
-                <BodyMap side="front" fill={fill} height={170} />
-                <BodyMap side="back" fill={fill} height={170} />
-              </Row>
-            );
-          })() : null}
+          <ExerciseMotion name={ex.name} primary={ex.primary_muscles} secondary={ex.secondary_muscles} />
           {ex.primary_muscles ? <T>Primary: {ex.primary_muscles}{ex.secondary_muscles ? `\nSecondary: ${ex.secondary_muscles}` : ''}</T> : null}
           {ex.instructions ? <T v="muted">{ex.instructions}</T> : null}
         </CardSection>
