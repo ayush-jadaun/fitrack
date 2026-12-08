@@ -90,6 +90,8 @@ export default function RootLayout() {
         <Stack.Screen name="nutrition/protein" options={{ title: 'Protein shake', presentation: 'modal' }} />
         <Stack.Screen name="body/index" options={{ title: 'Body' }} />
         <Stack.Screen name="workout/done" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
+        <Stack.Screen name="workout/records" options={{ title: 'Personal records' }} />
+        <Stack.Screen name="workout/history" options={{ title: 'Workout history' }} />
       </Stack>
       <ConfettiHost />
     </ThemeProvider>

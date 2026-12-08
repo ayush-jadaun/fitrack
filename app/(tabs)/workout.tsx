@@ -2,17 +2,16 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
-import { allPRs, getActiveWorkout, getPlan, listRoutines, listWorkouts, startWorkout, workoutCalories } from '@/database/repositories/workouts';
-import { round, weightOut } from '@/utils/units';
+import { allPRs, getActiveWorkout, getPlan, listRoutines, listWorkouts, startWorkout } from '@/database/repositories/workouts';
 import { latestValue } from '@/database/repositories/body';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { PastWorkoutSheet } from '@/components/PastWorkoutSheet';
+import { WorkoutRow } from '@/components/WorkoutRow';
 import { DAY_NAMES, PlanDayEditor } from '@/components/PlanDayEditor';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
 import { Btn, Card, CardSection, Icon, Row, RowItem, Screen, T } from '@/components/ui';
-import { fmtDuration, fmtWeight } from '@/utils/units';
 import { rescheduleNotifications } from '@/services/notifications';
 import { weekStart } from '@/features/analytics/summary';
 
@@ -20,10 +19,9 @@ const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first
 
 export default function WorkoutTab() {
   const c = useColors();
-  const { units, goals } = useSettings();
+  const { goals } = useSettings();
   const [browse, setBrowse] = useState(false);
   const [pastOpen, setPastOpen] = useState(false);
-  const [allPr, setAllPr] = useState(false);
   const [editDay, setEditDay] = useState<number | null>(null);
   const { data, reload } = useQuery(async () => {
     const [active, routines, history, plan, kg, prs] = await Promise.all([getActiveWorkout(), listRoutines(), listWorkouts(30), getPlan(), latestValue('weight'), allPRs()]);
@@ -114,41 +112,18 @@ export default function WorkoutTab() {
       <Card style={{ paddingVertical: 4 }}>
         <RowItem icon="create-outline" title="Log a past workout" sub="Forgot your phone? Enter the day, time, exercises, weights and reps"
           onPress={() => (data?.active ? Alert.alert('Workout in progress', 'Finish your current workout first.') : setPastOpen(true))} />
+        <RowItem icon="trophy-outline" color={c.warn} title="Personal records"
+          sub={data?.prs.length ? `${data.prs.length} exercise${data.prs.length === 1 ? '' : 's'} · best set and est. max` : 'Your best set for every exercise'}
+          onPress={() => router.push('/workout/records')} />
         <RowItem icon="search" title="Exercise library" sub="History, records and strength trend per exercise" onPress={() => setBrowse(true)} last />
       </Card>
 
-      {(data?.prs.length ?? 0) > 0 && (
-        <CardSection title="Personal records" icon="trophy" color={c.warn} right={<T v="small">{data!.prs.length} exercises</T>}>
-          {data!.prs.slice(0, allPr ? undefined : 5).map((p, i) => (
-            <Pressable key={p.exercise_id} onPress={() => router.push({ pathname: '/workout/exercise', params: { id: p.exercise_id } })}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderColor: c.line, opacity: pressed ? 0.6 : 1 })}>
-              <View style={{ flex: 1 }}>
-                <T numberOfLines={1}>{p.name}</T>
-                <T v="small">{p.max ? `est. max ~${round(weightOut(p.max.value, units), 1)} ${units.weight} · ` : ''}{p.sessions} session{p.sessions === 1 ? '' : 's'}</T>
-              </View>
-              <T v="h3" color={c.warn}>{p.heaviest ? `${round(weightOut(p.heaviest.weight_kg, units), 1)} ${units.weight} × ${p.heaviest.reps}` : p.reps ? `${p.reps.reps} reps` : '—'}</T>
-            </Pressable>
-          ))}
-          {data!.prs.length > 5 && (
-            <Pressable onPress={() => setAllPr(!allPr)} hitSlop={8}><T v="small" color={c.accent}>{allPr ? 'Show less' : `Show all ${data!.prs.length}`}</T></Pressable>
-          )}
-        </CardSection>
-      )}
-
-      <T v="h3">History</T>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T v="h3">History</T>
+        {(data?.history.length ?? 0) > 3 && <Pressable onPress={() => router.push('/workout/history')} hitSlop={8}><T v="small" color={c.accent}>See all ›</T></Pressable>}
+      </Row>
       {data?.history.length === 0 && <Card><T v="muted">Finished workouts appear here.</T></Card>}
-      {data?.history.map((w) => (
-        <Card key={w.id} onPress={() => router.push(`/workout/${w.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: `${c.accent}22`, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="barbell" color={c.accent} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <T v="h3" numberOfLines={1}>{w.name}</T>
-            <T v="small">{new Date(w.start_time).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} · {fmtDuration(((w.end_time ?? w.start_time) - w.start_time) / 1000)} · {w.sets} sets</T>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}><T v="h3">~{Math.round(workoutCalories(w.start_time, w.end_time, data.kg))}</T><T v="small">kcal</T></View>
-        </Card>
-      ))}
+      {data?.history.slice(0, 3).map((w) => <WorkoutRow key={w.id} w={w} kg={data.kg} />)}
 
       <PastWorkoutSheet visible={pastOpen} routines={data?.routines ?? []} onClose={() => setPastOpen(false)} />
       <ExercisePicker visible={browse} onClose={() => setBrowse(false)} onPick={(e) => { setBrowse(false); router.push({ pathname: '/workout/exercise', params: { id: e.id } }); }} />
