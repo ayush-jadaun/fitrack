@@ -153,8 +153,9 @@ export function Bar({ value, max, color }: { value: number; max: number; color?:
   const c = useColors();
   const pct = max > 0 ? Math.min(1, value / max) : 0;
   return (
-    <View style={{ height: 6, backgroundColor: c.surface2, borderRadius: 3, overflow: 'hidden' }}>
-      <View style={{ width: `${pct * 100}%`, height: 6, backgroundColor: color ?? c.accent }} />
+    // empty track: darker than the card plus a border, so an empty bar is still clearly a bar
+    <View style={{ height: 8, backgroundColor: c.bg, borderRadius: 4, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
+      <View style={{ width: `${pct * 100}%`, height: '100%', backgroundColor: color ?? c.accent, borderRadius: 4 }} />
     </View>
   );
 }
