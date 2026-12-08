@@ -10,7 +10,7 @@ import { loggedExercises, muscleVolume } from '@/database/repositories/workouts'
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Bar, Card, CardSection, Empty, Icon, Item, Row, Screen, Segmented, Stat, T } from '@/components/ui';
+import { Bar, Card, CardSection, Empty, Icon, Item, Row, Screen, Segmented, Stat, T, Loading } from '@/components/ui';
 import { BarChart, LineChart } from '@/components/charts';
 import { distOut, fmtDist, fmtPace, fmtWeight, lengthOut, weightOut } from '@/utils/units';
 
@@ -29,7 +29,7 @@ export default function Progress() {
     return { cur, prev, weeks, months, dist, muscles, exercises, weight, waist, act, streaks: trainingStreaks(act.byDay, act.from, act.days) };
   }, [period, goals]);
 
-  if (!data) return <Screen><T v="muted">Loading…</T></Screen>;
+  if (!data) return <Loading />;
   const { cur, prev } = data;
   const delta = (a: number | null, b: number | null, fmt: (n: number) => string, _lowerIsBetter = false) => {
     if (a == null || b == null || b === 0) return undefined;
@@ -126,7 +126,6 @@ export default function Progress() {
           <Item key={e.id} icon="trending-up" title={e.name} sub={`${e.sessions} sessions`} onPress={() => router.push({ pathname: '/workout/exercise', params: { id: e.id } })} />
         ))}
       </CardSection>
-      <T v="small">All figures are computed from your saved records. Calories and estimated maxes are estimates.</T>
     </Screen>
   );
 }

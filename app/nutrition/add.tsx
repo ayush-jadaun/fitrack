@@ -116,7 +116,6 @@ export default function AddFood() {
               onPress={async () => { await logFood(f.id, meal, f.last_grams, day); if (router.canGoBack()) router.back(); else router.replace('/nutrition'); }}
               onLongPress={() => pick(f, f.last_grams)} />
           ))}
-          <T v="small">Tap Add to log the same amount again · hold to change the amount</T>
         </CardSection>
       )}
       {!q && mine.length > 0 && (

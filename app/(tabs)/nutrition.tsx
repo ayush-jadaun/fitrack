@@ -56,7 +56,6 @@ function MicrosCard({ logs }: { logs: Awaited<ReturnType<typeof dayLogs>> }) {
           })}
         </View>
       ))}
-      {open && <T v="small">Tap any nutrient for what it does and why its target is set. "% known" = share of today's calories from foods with that nutrient recorded.</T>}
     </Card>
   );
 }
@@ -167,7 +166,6 @@ export default function Nutrition() {
       </Card>
 
       <MicrosCard logs={logs} />
-      <T v="small" style={{ textAlign: 'center' }}>Tap a food to change the amount, move it or remove it · tap a meal name to copy it or save it as a template</T>
       <EditLogSheet log={editing} onClose={(changed) => { setEditing(null); if (changed) reload(); }} />
     </Screen>
   );

@@ -112,7 +112,7 @@ export default function DrinkBuilder() {
       <Card>
         <Pick title="SWEETENER" value={sweet} onChange={setSweet} options={[{ key: 'none', label: 'None' }, { key: 'sugar', label: 'Sugar' }, { key: 'zero', label: 'Zero-cal' }]} />
         {sweet === 'sugar' && <Pick title="TEASPOONS OF SUGAR" value={tsp} onChange={setTsp} options={['0.5', '1', '2', '3'].map((k) => ({ key: k, label: k === '0.5' ? '½' : k }))} />}
-        {sweet === 'zero' && <T v="small">Stevia, sucralose and aspartame add no meaningful calories, so they're counted as 0.</T>}
+        {sweet === 'zero' && <T v="small">Counted as 0 kcal.</T>}
       </Card>
 
       {m && (

@@ -7,7 +7,7 @@ import { deleteRoutine, getActiveWorkout, getRoutine, routineExercises, routineS
 import { useSettings } from '@/hooks/useSettings';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { useColors } from '@/components/theme';
-import { Screen, T } from '@/components/ui';
+import { Info, Row, Screen, T } from '@/components/ui';
 import { Button } from '@/components/nm/button';
 import { Card, CardContent, CardHeader } from '@/components/nm/card';
 import { Input } from '@/components/nm/input';
@@ -88,7 +88,7 @@ export default function RoutineEditor() {
       ) : (
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <T v="h3">Exercises</T>
+            <Row gap={6}><T v="h3">Exercises</T><Info title="Routines" text="A routine is just your starting template. Each set can have its own weight and reps (e.g. 40×12, 50×10, 60×8); leave weight empty to reuse last session's. During every workout you can still change anything to what you actually did." /></Row>
             <Badge variant="secondary">{`${items.length} exercise${items.length === 1 ? "" : "s"} · ${totalSets} set${totalSets === 1 ? "" : "s"}`}</Badge>
           </View>
           {items.map((x, i) => (
@@ -134,7 +134,6 @@ export default function RoutineEditor() {
         </>
       )}
 
-      {items.length > 0 && <T v="small">A routine is just your starting template. Each set can have its own weight and reps (e.g. 40×12, 50×10, 60×8); leave weight empty to reuse last session's. During every workout you can still change any weight, reps, sets and rest to what you actually did.</T>}
       <Button size="lg" fullWidth loading={saving} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />} onPress={() => save()}>Save routine</Button>
       {id && (
         <Button variant="outline" size="lg" fullWidth onPress={() => save(true)} iconLeft={icon('play', c.text)}>Start this routine now</Button>

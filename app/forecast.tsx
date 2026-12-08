@@ -5,7 +5,7 @@ import { buildForecast } from '@/features/profile/energy';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Card, Icon, Row, Screen, Segmented, T } from '@/components/ui';
+import { Btn, Card, Icon, Row, Screen, Segmented, T, Loading } from '@/components/ui';
 import { round, weightOut } from '@/utils/units';
 
 export default function Forecast() {
@@ -15,7 +15,7 @@ export default function Forecast() {
   const [h, setH] = useState(1); // index into 4/8/12 weeks
   const { data } = useQuery(() => buildForecast(28));
 
-  if (data === undefined) return <Screen><T v="muted">Crunching your data…</T></Screen>;
+  if (data === undefined) return <Loading />;
   if (data === null) {
     return (
       <Screen>
@@ -74,7 +74,7 @@ export default function Forecast() {
         </>) : <T>Your calorie and protein targets, with your planned training.</T>}
         {f.limits.map((l) => <Row key={l} gap={6}><Icon name="alert-circle-outline" size={16} color={c.warn} /><T v="small" style={{ flex: 1 }}>{l}</T></Row>)}
       </Card>
-      <T v="small" style={{ textAlign: 'center' }}>Estimate from energy balance (7700 kcal ≈ 1 kg fat) and typical muscle-gain rates for your training age. Real bodies vary; trust your scale trend over time.</T>
+      <T v="small" style={{ textAlign: 'center' }}>Estimate. Your scale trend is the real answer.</T>
     </Screen>
   );
 }

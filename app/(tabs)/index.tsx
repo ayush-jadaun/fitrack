@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { DAY_MS, dayKey, startOfDay } from '@/database/db';
+import { DAY_MS, db, dayKey, startOfDay } from '@/database/db';
 import { dailyTotals, dayLogs, sumMacros, waterTotal, addWater, undoWater } from '@/database/repositories/nutrition';
 import { runsBetween } from '@/database/repositories/runs';
 import { listWorkouts } from '@/database/repositories/workouts';
@@ -13,8 +13,9 @@ import { stepsOn } from '@/services/health';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Bar, Btn, Card, Icon, Row, Screen, T } from '@/components/ui';
-import { LineChart, NetEnergyBar, Ring } from '@/components/charts';
+import { Bar, Btn, Card, Icon, Row, Screen, T, Loading, Info } from '@/components/ui';
+import { LineChart, Ring } from '@/components/charts';
+import { celebrate, useCountUp } from '@/components/motion';
 import { QuickAdd } from '@/components/QuickAdd';
 import { distOut, fmtDist, fmtWeight, round, weightOut } from '@/utils/units';
 import { kcalMet, macroMet, proteinMet, waterMet } from '@/features/analytics/summary';
@@ -39,29 +40,62 @@ async function loadToday() {
   };
 }
 
-/** Small macro card with a ring (Cal AI pattern). */
-function MacroMini({ label, value, goal, color }: { label: string; value: number; goal: number; color: string }) {
+/** One macro as a slim labelled bar (Lifesum / Life Reset pattern): quieter than three ring cards. */
+function MacroLine({ label, value, goal, color, met }: { label: string; value: number; goal: number; color: string; met: boolean }) {
+  const c = useColors();
   return (
-    <Card style={{ flex: 1, padding: 12, alignItems: 'center', gap: 4 }}>
-      <Ring value={value} max={goal} size={64} stroke={7} color={color} label={`${goal ? Math.round((value / goal) * 100) : 0}%`} />
-      <T v="h3">{Math.round(value)}<T v="small">/{goal}g</T></T>
-      {(label === 'Protein' ? proteinMet(value, goal) : macroMet(value, goal)) && <T v="small" color={color}>✓ goal hit</T>}
-      <T v="small">{label}</T>
-    </Card>
+    <View style={{ flex: 1, gap: 6 }}>
+      <Row gap={4} style={{ justifyContent: 'space-between' }}>
+        <T v="small">{label}</T>
+        {met && <Icon name="checkmark-circle" size={14} color={color} />}
+      </Row>
+      <Bar value={value} max={goal} color={color} />
+      <T v="small" color={c.text}>{Math.round(value)}<T v="small"> / {goal} g</T></T>
+    </View>
   );
+}
+
+/** Confetti once per goal per day, remembered across app restarts (local-only settings row). */
+async function celebrateNew(keys: string[]) {
+  const today = dayKey();
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'celebrated'");
+  const saved = row ? (JSON.parse(row.value) as { day: string; keys: string[] }) : { day: '', keys: [] };
+  const done = saved.day === today ? saved.keys : [];
+  const fresh = keys.filter((k) => !done.includes(k));
+  if (!fresh.length) return;
+  await db.runAsync("INSERT INTO settings (key, value) VALUES ('celebrated', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    JSON.stringify({ day: today, keys: [...done, ...fresh] }));
+  celebrate();
 }
 
 export default function Dashboard() {
   const c = useColors();
   const { goals, units } = useSettings();
   const { data: d, reload } = useQuery(loadToday);
-  const [showBurn, setShowBurn] = useState(false);
-  if (!d) return <Screen><T v="muted">Loading…</T></Screen>;
+  const leftAnim = useCountUp(d ? goals.kcal - d.m.kcal : 0);
+  const met = d ? {
+    kcal: kcalMet(d.m.kcal, goals.kcal), protein: proteinMet(d.m.protein, goals.protein),
+    carbs: macroMet(d.m.carbs, goals.carbs), fat: macroMet(d.m.fat, goals.fat), water: waterMet(d.water, goals.waterMl),
+  } : null;
+  useEffect(() => {
+    if (!met) return;
+    const keys = (['kcal', 'protein', 'water'] as const).filter((k) => met[k]);
+    if (keys.length) celebrateNew(keys);
+  }, [met?.kcal, met?.protein, met?.water]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!d || !met) return <Loading />;
   const today = dayKey();
   const left = goals.kcal - d.m.kcal;
   const tl = trendLine(d.weights);
   const wChange = tl.length > 1 ? tl[tl.length - 1].y - tl[0].y : null;
   const e = d.energy;
+  const why = e ? [
+    `Resting (heart, brain, organs): ${Math.round(e.rest)}`,
+    `Daily movement (${e.activityLabel.toLowerCase()}): +${Math.round(e.movement)}`,
+    `Training logged today: +${Math.round(e.exercise)}`,
+    `= burn ~${Math.round(e.burnDay).toLocaleString()} kcal. Eating ${Math.round(Math.max(e.eaten, e.target)).toLocaleString()} ends the day at ${e.tonight < 0 ? '−' : '+'}${Math.abs(Math.round(e.tonight))} kcal.`,
+    '',
+    'Below 0 = you burn more than you eat → fat loss. It\'s an estimate; your weight trend confirms it.',
+  ].join('\n') : '';
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -83,77 +117,53 @@ export default function Dashboard() {
           })}
         </Row>
 
-        {/* hero: eaten vs target */}
-        <Card onPress={() => router.push('/nutrition')}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <View style={{ gap: 2 }}>
-              <T v="huge" style={{ fontSize: 48 }}>{Math.round(d.m.kcal).toLocaleString()}<T v="h3" color={c.muted}> /{goals.kcal.toLocaleString()}</T></T>
-              <T v="muted">kcal eaten</T>
-              <T v="h3" color={left >= 0 ? c.good : c.danger} style={{ marginTop: 6 }}>
-                {left >= 0 ? `${Math.round(left).toLocaleString()} kcal left` : `${Math.round(-left).toLocaleString()} kcal over`}
-              </T>
-            </View>
-            <Ring value={d.m.kcal} max={goals.kcal} size={104} stroke={10} label={kcalMet(d.m.kcal, goals.kcal) ? '✓' : `${Math.round((d.m.kcal / goals.kcal) * 100)}%`} sub={kcalMet(d.m.kcal, goals.kcal) ? 'goal hit' : undefined} />
+        {/* hero: ONE number (kcal left), macros as slim bars, energy as one line */}
+        <Card onPress={() => router.push('/nutrition')} style={{ gap: 18, paddingVertical: 22 }}>
+          <View style={{ alignItems: 'center', gap: 8 }}>
+            <Ring value={d.m.kcal} max={goals.kcal} size={188} stroke={14}
+              label={Math.abs(Math.round(leftAnim)).toLocaleString()} sub={met.kcal ? '✓ goal hit' : left >= 0 ? 'kcal left' : 'kcal over'} />
+            <T v="small">{Math.round(d.m.kcal).toLocaleString()} eaten · {goals.kcal.toLocaleString()} target</T>
+          </View>
+          <Row gap={14} style={{ alignItems: 'flex-start' }}>
+            <MacroLine label="Protein" value={d.m.protein} goal={goals.protein} color={c.protein} met={met.protein} />
+            <MacroLine label="Carbs" value={d.m.carbs} goal={goals.carbs} color={c.carbs} met={met.carbs} />
+            <MacroLine label="Fat" value={d.m.fat} goal={goals.fat} color={c.fat} met={met.fat} />
           </Row>
-        </Card>
-
-        <Row style={{ alignItems: 'stretch' }}>
-          <MacroMini label="Protein" value={d.m.protein} goal={goals.protein} color={c.protein} />
-          <MacroMini label="Carbs" value={d.m.carbs} goal={goals.carbs} color={c.carbs} />
-          <MacroMini label="Fat" value={d.m.fat} goal={goals.fat} color={c.fat} />
-        </Row>
-
-        {/* net energy (Bevel pattern): where today ends if you eat your target */}
-        {e ? (
-          <Card>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <View>
-                <T v="big" color={e.tonight < 0 ? c.good : c.carbs}>{e.tonight < 0 ? '−' : '+'}{Math.abs(Math.round(e.tonight))} kcal</T>
-                <T v="muted">Net energy today {e.eaten < e.target ? '(at your target)' : ''}</T>
-              </View>
+          {e ? (
+            <Row style={{ justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.line, paddingTop: 14 }}>
+              <Row gap={6}>
+                <Icon name="flame" size={16} color={e.tonight < 0 ? c.good : c.carbs} />
+                <T v="small" color={c.text}>Net today <T v="small" color={e.tonight < 0 ? c.good : c.carbs}>{e.tonight < 0 ? '−' : '+'}{Math.abs(Math.round(e.tonight))} kcal</T></T>
+                <Info title="Net energy today" text={why} size={15} />
+              </Row>
               <Pressable onPress={() => router.push('/forecast')} hitSlop={8}><T v="small" color={c.accent}>Forecast ›</T></Pressable>
             </Row>
-            <NetEnergyBar value={e.tonight} />
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Row gap={6}><Icon name="flame" size={16} color={c.carbs} /><T v="small">Burn ~{Math.round(e.burnDay).toLocaleString()}</T></Row>
-              <Row gap={6}><Icon name="restaurant" size={16} color={c.protein} /><T v="small">Eat {Math.round(Math.max(e.eaten, e.target)).toLocaleString()}</T></Row>
-              <Pressable onPress={() => setShowBurn(!showBurn)} hitSlop={8}><T v="small" color={c.accent}>{showBurn ? 'Hide' : 'Why?'}</T></Pressable>
-            </Row>
-            {showBurn && (
-              <View style={{ gap: 2 }}>
-                <Row style={{ justifyContent: 'space-between' }}><T v="small">Resting: heart, brain, organs, breathing</T><T v="small">{Math.round(e.rest)}</T></Row>
-                <Row style={{ justifyContent: 'space-between' }}><T v="small">Daily movement ({e.activityLabel.toLowerCase()})</T><T v="small">+{Math.round(e.movement)}</T></Row>
-                <Row style={{ justifyContent: 'space-between' }}><T v="small">Training logged today</T><T v="small">+{Math.round(e.exercise)}</T></Row>
-                {e.digestion > 0 && <T v="small" color={c.muted}>Digesting what you ate so far burns ~{Math.round(e.digestion)} kcal ({Math.round(e.digestProtein)} from protein). Protein costs the most to digest; this is already part of the burn above.</T>}
-                <T v="small" color={c.muted}>Below 0 = you burn more than you eat → fat loss. Estimate; your weight trend confirms it.</T>
-              </View>
-            )}
-          </Card>
-        ) : (
-          <Card onPress={() => router.push('/onboarding')}><T v="h3">Finish your profile</T><T v="muted">Add height, age and weight to see your daily balance.</T></Card>
-        )}
+          ) : (
+            <Pressable onPress={() => router.push('/onboarding')}><T v="small" color={c.accent}>Finish your profile to see your daily balance ›</T></Pressable>
+          )}
+        </Card>
 
         <Row style={{ alignItems: 'stretch' }}>
           <Card style={{ flex: 1 }} onPress={() => router.push('/workout')}>
             <Icon name="barbell" color={d.gymDone ? c.good : c.muted} />
             <T v="h2">{d.gymDone ? 'Done' : '—'}</T>
-            <T v="small">Workout · {d.weekGym}/{goals.weeklyGym} wk</T>
+            <T v="small" numberOfLines={1}>Gym · {d.weekGym}/{goals.weeklyGym} wk</T>
           </Card>
           <Card style={{ flex: 1 }} onPress={() => router.push('/run')}>
             <Icon name="walk" color={d.runDist ? c.good : c.muted} />
             <T v="h2">{round(distOut(d.runDist, units), 1)}<T v="small"> {units.distance}</T></T>
-            <T v="small">Run · {round(distOut(d.weekKm, units), 1)}/{round(distOut(goals.weeklyRunKm * 1000, units), 0)} wk</T>
+            <T v="small" numberOfLines={1}>{round(distOut(d.weekKm, units), 1)}/{round(distOut(goals.weeklyRunKm * 1000, units), 0)} {units.distance} wk</T>
           </Card>
           <Card style={{ flex: 1 }}>
             <Icon name="footsteps" color={c.protein} />
             <T v="h2">{d.steps == null ? '—' : d.steps >= 1000 ? `${(d.steps / 1000).toFixed(1)}k` : d.steps}</T>
-            <T v="small">Steps · {goals.steps / 1000}k goal</T>
+            <T v="small" numberOfLines={1}>Steps · {goals.steps / 1000}k</T>
           </Card>
         </Row>
 
         <Card>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Row gap={6}><Icon name="water" color={c.protein} size={18} /><T v="h3">{(d.water / 1000).toFixed(2)} L</T><T v="small">of {(goals.waterMl / 1000).toFixed(1)} L</T>{waterMet(d.water, goals.waterMl) && <T v="small" color={c.protein}>✓ goal hit</T>}</Row>
+            <Row gap={6}><Icon name="water" color={c.protein} size={18} /><T v="h3">{(d.water / 1000).toFixed(2)} L</T><T v="small">of {(goals.waterMl / 1000).toFixed(1)} L</T>{met.water && <Icon name="checkmark-circle" size={14} color={c.protein} />}</Row>
             <Row gap={4}>
               <Btn small kind="secondary" title="+250" onPress={() => addWater(250, today).then(reload)} />
               <Btn small kind="ghost" icon="arrow-undo-outline" title="" onPress={() => undoWater(today).then(reload)} />
@@ -172,7 +182,7 @@ export default function Dashboard() {
           </Row>
           {d.weights.length > 1
             ? <LineChart points={d.weights.map((w) => ({ x: w.recorded_at, y: weightOut(w.value, units) }))} trend={tl.map((p) => ({ x: p.x, y: weightOut(p.y, units) }))} height={80} />
-            : <T v="small">Weigh in a few mornings to see your trend.</T>}
+            : <T v="small">Trend appears after a few weigh-ins</T>}
         </Card>
         <View style={{ height: 70 }} />
       </Screen>

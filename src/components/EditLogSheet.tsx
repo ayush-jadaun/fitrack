@@ -103,7 +103,7 @@ export function EditLogSheet({ log, onClose }: { log: LogRow | null; onClose: (c
             <Ionicons name="options-outline" size={20} color={c.accent} />
             <View style={{ flex: 1 }}>
               <T v="h3">Different today?</T>
-              <T v="small">Set this entry's own macros (more oil, bigger piece). Your saved food stays the same.</T>
+              <T v="small">Today's portion was different? Your saved food stays the same.</T>
             </View>
             <Switch value={custom} onValueChange={setCustom} />
           </View>

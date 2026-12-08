@@ -6,6 +6,7 @@ const dark = {
   surface: '#141416',
   surface2: '#1E1E21',
   border: '#3A3A42',
+  line: '#26262B', // quiet card edge: visible, not loud
   text: '#F4F4F5',
   muted: '#9A9AA2',
   accent: '#C6F432', // lime
@@ -23,6 +24,7 @@ const light: typeof dark = {
   surface: '#F4F4F5',
   surface2: '#E8E8EB',
   border: '#D9D9DE',
+  line: '#E4E4E8',
   text: '#0A0A0B',
   muted: '#5F5F68',
   accent: '#5B8C00', // darker lime for contrast on white

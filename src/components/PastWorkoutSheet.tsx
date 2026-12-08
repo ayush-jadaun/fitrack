@@ -60,7 +60,7 @@ export function PastWorkoutSheet({ visible, routines, onClose }: { visible: bool
             {routines.map((r) => <Tag key={r.id} label={r.name} selected={rid === r.id} onPress={() => setRid(r.id)} />)}
           </View>
         </View>
-        <T v="small">Next you enter each exercise with the weight and reps of every set, exactly like a live workout. Sets with reps are saved even if you don't tick them.</T>
+        <T v="small">Next: add exercises and sets, like a live workout.</T>
         <Button size="lg" fullWidth onPress={go} iconLeft={<Ionicons name="create-outline" size={20} color={c.accentText} />}>Enter exercises</Button>
       </ScrollView>
     </Sheet>

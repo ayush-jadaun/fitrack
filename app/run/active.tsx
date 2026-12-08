@@ -9,7 +9,7 @@ import { currentPace, estimateCalories, processRun } from '@/features/running/gp
 import { latestValue } from '@/database/repositories/body';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Icon, Row, Screen, T } from '@/components/ui';
+import { Btn, Icon, Row, Screen, T, Loading } from '@/components/ui';
 import { distOut, fmtDuration, fmtPace } from '@/utils/units';
 
 type Live = { distance: number; pace: number | null; avg: number | null; acc: number | null; lastFix: number | null; kcal: number };
@@ -46,7 +46,7 @@ export default function ActiveRunScreen() {
     return () => { clearInterval(a); clearInterval(b); clearInterval(p); };
   }, [refresh]);
 
-  if (!run) return <Screen><T v="muted">Loading…</T></Screen>;
+  if (!run) return <Loading />;
   const paused = run.status === 'paused';
   const age = live.lastFix ? (Date.now() - live.lastFix) / 1000 : Infinity;
   const gps = paused ? { label: 'GPS paused', col: c.muted }

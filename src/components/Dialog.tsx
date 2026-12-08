@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert as RNAlert, Modal, Pressable, View, type AlertButton } from 'react-native';
+import { Alert as RNAlert, Modal, Pressable, Text, View, type AlertButton } from 'react-native';
 import { useColors } from './theme';
-import { T } from './ui';
 import { Button } from './nm/button';
 import { Input } from './nm/input';
 
@@ -50,10 +49,10 @@ export function DialogHost() {
     <Modal visible={!!d} transparent animationType="fade" statusBarTranslucent onRequestClose={() => close(cancel)}>
       <Pressable onPress={() => close(cancel)} style={{ flex: 1, backgroundColor: '#000000B3', justifyContent: 'center', padding: 24 }}>
         {d && (
-          <Pressable onPress={() => {}} style={{ backgroundColor: c.surface, borderRadius: 22, borderWidth: 1, borderColor: c.border, padding: 20, gap: 14 }}>
+          <Pressable onPress={() => {}} style={{ backgroundColor: c.surface, borderRadius: 22, borderWidth: 1, borderColor: c.line, padding: 20, gap: 14 }}>
             <View style={{ gap: 6 }}>
-              <T v="h2">{d.title}</T>
-              {d.message ? <T v="muted">{d.message}</T> : null}
+              <Text style={{ fontSize: 19, fontWeight: '700', color: c.text }}>{d.title}</Text>
+              {d.message ? <Text style={{ fontSize: 14, lineHeight: 20, color: c.muted }}>{d.message}</Text> : null}
             </View>
             {d.prompt && <Input value={text} onChangeText={setText} autoFocus placeholder="Name" />}
             <View style={{ flexDirection: stacked ? 'column' : 'row', gap: 8 }}>

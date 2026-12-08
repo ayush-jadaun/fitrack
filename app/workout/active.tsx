@@ -8,11 +8,13 @@ import {
   removeWorkoutExercise, setExerciseRest, setWorkoutMeta, workoutCalories, updateSet, workoutDetail, type SetType, type WExercise, type WSet,
 } from '@/database/repositories/workouts';
 import { ExercisePicker } from '@/components/ExercisePicker';
+import { haptic } from '@/components/motion';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { latestValue } from '@/database/repositories/body';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Bar, Card, Icon, Row, Screen, T } from '@/components/ui';
+import { Bar, Card, Icon, Row, Screen, T, Loading, Info } from '@/components/ui';
 import { Button } from '@/components/nm/button';
 import { Input } from '@/components/nm/input';
 import { Textarea } from '@/components/nm/textarea';
@@ -64,13 +66,16 @@ function SetRow({ s, idx, prev, bw, onDone, onChanged }: { s: WSet; idx: number;
       <Pressable
         onPress={async () => {
           await updateSet(s.id, { weight_kg: weightIn(num(w) ?? 0, units), reps: Math.round(num(r) ?? 0), completed: done ? 0 : 1 });
+          haptic.tap();
           if (!done) onDone(s);
           onChanged();
         }}
         style={{ width: 44, height: 36, borderRadius: 10, backgroundColor: done ? c.good : c.surface2, alignItems: 'center', justifyContent: 'center' }}
         accessibilityLabel={done ? 'Mark set not done' : 'Complete set'}
       >
-        <Icon name="checkmark" size={20} color={done ? '#000' : c.muted} />
+        <Animated.View key={done ? 'on' : 'off'} entering={done ? ZoomIn.springify().damping(12) : undefined}>
+          <Icon name="checkmark" size={20} color={done ? '#000' : c.muted} />
+        </Animated.View>
       </Pressable>
     </Row>
   );
@@ -110,7 +115,7 @@ function ExerciseBlock({ ex, onChanged, onRest, past }: { ex: WExercise; onChang
             onChanged={onChanged} onDone={() => !past && onRest(ex.rest_s)} />
         );
       })}
-      {bw && <T v="small">Bodyweight: leave weight empty (BW). Only enter extra weight you held, e.g. a 10 kg dumbbell or vest.</T>}
+      {bw && <T v="small">Bodyweight: only enter extra weight you held.</T>}
       <Button variant="outline" size="sm" fullWidth iconLeft={<Icon name="add" size={16} />} onPress={() => {
         const last = ex.sets[ex.sets.length - 1];
         const p = prevWork[ex.sets.length];
@@ -170,7 +175,7 @@ export default function ActiveWorkout() {
   const restLeft = restEnd ? Math.max(0, Math.round((restEnd - Date.now()) / 1000)) : 0;
   useEffect(() => { if (restEnd && restLeft === 0) setRestEnd(null); }, [restEnd, restLeft]);
 
-  if (!w) return <Screen><T v="muted">Loading…</T></Screen>;
+  if (!w) return <Loading />;
   const done = w.exercises.flatMap((e) => e.sets).filter((s) => s.completed);
   const kcal = Math.round(workoutCalories(w.start_time, w.end_time, kg));
 
@@ -181,7 +186,7 @@ export default function ActiveWorkout() {
       cancelRestNotif();
       const kept = await finishWorkout(w.id);
       if (!kept) { await deleteWorkout(w.id); router.replace('/workout'); return; }
-      router.replace(`/workout/${w.id}`);
+      router.replace({ pathname: '/workout/done', params: { id: w.id } });
     } },
   ]);
   const discard = () => Alert.alert('Discard workout?', 'All sets from this session will be deleted.', [
@@ -205,6 +210,7 @@ export default function ActiveWorkout() {
                 <Badge variant="secondary">{`~${kcal} kcal`}</Badge>
               </Row>
             </View>
+            <Info title="Logging sets" text="Every set has its own weight and reps: change them to what you actually did. Add or remove sets freely; ⋯ on an exercise changes its rest time. Tap a set number to change its type (W warm-up, D drop, F failure), hold it to delete." />
             <Button onPress={finish} iconLeft={<Icon name={past ? 'checkmark' : 'flag'} size={18} color={c.accentText} />}>{past ? 'Save' : 'Finish'}</Button>
           </Row>
           <Input label="Workout name" value={w.name} onChangeText={(name) => setW({ ...w, name })} onEndEditing={() => setWorkoutMeta(w.id, { name: w.name })} />
@@ -222,7 +228,6 @@ export default function ActiveWorkout() {
         <Textarea label="Notes" placeholder="How did it feel? Anything to change next time?" minRows={2} maxRows={6}
           value={w.notes ?? ''} onChangeText={(notes) => setW({ ...w, notes })} onEndEditing={() => setWorkoutMeta(w.id, { notes: w.notes ?? '' })} />
         <Button variant="ghost" fullWidth color={c.danger} iconLeft={<Icon name="trash-outline" size={18} color={c.danger} />} onPress={discard}>Discard workout</Button>
-        <T v="small">Every set has its own weight and reps: change them to what you actually did. Add or remove sets freely; ⋯ on an exercise changes its rest time. Tap a set number to change type (W warm-up, D drop, F failure), hold it to delete.</T>
       </Screen>
 
       {restEnd && (

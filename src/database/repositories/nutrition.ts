@@ -1,4 +1,8 @@
 import { db, now, uuid } from '../db';
+import * as Haptics from 'expo-haptics';
+
+// every log action buzzes once, from one place (UI feel, not data logic)
+const buzz = () => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
 import { MICROS, type MicroValues } from '@/features/nutrition/micros';
 
 export type Meal = 'breakfast' | 'lunch' | 'snacks' | 'dinner';
@@ -49,8 +53,12 @@ export async function addCustomFood(f: Omit<Food, 'id' | 'is_custom' | 'favorite
   return id;
 }
 
-export const logFood = (foodId: string, meal: Meal, grams: number, day: string) =>
+const insertLog = (foodId: string, meal: Meal, grams: number, day: string) =>
   db.runAsync('INSERT INTO food_logs (id, food_id, meal, grams, day, logged_at) VALUES (?,?,?,?,?,?)', uuid(), foodId, meal, grams, day, now());
+export async function logFood(foodId: string, meal: Meal, grams: number, day: string) {
+  await insertLog(foodId, meal, grams, day);
+  buzz();
+}
 export const deleteLog = (id: string) => db.runAsync('DELETE FROM food_logs WHERE id = ?', id);
 export const updateLogGrams = (id: string, grams: number) => db.runAsync('UPDATE food_logs SET grams = ? WHERE id = ?', grams, id);
 
@@ -101,13 +109,17 @@ export async function saveMealAsTemplate(name: string, day: string, meal: Meal) 
 export async function logTemplate(templateId: string, meal: Meal, day: string) {
   const items = await db.getAllAsync<{ food_id: string; grams: number }>('SELECT food_id, grams FROM meal_template_items WHERE template_id = ?', templateId);
   await db.withTransactionAsync(async () => {
-    for (const i of items) await logFood(i.food_id, meal, i.grams, day);
+    for (const i of items) await insertLog(i.food_id, meal, i.grams, day);
   });
+  buzz();
 }
 export const deleteTemplate = (id: string) => db.runAsync('DELETE FROM meal_templates WHERE id = ?', id);
 
 // ---------- water ----------
-export const addWater = (ml: number, day: string) => db.runAsync('INSERT INTO water_logs (id, ml, day, logged_at) VALUES (?,?,?,?)', uuid(), ml, day, now());
+export async function addWater(ml: number, day: string) {
+  await db.runAsync('INSERT INTO water_logs (id, ml, day, logged_at) VALUES (?,?,?,?)', uuid(), ml, day, now());
+  buzz();
+}
 export const waterTotal = async (day: string) =>
   (await db.getFirstAsync<{ ml: number }>('SELECT COALESCE(SUM(ml), 0) AS ml FROM water_logs WHERE day = ?', day))?.ml ?? 0;
 export async function undoWater(day: string) {
@@ -126,6 +138,7 @@ export async function logAgain(l: LogRow, meal: Meal, day: string) {
     'INSERT INTO food_logs (id, food_id, meal, grams, day, logged_at, o_kcal, o_protein, o_carbs, o_fat) VALUES (?,?,?,?,?,?,?,?,?,?)',
     uuid(), l.id, meal, l.grams, day, now(), l.o_kcal, l.o_protein, l.o_carbs, l.o_fat,
   );
+  buzz();
 }
 
 /** Recently logged foods (distinct), with the amount used last time, for one-tap re-adding. */

@@ -3,7 +3,7 @@ import { e1rm, exerciseHistory, exercisePRs, getExercise, sessionsSeries } from 
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { CardSection, Row, Screen, Stat, T } from '@/components/ui';
+import { CardSection, Row, Screen, Stat, T, Loading, Info } from '@/components/ui';
 import { Badge } from '@/components/nm/badge';
 import { EmptyState } from '@/components/nm/empty-state';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,7 +19,7 @@ export default function ExerciseScreen() {
     const [ex, rows] = await Promise.all([getExercise(id), exerciseHistory(id)]);
     return { ex, prs: exercisePRs(rows), sessions: sessionsSeries(rows) };
   }, [id]);
-  if (!data?.ex) return <Screen><T v="muted">Loading…</T></Screen>;
+  if (!data?.ex) return <Loading />;
   const { ex, prs, sessions } = data;
   const w = (kg: number) => `${round(weightOut(kg, units), 1)} ${units.weight}`;
 
@@ -44,7 +44,7 @@ export default function ExerciseScreen() {
         <EmptyState icon={<Ionicons name="trophy-outline" size={36} color={c.accent} />} title="No records yet"
           description="Log this exercise in a workout and your records and progress chart show up here." />
       ) : (
-        <CardSection title="Personal records" icon="trophy-outline">
+        <CardSection title="Personal records" icon="trophy-outline" right={<Info title="Est. max (1 rep)" text="The heaviest weight you could probably lift once, worked out from your sets: weight × (1 + reps ÷ 30). E.g. 60 kg × 8 reps ≈ 76 kg. It compares a heavy 5 with a light 12, so if it goes up, you got stronger." />}>
           <Row style={{ flexWrap: 'wrap', rowGap: 12 }}>
             <Stat label="Heaviest" value={w(prs.heaviest.weight_kg)} sub={`× ${prs.heaviest.reps}`} color={c.accent} />
             <Stat label="Est. max (1 rep)" value={w(e1rm(prs.bestE1rm!.weight_kg, prs.bestE1rm!.reps))} sub={`${round(weightOut(prs.bestE1rm!.weight_kg, units), 1)} × ${prs.bestE1rm!.reps}`} />
@@ -74,7 +74,6 @@ export default function ExerciseScreen() {
           ))}
         </CardSection>
       )}
-      <T v="small">Est. max = the heaviest weight you could probably lift for 1 rep, worked out from your sets: weight × (1 + reps ÷ 30). E.g. 60 kg × 8 reps ≈ 76 kg. It lets you compare a heavy set of 5 with a lighter set of 12, so if it goes up, you got stronger.</T>
     </Screen>
   );
 }

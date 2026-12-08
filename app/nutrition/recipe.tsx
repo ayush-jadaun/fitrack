@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { type Food, type Meal, addCustomFood, logFood, macrosFor, searchFoods, sumMacros } from '@/database/repositories/nutrition';
 import { MICROS, type MicroKey } from '@/features/nutrition/micros';
 import { useColors } from '@/components/theme';
-import { Btn, Card, CardSection, Icon, Input, Row, Screen, T } from '@/components/ui';
+import { Btn, Card, CardSection, Icon, Input, Row, Screen, T, Info } from '@/components/ui';
 import { num } from '@/utils/units';
 
 type Line = { food: Food; grams: string };
@@ -61,10 +61,10 @@ export default function RecipeBuilder() {
           <Input label="Servings" keyboardType="number-pad" value={servings} onChangeText={setServings} />
           <Input label="Cooked weight" suffixText="g" keyboardType="decimal-pad" value={cooked} onChangeText={setCooked} placeholder="optional" />
         </Row>
-        <T v="small">Weighed the finished dish? Then you can log it by grams later (e.g. 180 g), which is the most accurate. Otherwise just use servings.</T>
+        <T v="small">Optional: weigh the cooked dish to log it by grams later.</T>
       </Card>
 
-      <CardSection title="Ingredients" icon="basket-outline" color={c.carbs} right={<T v="small">{Math.round(totalG)} g total</T>}>
+      <CardSection title="Ingredients" icon="basket-outline" color={c.carbs} right={<Row gap={6}><T v="small">{Math.round(totalG)} g total</T><Info title="Ingredients" text={'Use raw weights: raw chicken, dry dal, oil measured. Spices and salt can be skipped (almost no calories). Missing an ingredient? Add it via "From label" first.'} /></Row>}>
         {lines.map((l, i) => (
           <Row key={`${l.food.id}-${i}`} style={{ paddingVertical: 4 }}>
             <View style={{ flex: 1 }}>
@@ -86,7 +86,6 @@ export default function RecipeBuilder() {
             <T v="small">{Math.round(f.kcal)} kcal/100g</T>
           </Pressable>
         ))}
-        <T v="small">Use raw weights (raw chicken, dry dal, oil measured). Spices and salt can be skipped (almost no calories). Missing an ingredient? Add it via "From label" first.</T>
       </CardSection>
 
       {items.length > 0 && (

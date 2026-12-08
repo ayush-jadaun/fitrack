@@ -68,7 +68,7 @@ export default function CustomFood() {
       <Screen>
         <Card>
           <T v="h2">Quick add to {meal}</T>
-          <T v="small">For meals without a label: restaurant, a friend's place. A rough estimate beats not logging.</T>
+          <T v="small">A rough estimate beats not logging.</T>
           <Input label="What was it? (optional)" value={f.name} onChangeText={set('name')} placeholder="e.g. Thali at office" />
           <Input label="Calories (kcal)" keyboardType="decimal-pad" value={f.kcal} onChangeText={set('kcal')} placeholder="e.g. 650" />
           <Row>
@@ -111,7 +111,6 @@ export default function CustomFood() {
       )}
       <Input label="Source" value={f.source} onChangeText={set('source')} placeholder="Package label, recipe, IFCT…" />
       <Btn title="Save food" icon="checkmark" onPress={save} />
-      <T v="small">Values are stored per 100 g. Recording the source keeps your data traceable.</T>
     </Screen>
   );
 }

@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import { View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { useColors } from './theme';
 import { T } from './ui';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export function Ring({ value, max, size = 120, stroke = 12, color, label, sub, labelColor }: {
   value: number; max: number; size?: number; stroke?: number; color?: string; label: string; sub?: string; labelColor?: string;
@@ -12,6 +15,9 @@ export function Ring({ value, max, size = 120, stroke = 12, color, label, sub, l
   const circ = 2 * Math.PI * r;
   const pct = max > 0 ? Math.min(1, value / max) : 0;
   const over = max > 0 && value > max;
+  const prog = useSharedValue(0);
+  useEffect(() => { prog.value = withTiming(pct, { duration: 700, easing: Easing.out(Easing.cubic) }); }, [pct, prog]);
+  const arcProps = useAnimatedProps(() => ({ strokeDashoffset: circ * (1 - prog.value) }));
   return (
     <View style={{ alignItems: 'center', gap: 6 }}>
       <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -19,16 +25,17 @@ export function Ring({ value, max, size = 120, stroke = 12, color, label, sub, l
           <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.surface2} strokeWidth={stroke} fill="none" />
           {/* skip the arc at 0%: a round line cap would otherwise draw a stray dot */}
           {pct > 0 && (
-            <Circle
+            <AnimatedCircle
               cx={size / 2} cy={size / 2} r={r} fill="none"
               stroke={over ? c.danger : color ?? c.accent} strokeWidth={stroke} strokeLinecap="round"
-              strokeDasharray={`${circ} ${circ}`} strokeDashoffset={circ * (1 - pct)}
+              strokeDasharray={`${circ} ${circ}`} animatedProps={arcProps}
               transform={`rotate(-90 ${size / 2} ${size / 2})`}
             />
           )}
         </Svg>
         {/* centre text scales with the ring so small rings stay tidy */}
-        <T v={size < 50 ? 'small' : size < 80 ? 'h3' : 'h2'} color={labelColor} style={size < 50 ? { fontWeight: '700' } : undefined}>{label}</T>
+        <T v={size < 50 ? 'small' : size < 80 ? 'h3' : size < 150 ? 'h2' : 'big'} color={labelColor}
+          style={size < 50 ? { fontWeight: '700' } : size >= 150 ? { fontSize: 44, letterSpacing: -1 } : undefined}>{label}</T>
         {sub ? <T v="small">{sub}</T> : null}
       </View>
     </View>

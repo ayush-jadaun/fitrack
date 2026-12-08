@@ -33,7 +33,6 @@ export default function TargetsSettings() {
           options={[{ key: 'male', label: 'Male' }, { key: 'female', label: 'Female' }, { key: 'unset', label: 'Not set' }]} />
       </Card>
       <Btn kind="secondary" icon="calculator-outline" title="Recalculate from scratch" onPress={() => router.push('/onboarding')} />
-      <T v="small" style={{ textAlign: 'center' }}>Exercise calories are shown separately and never added to your food budget.</T>
     </Screen>
   );
 }

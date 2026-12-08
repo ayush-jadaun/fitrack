@@ -1,12 +1,14 @@
-import { ReactNode } from 'react';
+import { ReactNode, useEffect } from 'react';
 import {
   Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, TextStyle, View, ViewStyle,
 } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { SkeletonCard } from './nm/skeleton';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button as NmButton } from './nm/button';
 import { Input as NmInput } from './nm/input';
+import { Alert } from './Dialog';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 export const Icon = ({ name, size = 20, color }: { name: IconName; size?: number; color?: string }) => {
@@ -152,11 +154,33 @@ export function Segmented<K extends string>({ value, options, onChange }: {
 export function Bar({ value, max, color }: { value: number; max: number; color?: string }) {
   const c = useColors();
   const pct = max > 0 ? Math.min(1, value / max) : 0;
+  const p = useSharedValue(0);
+  useEffect(() => { p.value = withTiming(pct, { duration: 650, easing: Easing.out(Easing.cubic) }); }, [pct, p]);
+  const fill = useAnimatedStyle(() => ({ width: `${p.value * 100}%` }));
   return (
     // empty track: darker than the card plus a border, so an empty bar is still clearly a bar
     <View style={{ height: 8, backgroundColor: c.bg, borderRadius: 4, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
-      <View style={{ width: `${pct * 100}%`, height: '100%', backgroundColor: color ?? c.accent, borderRadius: 4 }} />
+      <Animated.View style={[{ height: '100%', backgroundColor: color ?? c.accent, borderRadius: 4 }, fill]} />
     </View>
+  );
+}
+
+/** Shimmer placeholders while a screen loads (instead of "Loading…" text). */
+export function Loading({ cards = 3 }: { cards?: number }) {
+  return (
+    <Screen scroll={false}>
+      {Array.from({ length: cards }, (_, i) => <SkeletonCard key={i} lines={i === 0 ? 3 : 2} variant="shimmer" />)}
+    </Screen>
+  );
+}
+
+/** ⓘ that opens an explanation, so help text lives off-screen until asked for. */
+export function Info({ title, text, size = 16 }: { title: string; text: string; size?: number }) {
+  const c = useColors();
+  return (
+    <Pressable hitSlop={10} accessibilityLabel={`About ${title}`} onPress={() => Alert.alert(title, text)}>
+      <Ionicons name="information-circle-outline" size={size} color={c.muted} />
+    </Pressable>
   );
 }
 
@@ -168,7 +192,7 @@ export function Card({ children, onPress, style, accent }: { children: ReactNode
   const base: ViewStyle = {
     backgroundColor: c.surface, borderRadius: 18, padding: space.lg, gap: space.sm,
     // every card gets a visible edge; highlighted ones switch it to lime
-    borderWidth: accent ? 1.5 : 1, borderColor: accent ? c.accent : c.border,
+    borderWidth: accent ? 1.5 : 1, borderColor: accent ? c.accent : c.line,
   };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (

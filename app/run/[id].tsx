@@ -10,7 +10,7 @@ import { RouteMap } from '@/components/RouteMap';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Card, Icon, Input, Row, Screen, Section, Stat, T } from '@/components/ui';
+import { Btn, Card, Icon, Input, Row, Screen, Section, Stat, T, Loading } from '@/components/ui';
 import { distUnitM, fmtDist, fmtDuration, fmtPace } from '@/utils/units';
 
 const MODE: Record<string, string> = { run: 'Run', walk: 'Walk', treadmill: 'Treadmill run', indoor_walk: 'Indoor walk' };
@@ -35,7 +35,7 @@ export default function RunDetail() {
   }, [id, units.distance]);
 
   if (data === null) return <Screen><T v="muted">Activity not found.</T></Screen>;
-  if (!data) return <Screen><T v="muted">Loading…</T></Screen>;
+  if (!data) return <Loading />;
   const { run, splits, route } = data;
   const fastest = splits.length ? Math.min(...splits.filter((s) => s.distance_m > distUnitM(units) * 0.9).map((s) => s.pace)) : null;
 

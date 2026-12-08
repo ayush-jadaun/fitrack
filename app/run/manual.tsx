@@ -60,7 +60,6 @@ export default function ManualRun() {
         <Textarea label="Notes" value={notes} onChangeText={setNotes} placeholder="Optional: incline, how it felt…" minRows={2} maxRows={5} />
       </Card>
       <Button size="lg" fullWidth disabled={d <= 0 || dur <= 0} onPress={save} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />}>Save</Button>
-      <T v="small">Manual entries have no GPS trace and are excluded from GPS-based records.</T>
     </Screen>
   );
 }

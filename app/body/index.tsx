@@ -10,7 +10,7 @@ import { avgSince, trendChange, trendLine } from '@/features/body/trend';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Card, CardSection, Icon, Input, Row, Screen, Segmented, Stat, T } from '@/components/ui';
+import { Btn, Card, CardSection, Icon, Input, Row, Screen, Segmented, Stat, T, Loading, Info } from '@/components/ui';
 import { Tag } from '@/components/nm/tag';
 import { EmptyState } from '@/components/nm/empty-state';
 import { LineChart } from '@/components/charts';
@@ -37,7 +37,7 @@ export default function Body() {
     return { weights, types, photos, tape, bf, rhr, sleep };
   }, [tapeType]);
 
-  if (!data) return <Screen><T v="muted">Loading…</T></Screen>;
+  if (!data) return <Loading />;
   const w = data.weights;
   const cur = w[w.length - 1]?.value ?? null;
   const prevW = w[w.length - 2]?.value ?? null;
@@ -97,13 +97,12 @@ export default function Body() {
               : <T v="small">Weigh in on a few mornings to see your trend line.</T>}
           </Card>
 
-          <CardSection title="Log weight" icon="scale" color={c.fat}>
+          <CardSection title="Log weight" icon="scale" color={c.fat} right={<Info title="Weighing tips" text="Weigh in the morning, after the bathroom, before food. Judge progress by the trend line, not single days." />}>
             <Row>
               <Input placeholder="0.0" suffixText={units.weight} keyboardType="decimal-pad" value={val} onChangeText={setVal} selectTextOnFocus />
               <Btn title="Save" icon="checkmark" onPress={() => save('weight', val, (n) => weightIn(n, units))} />
             </Row>
             <Input placeholder="Note (optional)" value={note} onChangeText={setNote} />
-            <T v="small">Tip: weigh in the morning, after the bathroom, before food. Judge progress by the trend, not single days.</T>
           </CardSection>
 
           {w.length > 0 && (
@@ -172,13 +171,12 @@ export default function Body() {
             <CompRow key={t} type={t} onSave={(v) => save(t, v)} />
           ))}
         </CardSection>
-        <T v="small">Body-fat % is shown exactly as entered (scale, calipers, DEXA). FitOS never presents an estimate as a measurement.</T>
       </>)}
 
       {tab === 'photos' && (<>
         <CardSection title="Add a photo" icon="camera-outline">
           <Row gap={8}>{(['front', 'side', 'back'] as const).map((p) => <Btn key={p} small kind="secondary" icon="camera-outline" title={p[0].toUpperCase() + p.slice(1)} onPress={() => pickPhoto(p)} style={{ flex: 1 }} />)}</Row>
-          <T v="small">Stored only inside FitOS on this device (and in your backups). Tap two photos to compare.</T>
+          <T v="small">Tap two photos to compare.</T>
         </CardSection>
         {data.photos.length === 0 && (
           <EmptyState icon={<Icon name="images-outline" size={36} color={c.accent} />} title="No progress photos yet"

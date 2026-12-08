@@ -6,7 +6,7 @@ import { latestValue } from '@/database/repositories/body';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Card, CardSection, Icon, Row, Screen, Stat, T } from '@/components/ui';
+import { Card, CardSection, Icon, Row, Screen, Stat, T, Loading } from '@/components/ui';
 import { Button } from '@/components/nm/button';
 import { Badge } from '@/components/nm/badge';
 import { fmtDuration, round, weightOut } from '@/utils/units';
@@ -18,7 +18,7 @@ export default function WorkoutDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const units = useSettings((s) => s.units);
   const { data } = useQuery(async () => ({ w: await workoutDetail(id), kg: await latestValue('weight') }), [id]);
-  if (!data) return <Screen><T v="muted">Loading…</T></Screen>;
+  if (!data) return <Loading />;
   const { w, kg } = data;
   if (!w) return <Screen><T v="muted">Workout not found.</T></Screen>;
   const work = w.exercises.flatMap((e) => e.sets).filter((s) => s.set_type !== 'warmup');
@@ -62,7 +62,6 @@ export default function WorkoutDetail() {
       <Button variant="ghost" fullWidth color={c.danger} iconLeft={<Icon name="trash-outline" size={18} color={c.danger} />} onPress={() => Alert.alert('Delete workout?', 'This cannot be undone.', [
         { text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { await deleteWorkout(w.id); router.back(); } },
       ])}>Delete workout</Button>
-      <T v="small" color={c.muted}>Burned = extra calories on top of what your body burns at rest anyway: ≈ 2.5 kcal per kg of body weight per hour of gym time (a typical weights session, rests included). Estimate; it's added to your burn on Home.</T>
     </Screen>
   );
 }

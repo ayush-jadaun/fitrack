@@ -10,7 +10,7 @@ import { StaticMapImageManager } from '@maplibre/maplibre-react-native';
 import { getRun, type Run } from '@/database/repositories/runs';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Input, Row, Screen, Section, Segmented, T } from '@/components/ui';
+import { Btn, Input, Row, Screen, Section, Segmented, T, Loading } from '@/components/ui';
 import { RunCard, CARD_W, cardHeight, type CardOptions, type CardStat } from '@/features/running/RunCard';
 
 const BGS = ['#0A0A0B', '#141416', '#1B2A1F', '#0F1B2D', '#FFFFFF', '#F4EFE6', '#FF5A1F', '#C6F432'];
@@ -51,7 +51,7 @@ export default function CardScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [o.mapLook, run]);
 
-  if (!run) return <Screen><T v="muted">Loading…</T></Screen>;
+  if (!run) return <Loading />;
 
   const capture = () => captureRef(ref, { format: 'png', quality: 1, width: CARD_W * 3, height: cardHeight(o.template) * 3, result: 'tmpfile' });
 
@@ -85,7 +85,6 @@ export default function CardScreen() {
         <Btn title="Share" icon="share-social" onPress={share} disabled={busy} style={{ flex: 1 }} />
         <Btn title="Save" icon="download-outline" kind="secondary" onPress={save} disabled={busy} style={{ flex: 1 }} />
       </Row>
-      <T v="small">Share opens the system sheet: Instagram Stories, WhatsApp, etc. PNG is 1080 px wide.</T>
 
       <Section title="Template">
         <Segmented value={o.template} onChange={(template) => set({ template, bg: TEMPLATE_BG[template] })}

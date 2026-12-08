@@ -17,6 +17,7 @@ const autoSync = () => syncNow().then((r) => { if (r !== 'off') return useSettin
 import { useColors } from '@/components/theme';
 import { T } from '@/components/ui';
 import { DialogHost } from '@/components/Dialog';
+import { ConfettiHost } from '@/components/motion';
 
 export default function RootLayout() {
   const [state, setState] = useState<'loading' | 'ready' | Error>('loading');
@@ -88,7 +89,9 @@ export default function RootLayout() {
         <Stack.Screen name="nutrition/drink" options={{ title: 'Coffee / tea', presentation: 'modal' }} />
         <Stack.Screen name="nutrition/protein" options={{ title: 'Protein shake', presentation: 'modal' }} />
         <Stack.Screen name="body/index" options={{ title: 'Body' }} />
+        <Stack.Screen name="workout/done" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
       </Stack>
+      <ConfettiHost />
     </ThemeProvider>
     </MateTheme>
     </GestureHandlerRootView>
