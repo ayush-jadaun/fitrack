@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { db } from '@/database/db';
 import type { Activity, Goal, RunGoal } from '@/features/profile/targets';
 import type { TrainingAge } from '@/features/profile/forecast';
+import type { WeightGoal } from '@/features/profile/weightGoal';
 
 export type Units = { weight: 'kg' | 'lb'; distance: 'km' | 'mi'; length: 'cm' | 'in' };
 export type Settings = {
@@ -10,6 +11,7 @@ export type Settings = {
   goals: {
     kcal: number; protein: number; carbs: number; fat: number; fibre: number;
     waterMl: number; steps: number; weeklyRunKm: number; weeklyGym: number;
+    weightGoal: WeightGoal | null;
   };
   units: Units;
   theme: 'dark' | 'light' | 'system';
@@ -26,7 +28,7 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   profile: { heightCm: null, birthYear: null, sex: null, goal: 'fit', activity: 'light', runGoal: 'none', trainingAge: 'new' },
   onboarded: false,
-  goals: { kcal: 2200, protein: 140, carbs: 250, fat: 70, fibre: 30, waterMl: 3000, steps: 8000, weeklyRunKm: 15, weeklyGym: 3 },
+  goals: { kcal: 2200, protein: 140, carbs: 250, fat: 70, fibre: 30, waterMl: 3000, steps: 8000, weeklyRunKm: 15, weeklyGym: 3, weightGoal: null },
   units: { weight: 'kg', distance: 'km', length: 'cm' },
   theme: 'dark',
   healthEnabled: false,

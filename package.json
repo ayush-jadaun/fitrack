@@ -52,7 +52,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --no-warnings src/features/running/gps.test.ts && node --no-warnings src/database/schema.test.ts && node --no-warnings src/features/profile/targets.test.ts && node --no-warnings src/features/profile/forecast.test.ts && node --no-warnings src/features/workouts/prs.test.ts && node --no-warnings src/features/workouts/goals.test.ts && node --no-warnings src/features/workouts/muscles.test.ts && node --no-warnings src/features/workouts/split.test.ts",
+    "test": "node --no-warnings src/features/running/gps.test.ts && node --no-warnings src/database/schema.test.ts && node --no-warnings src/features/profile/targets.test.ts && node --no-warnings src/features/profile/forecast.test.ts && node --no-warnings src/features/workouts/prs.test.ts && node --no-warnings src/features/workouts/goals.test.ts && node --no-warnings src/features/workouts/muscles.test.ts && node --no-warnings src/features/workouts/split.test.ts && node --no-warnings src/features/profile/weightGoal.test.ts",
     "lint": "expo lint"
   },
   "private": true

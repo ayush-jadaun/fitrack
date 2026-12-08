@@ -6,6 +6,7 @@ import { dailyTotals, dayLogs, sumMacros, waterTotal, addWater, undoWater } from
 import { runsBetween } from '@/database/repositories/runs';
 import { listWorkouts } from '@/database/repositories/workouts';
 import { latestValue, series } from '@/database/repositories/body';
+import { WeightGoalCard } from '@/components/WeightGoalCard';
 import { weekStart } from '@/features/analytics/summary';
 import { trendLine } from '@/features/body/trend';
 import { todayEnergy } from '@/features/profile/energy';
@@ -142,6 +143,8 @@ export default function Dashboard() {
             <Pressable onPress={() => router.push('/onboarding')}><T v="small" color={c.accent}>Finish your profile to see your daily balance ›</T></Pressable>
           )}
         </Card>
+
+        <WeightGoalCard currentKg={d.weight} />
 
         <Row style={{ alignItems: 'stretch' }}>
           <Card style={{ flex: 1 }} onPress={() => router.push('/workout')}>

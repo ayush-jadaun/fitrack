@@ -1,16 +1,48 @@
 import { router } from 'expo-router';
+import { latestValue } from '@/database/repositories/body';
+import { weightGoalStatus } from '@/features/profile/weightGoal';
+import { useQuery } from '@/hooks/useQuery';
+import { Tag } from '@/components/nm/tag';
 import { useSettings, type Settings } from '@/hooks/useSettings';
 import { NumField } from '@/components/fields';
 import { Btn, Card, Row, Screen, Segmented, T } from '@/components/ui';
-import { lengthIn, lengthOut, round } from '@/utils/units';
+import { useColors } from '@/components/theme';
+import { lengthIn, lengthOut, round, weightIn, weightOut } from '@/utils/units';
+
+const SPANS = [{ label: '8 wk', d: 56 }, { label: '12 wk', d: 84 }, { label: '3 mo', d: 91 }, { label: '4 mo', d: 122 }, { label: '6 mo', d: 182 }];
 
 export default function TargetsSettings() {
   const s = useSettings();
   const { goals, profile, units } = s;
-  const setGoal = (k: keyof Settings['goals']) => (n: number | null) => n != null && n >= 0 && s.update({ goals: { ...goals, [k]: n } });
+  const c = useColors();
+  const { data: kg } = useQuery(() => latestValue('weight'));
+  const wg = goals.weightGoal;
+  const setWeightGoal = (targetKg: number | null, days?: number) => {
+    if (targetKg == null || kg == null) return s.update({ goals: { ...goals, weightGoal: null } });
+    const keep = wg && !days;
+    s.update({ goals: { ...goals, weightGoal: {
+      startKg: keep ? wg.startKg : kg, startAt: keep ? wg.startAt : Date.now(), targetKg,
+      targetAt: days ? Date.now() + days * 86_400_000 : wg?.targetAt ?? Date.now() + 91 * 86_400_000,
+    } } });
+  };
+  const st = wg && kg != null ? weightGoalStatus(wg, kg) : null;
+  const setGoal = (k: Exclude<keyof Settings['goals'], 'weightGoal'>) => (n: number | null) => n != null && n >= 0 && s.update({ goals: { ...goals, [k]: n } });
 
   return (
     <Screen>
+      <Card>
+        <T v="small">WEIGHT GOAL</T>
+        <NumField label={`Target weight ${units.weight}`} value={wg ? round(weightOut(wg.targetKg, units), 1) : null}
+          onCommit={(n) => setWeightGoal(n ? weightIn(n, units) : null)} />
+        <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          {SPANS.map((p) => <Tag key={p.d} label={p.label} selected={!!wg && Math.abs((wg.targetAt - wg.startAt) / 86_400_000 - p.d) < 1} onPress={() => wg && setWeightGoal(wg.targetKg, p.d)} />)}
+        </Row>
+        {wg && st ? (
+          <T v="small" color={st.fast ? c.warn : c.muted}>
+            {`By ${new Date(wg.targetAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}: ${round(weightOut(st.perWeek ?? 0, units), 2)} ${units.weight}/week, about ${Math.round(st.deficitPerDay ?? 0)} kcal a day below your burn.${st.fast ? ' Faster than 1% of your weight a week: risks muscle loss. Consider a later date.' : ''}`}
+          </T>
+        ) : <T v="small">{kg == null ? 'Log your weight first.' : 'Enter a target weight, then pick when.'}</T>}
+      </Card>
       <Card>
         <T v="small">NUTRITION / DAY</T>
         <Row><NumField label="Calories" value={goals.kcal} onCommit={setGoal('kcal')} /><NumField label="Protein g" value={goals.protein} onCommit={setGoal('protein')} /></Row>
