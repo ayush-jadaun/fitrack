@@ -131,6 +131,22 @@ const MIGRATIONS: (() => Promise<void>)[] = [
   async () => {
     await db.execAsync(SCHEMA_V11);
   },
+  // v12: stuffed parathas (homemade with some ghee; per 100 g, recipe estimates)
+  async () => {
+    const t = now();
+    const rows: [string, string, number, number, number, number, number, number][] = [
+      ['food_aloo_paratha', 'Aloo paratha (potato stuffed)', 130, 255, 5.6, 34, 11, 3.2],
+      ['food_paneer_paratha', 'Paneer paratha', 130, 280, 10, 30, 13.5, 2.8],
+      ['food_gobi_paratha', 'Gobi paratha (cauliflower stuffed)', 120, 235, 5.8, 31, 10, 3.5],
+    ];
+    for (const [id, name, sg, kcal, p, c, f, fib] of rows) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO foods (id, name, serving_name, serving_g, kcal, protein, carbs, fat, fibre, source, is_custom, favorite, created_at, updated_at)
+         VALUES (?,?,'1 paratha',?,?,?,?,?,?,'Recipe estimate (homemade, some ghee)',0,0,?,?)`,
+        id, name, sg, kcal, p, c, f, fib, t, t,
+      );
+    }
+  },
 ];
 
 export async function migrate() {
