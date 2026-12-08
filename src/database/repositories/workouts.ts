@@ -1,4 +1,5 @@
 import { bestsByExercise, newPRs, type PRSet } from '@/features/workouts/prs';
+import { goalProgress, type StrengthGoal } from '@/features/workouts/goals';
 import { db, now, uuid } from '../db';
 
 export type Exercise = {
@@ -271,6 +272,33 @@ export async function allPRs() {
 }
 export async function workoutNewPRs(workoutId: string) {
   return newPRs(await prSets(), workoutId);
+}
+
+// ---------- strength goals ----------
+export type GoalRow = StrengthGoal & { name: string; equipment: string };
+export async function goalsWithProgress() {
+  const [goals, sets] = await Promise.all([
+    db.getAllAsync<GoalRow>('SELECT g.*, e.name, e.equipment FROM strength_goals g JOIN exercises e ON e.id = g.exercise_id ORDER BY g.created_at'),
+    prSets(),
+  ]);
+  return goals.map((g) => ({ ...g, p: goalProgress(g, sets) }));
+}
+export async function addGoal(g: { exercise_id: string; target_kg: number; reps: number; deadline: number | null }) {
+  const t = now();
+  await db.runAsync('INSERT INTO strength_goals (id, exercise_id, target_kg, reps, deadline, created_at, updated_at) VALUES (?,?,?,?,?,?,?)',
+    uuid(), g.exercise_id, g.target_kg, g.reps, g.deadline, t, t);
+}
+export const deleteGoal = (id: string) => db.runAsync('DELETE FROM strength_goals WHERE id = ?', id);
+/** Stamp goals reached by any logged set; returns the ones newly reached (for the finish screen). */
+export async function syncGoalAchievements() {
+  const fresh: GoalRow[] = [];
+  for (const g of await goalsWithProgress()) {
+    if (!g.achieved_at && g.p.achievedAt) {
+      await db.runAsync('UPDATE strength_goals SET achieved_at = ?, updated_at = ? WHERE id = ?', g.p.achievedAt, now(), g.id);
+      fresh.push(g);
+    }
+  }
+  return fresh;
 }
 
 export const muscleVolume = (from: number, to: number) =>

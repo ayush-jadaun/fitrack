@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { listWorkouts, workoutCalories, workoutDetail, workoutNewPRs, e1rm } from '@/database/repositories/workouts';
+import { listWorkouts, syncGoalAchievements, workoutCalories, workoutDetail, workoutNewPRs, e1rm } from '@/database/repositories/workouts';
 import { latestValue } from '@/database/repositories/body';
 import { weekStart } from '@/features/analytics/summary';
 import { useQuery } from '@/hooks/useQuery';
@@ -25,13 +25,13 @@ export default function WorkoutDone() {
   const units = useSettings((s) => s.units);
   const weeklyGym = useSettings((s) => s.goals.weeklyGym);
   const { data } = useQuery(async () => {
-    const [w, kg, week, prs] = await Promise.all([workoutDetail(id), latestValue('weight'), listWorkouts(50, weekStart(), Date.now() + 1), workoutNewPRs(id)]);
-    return { w, kg, nth: week.length, prs };
+    const [w, kg, week, prs, goals] = await Promise.all([workoutDetail(id), latestValue('weight'), listWorkouts(50, weekStart(), Date.now() + 1), workoutNewPRs(id), syncGoalAchievements()]);
+    return { w, kg, nth: week.length, prs, goals };
   }, [id]);
   useEffect(() => { if (data?.w) celebrate(); }, [data?.w]);
   const kcal = useCountUp(data?.w ? workoutCalories(data.w.start_time, data.w.end_time, data.kg) : 0, 900);
   if (!data?.w) return <Loading />;
-  const { w, nth, prs } = data;
+  const { w, nth, prs, goals } = data;
   const exName = (eid: string) => w.exercises.find((e) => e.exercise_id === eid)?.name ?? '';
   const kgs = (k: number) => `${round(weightOut(k, units), 1)} ${units.weight}`;
   const sets = w.exercises.flatMap((e) => e.sets).filter((s) => s.set_type !== 'warmup');
@@ -67,6 +67,19 @@ export default function WorkoutDone() {
           </View>
         </Card>
       </Animated.View>
+
+      {goals.length > 0 && (
+        <Animated.View entering={FadeInDown.delay(340)}>
+          <Card accent style={{ gap: 8 }}>
+            <T v="small" color={c.accent}>GOAL REACHED</T>
+            {goals.map((g) => (
+              <Row key={g.id} gap={6}><Ionicons name="flag" size={14} color={c.accent} />
+                <T style={{ flexShrink: 1 }}>{`${g.name} · ${kgs(g.target_kg)}${g.reps > 1 ? ` × ${g.reps}` : ''}`}</T></Row>
+            ))}
+            <T v="small">Set the next one in Workout → Strength goals.</T>
+          </Card>
+        </Animated.View>
+      )}
 
       {prs.length > 0 && (
         <Animated.View entering={FadeInDown.delay(380)}>

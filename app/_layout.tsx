@@ -92,6 +92,7 @@ export default function RootLayout() {
         <Stack.Screen name="workout/done" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="workout/records" options={{ title: 'Personal records' }} />
         <Stack.Screen name="workout/history" options={{ title: 'Workout history' }} />
+        <Stack.Screen name="workout/goals" options={{ title: 'Strength goals' }} />
       </Stack>
       <ConfettiHost />
     </ThemeProvider>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
-import { allPRs, getActiveWorkout, getPlan, listRoutines, listWorkouts, startWorkout } from '@/database/repositories/workouts';
+import { allPRs, goalsWithProgress, getActiveWorkout, getPlan, listRoutines, listWorkouts, startWorkout } from '@/database/repositories/workouts';
 import { latestValue } from '@/database/repositories/body';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { PastWorkoutSheet } from '@/components/PastWorkoutSheet';
@@ -24,8 +24,8 @@ export default function WorkoutTab() {
   const [pastOpen, setPastOpen] = useState(false);
   const [editDay, setEditDay] = useState<number | null>(null);
   const { data, reload } = useQuery(async () => {
-    const [active, routines, history, plan, kg, prs] = await Promise.all([getActiveWorkout(), listRoutines(), listWorkouts(30), getPlan(), latestValue('weight'), allPRs()]);
-    return { active, routines, history, plan, kg, prs };
+    const [active, routines, history, plan, kg, prs, goals] = await Promise.all([getActiveWorkout(), listRoutines(), listWorkouts(30), getPlan(), latestValue('weight'), allPRs(), goalsWithProgress()]);
+    return { active, routines, history, plan, kg, prs, goals };
   });
 
   const start = async (routineIds: string | string[] = []) => {
@@ -112,6 +112,14 @@ export default function WorkoutTab() {
       <Card style={{ paddingVertical: 4 }}>
         <RowItem icon="create-outline" title="Log a past workout" sub="Forgot your phone? Enter the day, time, exercises, weights and reps"
           onPress={() => (data?.active ? Alert.alert('Workout in progress', 'Finish your current workout first.') : setPastOpen(true))} />
+        <RowItem icon="flag-outline" title="Strength goals"
+          sub={(() => {
+            const open = data?.goals.filter((g) => g.p.status !== 'done') ?? [];
+            if (!open.length) return 'Set a target, e.g. Chest Press 30 kg';
+            const g = open[0];
+            return `${open.length} active · ${g.name} ${Math.round(g.p.pct * 100)}%`;
+          })()}
+          onPress={() => router.push('/workout/goals')} />
         <RowItem icon="trophy-outline" color={c.warn} title="Personal records"
           sub={data?.prs.length ? `${data.prs.length} exercise${data.prs.length === 1 ? '' : 's'} · best set and est. max` : 'Your best set for every exercise'}
           onPress={() => router.push('/workout/records')} />

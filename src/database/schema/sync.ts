@@ -9,7 +9,7 @@ const V2_TABLES: [string, string][] = [
 ];
 
 export const SYNCED: [table: string, pk: string][] = [
-  ...V2_TABLES.slice(0, 5), ['weekly_plan', 'id'], ...V2_TABLES.slice(5),
+  ...V2_TABLES.slice(0, 5), ['weekly_plan', 'id'], ...V2_TABLES.slice(5), ['strength_goals', 'id'],
 ];
 
 const NOW_MS = `CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)`;
@@ -30,6 +30,22 @@ export const SCHEMA_V2 = `
 CREATE TABLE sync_changes (seq INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, pk TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE sync_state (key TEXT PRIMARY KEY NOT NULL, value TEXT);
 ${syncTriggers(V2_TABLES)}
+`;
+
+// v11: strength goals per exercise ("Chest press 30 kg, then 50, then 70"), synced
+export const SCHEMA_V11 = `
+CREATE TABLE strength_goals (
+  id TEXT PRIMARY KEY NOT NULL,
+  exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+  target_kg REAL NOT NULL,
+  reps INTEGER NOT NULL DEFAULT 1,       -- target weight for at least this many reps in one set
+  deadline INTEGER,                      -- epoch ms, NULL = no deadline
+  achieved_at INTEGER,                   -- start time of the workout that first hit it
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX strength_goals_ex ON strength_goals(exercise_id);
+${syncTriggers([['strength_goals', 'id']])}
 `;
 
 // v5: weekly training plan (day of week -> routines), synced like everything else

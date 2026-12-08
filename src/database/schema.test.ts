@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_V1 } from './schema/schema.ts';
-import { SCHEMA_V2, SCHEMA_V5 } from './schema/sync.ts';
+import { SCHEMA_V11, SCHEMA_V2, SCHEMA_V5 } from './schema/sync.ts';
 import { SCHEMA_V3, SCHEMA_V7, V3_KEYS, V7_KEYS } from '../features/nutrition/micros.ts';
 import { FOODS, exerciseId } from './schema/seed.ts';
 import { USDA_EXTRA, USDA_SR_LEGACY } from './schema/usda.ts';
@@ -114,5 +114,11 @@ assert.deepEqual(JSON.parse(sj.sets_json).map((x: { kg: number }) => x.kg), [40,
 db.prepare(`INSERT OR IGNORE INTO foods (id, name, serving_name, serving_g, kcal, protein, carbs, fat, fibre, source, is_custom, favorite, created_at, updated_at, sugar, sodium_mg)
   VALUES ('food_diet_cola','Diet cola (Diet Coke, Pepsi Black)','1 can 330 ml',330,0.4,0,0.1,0,0,'x',0,0,1,1,0,12)`).run();
 assert.ok(db.prepare("SELECT 1 FROM foods WHERE name LIKE '%diet coke%'").get(), 'diet coke searchable');
+
+// v11: strength goals, synced; deleting the exercise removes its goals
+db.exec(SCHEMA_V11);
+db.prepare("INSERT INTO strength_goals (id, exercise_id, target_kg, reps, deadline, created_at, updated_at) VALUES ('g1','e1',30,8,NULL,1,1)").run();
+assert.equal((db.prepare("SELECT COUNT(*) AS n FROM strength_goals").get() as { n: number }).n, 1);
+assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'sync_strength_goals_insert'").get(), 'goal changes sync');
 
 console.log('schema.test: all passed');

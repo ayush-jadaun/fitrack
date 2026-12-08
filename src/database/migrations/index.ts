@@ -1,7 +1,7 @@
 import { db, now } from '../db';
 import { SCHEMA_V1 } from '../schema/schema';
 import { EXERCISES, EXERCISES_V10, FOODS, exerciseId } from '../schema/seed';
-import { SCHEMA_V2, SCHEMA_V5 } from '../schema/sync';
+import { SCHEMA_V11, SCHEMA_V2, SCHEMA_V5 } from '../schema/sync';
 import { SCHEMA_V3, SCHEMA_V7, V3_KEYS, V7_KEYS } from '@/features/nutrition/micros';
 import { USDA_EXTRA, USDA_SR_LEGACY } from '../schema/usda';
 
@@ -126,6 +126,10 @@ const MIGRATIONS: (() => Promise<void>)[] = [
     }
     // the original machine calf raise is a toe raise too: make it findable by that word
     await db.runAsync("UPDATE exercises SET name = 'Calf Raise Machine (toe raise)', updated_at = ? WHERE id = 'ex_calf_raise' AND is_custom = 0", t);
+  },
+  // v11: strength goals
+  async () => {
+    await db.execAsync(SCHEMA_V11);
   },
 ];
 
