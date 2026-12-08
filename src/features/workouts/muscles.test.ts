@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { level, muscleLoad, toGroups } from './muscles.ts';
 
-assert.deepEqual(toGroups('Chest, Front delts, Triceps (long head)'), ['chest', 'shoulders', 'triceps']);
-assert.deepEqual(toGroups('Rear delts, Rotator cuff'), ['rear_delts']);
-assert.deepEqual(toGroups('Inner thigh (adductors), Calves (soleus), Full body'), ['adductors', 'calves']);
+assert.deepEqual(toGroups('Chest, Front delts, Triceps (long head)'), ['chest', 'front_delts', 'triceps']);
+assert.deepEqual(toGroups('Rear delts, Rotator cuff'), ['rear_delts', 'rotator_cuff']);
+assert.deepEqual(toGroups('Shoulders, Upper chest, Glute medius, Brachialis'), ['front_delts', 'side_delts', 'upper_chest', 'glute_med', 'brachialis']);
+assert.deepEqual(toGroups('Inner thigh (adductors), Calves (soleus), Full body'), ['adductors', 'soleus']);
 
 const now = Date.UTC(2026, 11, 8);
 const ex = [{ id: 'bench', primary_muscles: 'Chest', secondary_muscles: 'Triceps, Front delts' }];

@@ -1,25 +1,29 @@
-// Muscle map: which muscle groups you've trained, in hard sets per week. Pure (node tests).
+// Muscle map: which muscles you've trained, in hard sets per week. Pure (node tests).
 // Range: 10–20 hard sets per muscle per week (Schoenfeld et al. 2017 dose-response; Pelland et al. 2024).
 // A primary muscle gets the full set, a secondary one half.
 
-export type Group =
-  | 'chest' | 'shoulders' | 'rear_delts' | 'biceps' | 'triceps' | 'forearms' | 'abs' | 'obliques'
-  | 'traps' | 'lats' | 'mid_back' | 'lower_back' | 'glutes' | 'quads' | 'hamstrings' | 'adductors' | 'calves' | 'shins';
+export const GROUPS = {
+  upper_chest: 'Upper chest', chest: 'Chest', front_delts: 'Front delts', side_delts: 'Side delts', rear_delts: 'Rear delts',
+  rotator_cuff: 'Rotator cuff', biceps: 'Biceps', brachialis: 'Brachialis', triceps: 'Triceps', forearms: 'Forearms',
+  abs: 'Abs', obliques: 'Obliques', traps: 'Traps', mid_back: 'Upper back (rhomboids)', lats: 'Lats', lower_back: 'Lower back',
+  glutes: 'Glutes', glute_med: 'Outer glutes (abductors)', hip_flexors: 'Hip flexors', quads: 'Quads',
+  adductors: 'Inner thigh (adductors)', hamstrings: 'Hamstrings', calves: 'Calves', soleus: 'Soleus', shins: 'Shins (tibialis)',
+} as const;
+export type Group = keyof typeof GROUPS;
 
-export const GROUPS: Record<Group, string> = {
-  chest: 'Chest', shoulders: 'Shoulders', rear_delts: 'Rear delts', biceps: 'Biceps', triceps: 'Triceps',
-  forearms: 'Forearms', abs: 'Abs', obliques: 'Obliques', traps: 'Traps', lats: 'Lats', mid_back: 'Mid back',
-  lower_back: 'Lower back', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', adductors: 'Inner thigh',
-  calves: 'Calves', shins: 'Shins',
-};
+/** Small helper muscles: they get trained by the big lifts, so they aren't suggested as a focus. */
+export const SMALL: Group[] = ['rotator_cuff', 'brachialis', 'hip_flexors', 'soleus', 'shins', 'forearms'];
 
-/** Seed muscle name → group. Order matters: first match wins. */
-const RULES: [RegExp, Group][] = [
-  [/rear delt|rotator/, 'rear_delts'], [/delt|shoulder/, 'shoulders'], [/chest/, 'chest'],
-  [/bicep|brachialis/, 'biceps'], [/tricep/, 'triceps'], [/forearm/, 'forearms'],
-  [/oblique/, 'obliques'], [/abs|core/, 'abs'], [/trap/, 'traps'], [/lat/, 'lats'], [/mid back/, 'mid_back'],
-  [/lower back/, 'lower_back'], [/glute|outer thigh/, 'glutes'], [/inner thigh|adductor/, 'adductors'],
-  [/quad|hip flexor/, 'quads'], [/hamstring/, 'hamstrings'], [/shin|tibialis/, 'shins'], [/calves|calf/, 'calves'],
+/** Seed muscle name → groups. First match wins. */
+const RULES: [RegExp, Group[]][] = [
+  [/upper chest/, ['upper_chest']], [/chest/, ['chest']],
+  [/rear delt/, ['rear_delts']], [/rotator/, ['rotator_cuff']], [/front delt/, ['front_delts']], [/side delt/, ['side_delts']],
+  [/shoulder/, ['front_delts', 'side_delts']],
+  [/brachialis/, ['brachialis']], [/bicep/, ['biceps']], [/tricep/, ['triceps']], [/forearm/, ['forearms']],
+  [/oblique/, ['obliques']], [/abs|core/, ['abs']], [/trap/, ['traps']], [/lats?\b/, ['lats']], [/mid back/, ['mid_back']],
+  [/lower back/, ['lower_back']], [/glute med|glute min|outer thigh/, ['glute_med']], [/glute/, ['glutes']],
+  [/inner thigh|adductor/, ['adductors']], [/hip flexor/, ['hip_flexors']], [/quad/, ['quads']], [/hamstring/, ['hamstrings']],
+  [/shin|tibialis/, ['shins']], [/soleus/, ['soleus']], [/calves|calf/, ['calves']],
 ];
 
 export function toGroups(list: string): Group[] {
@@ -27,7 +31,7 @@ export function toGroups(list: string): Group[] {
   for (const raw of list.split(',')) {
     const m = raw.trim().toLowerCase();
     const hit = m && RULES.find(([re]) => re.test(m));
-    if (hit) out.add(hit[1]);
+    if (hit) hit[1].forEach((g) => out.add(g));
   }
   return [...out];
 }

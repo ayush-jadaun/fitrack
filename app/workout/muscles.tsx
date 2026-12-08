@@ -3,11 +3,11 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { muscleMap } from '@/database/repositories/workouts';
-import { GROUPS, level, toGroups, type Group, type Level } from '@/features/workouts/muscles';
+import { GROUPS, SMALL, level, toGroups, type Group, type Level } from '@/features/workouts/muscles';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
 import { Bar, Card, Info, Loading, Row, Screen, T } from '@/components/ui';
-import { BodyMap } from '@/components/BodyMap';
+import { BACK_GROUPS, BodyMap } from '@/components/BodyMap';
 import { Tag } from '@/components/nm/tag';
 
 const TEXT: Record<Level, string> = {
@@ -27,7 +27,7 @@ export default function Muscles() {
   const { load, exercises } = data;
   const color: Record<Level, string> = { none: `${c.danger}66`, low: c.danger, building: c.warn, good: c.good, high: c.protein };
   const fill = (g: Group) => color[level(load[g].perWeek)];
-  const focus = (Object.keys(GROUPS) as Group[]).sort((a, b) => load[a].perWeek - load[b].perWeek).slice(0, 3);
+  const focus = (Object.keys(GROUPS) as Group[]).filter((g) => !SMALL.includes(g)).sort((a, b) => load[a].perWeek - load[b].perWeek).slice(0, 3);
 
   const s = sel ? load[sel] : null;
   const suggestions = sel
@@ -46,7 +46,7 @@ export default function Muscles() {
       </Row>
 
       <Card style={{ alignItems: 'center', gap: 12 }}>
-        <BodyMap side={side} fill={fill} selected={sel} onPress={(g) => setSel(g === sel ? null : g)} />
+        <BodyMap side={side} fill={fill} selected={sel} onPress={(g) => setSel(g === sel ? null : g)} height={420} />
         <Row gap={10} style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
           {([['none', 'Not trained'], ['low', 'Neglected'], ['building', 'Building'], ['good', 'Growing'], ['high', 'A lot']] as [Level, string][]).map(([l, t]) => (
             <Row key={l} gap={4}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color[l] }} /><T v="small">{t}</T></Row>
@@ -79,7 +79,7 @@ export default function Muscles() {
         <Card style={{ gap: 8 }}>
           <T v="h3">Focus next</T>
           {focus.map((g) => (
-            <Pressable key={g} onPress={() => { setSel(g); setSide(['traps', 'rear_delts', 'triceps', 'mid_back', 'lats', 'lower_back', 'glutes', 'hamstrings'].includes(g) ? 'back' : 'front'); }}>
+            <Pressable key={g} onPress={() => { setSel(g); setSide(BACK_GROUPS.has(g) ? 'back' : 'front'); }}>
               <Row style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
                 <Row gap={8}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fill(g) }} /><T>{GROUPS[g]}</T></Row>
                 <T v="small">{`${Math.round(load[g].perWeek * 10) / 10} sets / wk`}</T>
@@ -88,6 +88,18 @@ export default function Muscles() {
           ))}
         </Card>
       )}
+
+      <Card style={{ gap: 2 }}>
+        <T v="h3" style={{ marginBottom: 6 }}>All muscles</T>
+        {(Object.keys(GROUPS) as Group[]).map((g) => (
+          <Pressable key={g} onPress={() => { setSel(g); setSide(BACK_GROUPS.has(g) ? 'back' : 'front'); }}>
+            <Row style={{ justifyContent: 'space-between', paddingVertical: 6 }}>
+              <Row gap={8}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fill(g) }} /><T color={sel === g ? c.accent : c.text}>{GROUPS[g]}</T></Row>
+              <T v="small">{`${Math.round(load[g].perWeek * 10) / 10} / wk`}</T>
+            </Row>
+          </Pressable>
+        ))}
+      </Card>
     </Screen>
   );
 }
