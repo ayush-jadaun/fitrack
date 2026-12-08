@@ -1,45 +1,42 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { buildPPLPlan, getPlan, muscleMap } from '@/database/repositories/workouts';
-import { GROUPS, SMALL, level, muscleLoad, type Group } from '@/features/workouts/muscles';
+import { level, muscleLoad, type Group } from '@/features/workouts/muscles';
 import { PPL_WEEK, TEMPLATES, type DayType } from '@/features/workouts/split';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
-import { Bar, Card, CardSection, Info, Loading, Row, Screen, T } from '@/components/ui';
+import { Card, Info, Loading, Row, Screen, T } from '@/components/ui';
 import { Alert } from '@/components/Dialog';
 import { Button } from '@/components/nm/button';
-import { celebrate } from '@/components/motion';
+import { BodyMap } from '@/components/BodyMap';
+import { celebrate, haptic } from '@/components/motion';
 
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** Plan my week: Push / Pull / Legs twice, so every muscle gets trained twice. Exercises pre-filled. */
+/** Plan my week: Push / Pull / Legs twice. Tap a day to see its exercises. */
 export default function Plan() {
   const c = useColors();
   const { data } = useQuery(async () => ({ m: await muscleMap(), plan: await getPlan() }));
+  const [dow, setDow] = useState(() => (PPL_WEEK[new Date().getDay()] ? new Date().getDay() : 1));
   const [busy, setBusy] = useState(false);
   if (!data) return <Loading />;
   const typeColor: Record<DayType, string> = { Push: c.carbs, Pull: c.protein, Legs: c.accent };
+  const day = PPL_WEEK[dow];
 
-  // planned weekly sets per muscle, from the templates and each exercise's muscles
   const byName = new Map(data.m.exercises.map((e) => [e.name, e]));
   const planned = muscleLoad(
     PPL_WEEK.flatMap((d) => (d ? TEMPLATES[d] : [])).flatMap((t) => Array.from({ length: t.sets }, () => ({ exercise_id: byName.get(t.name)?.id ?? '', start_time: 1 }))),
     data.m.exercises, 1, 1,
   );
-  const big = (Object.keys(GROUPS) as Group[]).filter((g) => !SMALL.includes(g));
-  const lv: Record<string, string> = { none: c.danger, low: c.danger, building: c.warn, good: c.good, high: c.protein };
+  const lv = { none: c.line, low: c.danger, building: c.warn, good: c.good, high: c.protein };
+  const fill = (g: Group) => lv[level(planned[g].perWeek)];
 
   const apply = () => {
-    const go = async () => {
-      setBusy(true);
-      await buildPPLPlan();
-      celebrate();
-      router.back();
-    };
-    if (data.plan.length) Alert.alert('Replace your weekly plan?', 'Your days get Push, Pull and Legs routines. Your other routines stay saved.', [
+    const go = async () => { setBusy(true); await buildPPLPlan(); celebrate(); router.back(); };
+    if (data.plan.length) Alert.alert('Replace your weekly plan?', 'Your other routines stay saved.', [
       { text: 'Cancel', style: 'cancel' }, { text: 'Use this plan', onPress: go },
     ]);
     else go();
@@ -47,50 +44,64 @@ export default function Plan() {
 
   return (
     <Screen>
-      <View style={{ gap: 4 }}>
-        <T v="h1">Push · Pull · Legs ×2</T>
-        <T v="muted">Six days, every muscle trained twice a week. Monday is legs, so Thursday is legs again.</T>
-      </View>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View>
+          <T v="h2">Push · Pull · Legs</T>
+          <T v="small">Every muscle, twice a week</T>
+        </View>
+        <Info title="How this plan works" text={'Monday was legs, so Thursday is legs again; push and pull fill the other days.\n\nAbout 10–12 sets per muscle per week, where most growth happens (Schoenfeld 2017), split over two sessions.\n\nWeights start from what you last lifted. Change anything later under Routines.'} />
+      </Row>
 
-      <Row gap={6} style={{ justifyContent: 'space-between' }}>
-        {ORDER.map((dow) => {
-          const d = PPL_WEEK[dow];
+      <Row gap={6}>
+        {ORDER.map((d) => {
+          const t = PPL_WEEK[d], on = d === dow;
+          const col = t ? typeColor[t] : c.muted;
           return (
-            <View key={dow} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: d ? typeColor[d] : c.line, backgroundColor: d ? `${typeColor[d]}1A` : 'transparent' }}>
-              <T v="small">{SHORT[dow]}</T>
-              <T v="small" color={d ? typeColor[d] : c.muted} style={{ fontWeight: '800' }}>{d ?? 'Rest'}</T>
-            </View>
+            <Pressable key={d} onPress={() => { haptic.tap(); setDow(d); }} style={{
+              flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 12,
+              backgroundColor: on ? `${col}26` : 'transparent', borderWidth: 1.5, borderColor: on ? col : c.line,
+            }}>
+              <T v="small" color={on ? c.text : c.muted} style={{ fontSize: 11 }}>{SHORT[d]}</T>
+              <T v="small" color={col} style={{ fontWeight: '800', fontSize: 12 }}>{t ?? 'Rest'}</T>
+            </Pressable>
           );
         })}
       </Row>
 
-      {(['Legs', 'Push', 'Pull'] as DayType[]).map((d) => (
-        <CardSection key={d} title={`${d} day`} icon={d === 'Legs' ? 'walk-outline' : d === 'Push' ? 'arrow-up-circle-outline' : 'arrow-down-circle-outline'} color={typeColor[d]}
-          right={<T v="small">{ORDER.filter((dow) => PPL_WEEK[dow] === d).map((dow) => SHORT[dow]).join(' + ')}</T>}>
-          {TEMPLATES[d].map((t) => (
-            <Row key={t.name} style={{ justifyContent: 'space-between' }}>
-              <T style={{ flex: 1 }} numberOfLines={1}>{t.name}</T>
-              <T v="small" color={c.text}>{`${t.sets} × ${t.reps}`}</T>
-            </Row>
-          ))}
-        </CardSection>
-      ))}
-
-      <CardSection title="Weekly sets per muscle" icon="body-outline" right={<Info title="Why these numbers" text="10–20 hard sets per muscle per week is where most growth happens (Schoenfeld 2017). Training each muscle twice a week beats once for the same sets (Schoenfeld 2016). Helper muscles count half." />}>
-        {big.map((g) => (
-          <View key={g} style={{ gap: 4 }}>
+      <Card style={{ gap: 12 }}>
+        {day ? (
+          <>
             <Row style={{ justifyContent: 'space-between' }}>
-              <T v="small" color={c.text}>{GROUPS[g]}</T>
-              <T v="small">{`${Math.round(planned[g].perWeek * 10) / 10} sets`}</T>
+              <T v="h3" color={typeColor[day]}>{`${day} day`}</T>
+              <T v="small">{`${TEMPLATES[day].length} exercises · ~${TEMPLATES[day].reduce((n, t) => n + t.sets, 0) * 3} min`}</T>
             </Row>
-            <Bar value={Math.min(planned[g].perWeek, 20)} max={20} color={lv[level(planned[g].perWeek)]} />
-          </View>
-        ))}
-      </CardSection>
-
-      <Card style={{ gap: 6 }}>
-        <Row gap={8}><Ionicons name="information-circle-outline" size={17} color={c.muted} /><T v="small" style={{ flex: 1 }}>Weights start from what you last lifted (0 if new). Change any exercise, set or weight later under Routines.</T></Row>
+            {TEMPLATES[day].map((t) => (
+              <Row key={t.name} gap={10}>
+                <T style={{ flex: 1 }} numberOfLines={1}>{t.name.replace(/ \(.*\)$/, '')}</T>
+                <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: c.surface2 }}>
+                  <T v="small" color={c.text}>{`${t.sets}×${t.reps}`}</T>
+                </View>
+              </Row>
+            ))}
+          </>
+        ) : (
+          <Row gap={10}><Ionicons name="bed-outline" size={20} color={c.muted} /><T v="muted">Rest day. Walk, stretch, sleep well.</T></Row>
+        )}
       </Card>
+
+      <Card style={{ alignItems: 'center', gap: 8 }}>
+        <Row gap={20}>
+          <BodyMap side="front" fill={fill} height={190} />
+          <BodyMap side="back" fill={fill} height={190} />
+        </Row>
+        <T v="small">Weekly sets per muscle with this plan</T>
+        <Row gap={12}>
+          {([[c.good, '10+ sets'], [c.warn, '5–10'], [c.danger, 'under 5']] as const).map(([col, t]) => (
+            <Row key={t} gap={4}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: col }} /><T v="small">{t}</T></Row>
+          ))}
+        </Row>
+      </Card>
+
       <Button size="lg" fullWidth loading={busy} onPress={apply} iconLeft={<Ionicons name="calendar" size={18} color={c.accentText} />}>Use this plan</Button>
     </Screen>
   );
