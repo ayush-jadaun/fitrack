@@ -4,6 +4,7 @@ import { EXERCISES, EXERCISES_V10, FOODS, exerciseId } from '../schema/seed';
 import { SCHEMA_V11, SCHEMA_V2, SCHEMA_V5 } from '../schema/sync';
 import { SCHEMA_V3, SCHEMA_V7, V3_KEYS, V7_KEYS } from '@/features/nutrition/micros';
 import { USDA_EXTRA, USDA_SR_LEGACY } from '../schema/usda';
+import { MICROS_V14 } from '../schema/usda_v14';
 
 // Append-only: each entry upgrades from index -> index+1. Never edit a shipped migration.
 const MIGRATIONS: (() => Promise<void>)[] = [
@@ -160,6 +161,17 @@ const MIGRATIONS: (() => Promise<void>)[] = [
         `INSERT OR IGNORE INTO foods (id, name, serving_name, serving_g, kcal, protein, carbs, fat, fibre, source, is_custom, favorite, created_at, updated_at, sugar, sodium_mg)
          VALUES (?,?,?,?,?,?,?,?,0,?,0,1,?,?,?,?)`,
         id, name, sn, sg, kcal, p, c, f, src, t, t, sugar, na,
+      );
+    }
+  },
+  // v14: vitamins/minerals for roti, parathas, protein oats and whey, built from USDA ingredients
+  // (scripts/usda-v14.mjs). Only fills unknown values; label macros, sugar and sodium stay as they are.
+  async () => {
+    for (const row of MICROS_V14) {
+      const keys = Object.keys(row).filter((k) => k !== 'id' && k !== 'recipe' && row[k] != null);
+      await db.runAsync(
+        `UPDATE foods SET ${keys.map((k) => `${k} = COALESCE(${k}, ?)`).join(', ')}, updated_at = ? WHERE id = ?`,
+        ...keys.map((k) => row[k] as number), now(), row.id,
       );
     }
   },

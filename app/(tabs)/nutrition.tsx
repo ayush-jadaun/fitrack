@@ -25,7 +25,13 @@ function MicrosCard({ logs }: { logs: Awaited<ReturnType<typeof dayLogs>> }) {
     <Card>
       <Pressable onPress={() => setOpen(!open)}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Row gap={8}><Icon name="leaf-outline" color={c.good} size={18} /><T v="h3">Micronutrients</T></Row>
+          <View>
+            <Row gap={8}><Icon name="leaf-outline" color={c.good} size={18} /><T v="h3">Micronutrients</T></Row>
+            {logs.length > 0 && (() => {
+              const known = coverage('iron_mg');
+              return <T v="small" color={known < 0.8 ? c.warn : c.muted}>{known >= 0.95 ? "Based on all of today's food" : `Based on ${Math.round(known * 100)}% of today's food · the rest has no vitamin data`}</T>;
+            })()}
+          </View>
           <Icon name={open ? 'chevron-up' : 'chevron-down'} color={c.muted} />
         </Row>
       </Pressable>
