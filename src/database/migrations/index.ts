@@ -6,6 +6,7 @@ import { SCHEMA_V3, SCHEMA_V7, V3_KEYS, V7_KEYS } from '@/features/nutrition/mic
 import { USDA_EXTRA, USDA_SR_LEGACY } from '../schema/usda';
 import { MICROS_V14 } from '../schema/usda_v14';
 import { USDA_V15 } from '../schema/usda_v15';
+import { USDA_RECIPES } from '../schema/usda_recipes';
 import { SCHEMA_ATTENDANCE, SYNCED_ATTENDANCE } from '../schema/attendance';
 import { SCHEMA_MONEY, SYNCED_MONEY } from '../schema/money';
 import { SCHEMA_HABITS, SYNCED_HABITS } from '../schema/habits';
@@ -200,6 +201,18 @@ const MIGRATIONS: (() => Promise<void>)[] = [
   async () => { await db.execAsync(SCHEMA_TASKS + '\n' + syncTriggers(SYNCED_TASKS)); },
   // v20: wearable data per day (sleep, resting HR, HRV, active calories, VO2 max) from Apple Health
   async () => { await db.execAsync(SCHEMA_HEALTH + '\n' + syncTriggers(SYNCED_HEALTH)); },
+  // v21: home-cooked sabzis as USDA ingredient mixes (fali aloo), full macros + micros
+  async () => {
+    const t = now();
+    for (const r of USDA_RECIPES) {
+      const cols = Object.keys(r).filter((k) => !['id', 'name', 'serving_name', 'serving_g', 'source'].includes(k));
+      await db.runAsync(
+        `INSERT OR IGNORE INTO foods (id, name, serving_name, serving_g, source, is_custom, favorite, created_at, updated_at, ${cols.join(', ')})
+         VALUES (?,?,?,?,?,0,0,?,?, ${cols.map(() => '?').join(',')})`,
+        r.id, r.name, r.serving_name, r.serving_g, r.source, t, t, ...cols.map((k) => r[k] as number),
+      );
+    }
+  },
 ];
 
 export async function migrate() {
