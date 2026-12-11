@@ -1,6 +1,6 @@
 # Builds the iPhone app on GitHub's free macOS runners (no EAS build credits).
-#  - With the App Store Connect secrets set (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID): signs automatically
-#    with the API key (certificates/profiles are created by Xcode) and uploads to TestFlight.
+#  - With the secrets set (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_B64, APPLE_TEAM_ID, IOS_DIST_P12_B64, IOS_DIST_P12_PASSWORD):
+#    archives unsigned, signs with the distribution certificate + API-made App Store profiles, uploads to TestFlight.
 #  - Without them: an unsigned .ipa on the "ios-latest" release (for SideStore), as before.
 name: iOS build (TestFlight / SideStore)
 
@@ -73,43 +73,67 @@ jobs:
           echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
           ASC_KEY_PATH="$KEY" node scripts/asc-check.mjs
 
-      - name: Archive (signed for TestFlight, or unsigned for SideStore)
+      # Always archive unsigned; TestFlight builds are signed afterwards with our own distribution certificate and
+      # API-made App Store profiles (Xcode's automatic signing rejects the API key on CI).
+      - name: Archive
         run: |
-          if [ "${{ steps.mode.outputs.testflight }}" = "true" ]; then
-            SIGN=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID"
-                  -authenticationKeyIssuerID "$ASC_ISSUER_ID" CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$APPLE_TEAM_ID")
-          else
-            SIGN=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="")
-          fi
           xcodebuild -workspace ios/Kaizen.xcworkspace -scheme Kaizen -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/Kaizen.xcarchive archive \
-            "${SIGN[@]}" > build.log 2>&1 || {
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > build.log 2>&1 || {
               echo "::group::errors"; grep -nE "(error|fatal error):" build.log | sort -u | head -60; echo "::endgroup::"
               grep -nE -B3 -A12 -m 8 "(error|fatal error):" build.log | cut -c1-400
               exit 1
             }
-          tail -n 20 build.log
+          tail -n 5 build.log
 
-      - name: Upload to TestFlight
+      - name: Sign and upload to TestFlight
         if: steps.mode.outputs.testflight == 'true'
+        env:
+          IOS_DIST_P12_B64: ${{ secrets.IOS_DIST_P12_B64 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          IOS_DIST_CERT_ID: VSKKPHBTW8
         run: |
-          cat > ExportOptions.plist <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-          </dict></plist>
-          EOF
-          xcodebuild -exportArchive -archivePath build/Kaizen.xcarchive -exportOptionsPlist ExportOptions.plist \
-            -exportPath build/export -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > export.log 2>&1 || {
-              grep -nE "error|Error" export.log | head -40; exit 1
-            }
-          tail -n 15 export.log
+          set -euo pipefail
+          # distribution certificate -> throwaway keychain
+          KC=$RUNNER_TEMP/sign.keychain-db; KPW=$(openssl rand -hex 12)
+          echo "$IOS_DIST_P12_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$KPW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KPW" "$KC"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KC" -P "$IOS_DIST_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KPW" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          IDENTITY=$(security find-identity -v -p codesigning "$KC" | grep -oE '[0-9A-F]{40}' | head -1)
+
+          APP=build/Kaizen.xcarchive/Products/Applications/Kaizen.app
+          bid() { /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Info.plist"; }
+          PAIRS=("$(bid "$APP")=$(ls ios/Kaizen/*.entitlements | head -1)")
+          for EXT in "$APP"/PlugIns/*.appex; do
+            [ -d "$EXT" ] || continue
+            PAIRS+=("$(bid "$EXT")=$(find targets ios -name '*.entitlements' -path "*$(basename "$EXT" .appex)*" | head -1)")
+          done
+          echo "targets: ${PAIRS[*]}"
+          node scripts/ios-profiles.mjs "$IOS_DIST_CERT_ID" "${PAIRS[@]}" > profiles.txt
+          cat profiles.txt
+
+          # sign each bundle with its profile's entitlements (exactly what Apple granted that bundle ID)
+          sign() {
+            local prof; prof=$(awk -v id="$(bid "$1")" '$1==id {sub($1" ",""); print}' profiles.txt)
+            cp "$prof" "$1/embedded.mobileprovision"
+            security cms -D -i "$prof" > "$RUNNER_TEMP/p.plist"
+            /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$RUNNER_TEMP/p.plist" > "$RUNNER_TEMP/ent.plist"
+            codesign -f -s "$IDENTITY" --keychain "$KC" --entitlements "$RUNNER_TEMP/ent.plist" "$1"
+          }
+          find "$APP" -depth \( -name '*.framework' -o -name '*.dylib' \) | while read -r F; do
+            codesign -f -s "$IDENTITY" --keychain "$KC" "$F"
+          done
+          for EXT in "$APP"/PlugIns/*.appex; do [ -d "$EXT" ] && sign "$EXT"; done
+          sign "$APP"
+          codesign --verify --deep --strict "$APP"
+
+          mkdir -p Payload && cp -R "$APP" Payload/ && zip -qry Kaizen.ipa Payload
+          xcrun altool --upload-app -f Kaizen.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee export.log
+          grep -qiE "No errors uploading|UPLOAD SUCCEEDED" export.log
           echo "Uploaded build $BUILD_NUMBER. It shows in TestFlight after Apple finishes processing (~5-15 min)."
 
       - name: Package unsigned .ipa (SideStore)
