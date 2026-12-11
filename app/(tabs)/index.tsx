@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { dayKey } from '@/database/db';
 import { dayLogs, sumMacros } from '@/database/repositories/nutrition';
@@ -15,6 +15,8 @@ import { TasksTodayCard } from '@/components/tasks/TasksTodayCard';
 import { HabitsTodayCard } from '@/components/habits/HabitsTodayCard';
 import { MoneyTodayCard } from '@/components/money/MoneyTodayCard';
 
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const greeting = (h: number) => (h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
 
 /** Fitness at a glance: calories left, protein, today's training. Tap for the full Fitness tab. */
@@ -60,18 +62,15 @@ export default function Today() {
   }, []));
   return (
     <Screen>
-      <View>
-        <T v="small">{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</T>
-        <T v="h1">{greeting(now.getHours())}</T>
+      <View style={{ gap: 2 }}>
+        <T v="h2">{greeting(now.getHours())}</T>
+        <T v="muted">{`${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}`}</T>
       </View>
       <AttendanceTodayCard />
       <TasksTodayCard />
       <HabitsTodayCard />
       <FitnessTodayCard />
       <MoneyTodayCard />
-      <Pressable onPress={() => router.push('/settings')} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 8 }}>
-        <T v="small">Settings</T>
-      </Pressable>
     </Screen>
   );
 }
