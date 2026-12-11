@@ -65,10 +65,13 @@ jobs:
       - name: App Store Connect key
         if: steps.mode.outputs.testflight == 'true'
         env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
         run: |
-          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
-          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          mkdir -p ~/.appstoreconnect/private_keys
+          KEY=~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          echo "$ASC_KEY_P8_B64" | base64 --decode > "$KEY"
+          echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
+          ASC_KEY_PATH="$KEY" node scripts/asc-check.mjs
 
       - name: Archive (signed for TestFlight, or unsigned for SideStore)
         run: |
