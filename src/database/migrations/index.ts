@@ -10,6 +10,7 @@ import { SCHEMA_ATTENDANCE, SYNCED_ATTENDANCE } from '../schema/attendance';
 import { SCHEMA_MONEY, SYNCED_MONEY } from '../schema/money';
 import { SCHEMA_HABITS, SYNCED_HABITS } from '../schema/habits';
 import { SCHEMA_TASKS, SYNCED_TASKS } from '../schema/tasks';
+import { SCHEMA_HEALTH, SYNCED_HEALTH } from '../schema/health';
 
 // Append-only: each entry upgrades from index -> index+1. Never edit a shipped migration.
 const MIGRATIONS: (() => Promise<void>)[] = [
@@ -197,6 +198,8 @@ const MIGRATIONS: (() => Promise<void>)[] = [
   async () => { await db.execAsync(SCHEMA_MONEY + '\n' + syncTriggers(SYNCED_MONEY)); },
   async () => { await db.execAsync(SCHEMA_HABITS + '\n' + syncTriggers(SYNCED_HABITS)); },
   async () => { await db.execAsync(SCHEMA_TASKS + '\n' + syncTriggers(SYNCED_TASKS)); },
+  // v20: wearable data per day (sleep, resting HR, HRV, active calories, VO2 max) from Apple Health
+  async () => { await db.execAsync(SCHEMA_HEALTH + '\n' + syncTriggers(SYNCED_HEALTH)); },
 ];
 
 export async function migrate() {

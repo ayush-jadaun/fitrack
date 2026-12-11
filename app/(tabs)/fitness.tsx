@@ -7,6 +7,7 @@ import { runsBetween } from '@/database/repositories/runs';
 import { listWorkouts } from '@/database/repositories/workouts';
 import { latestValue, series } from '@/database/repositories/body';
 import { WeightGoalCard } from '@/components/WeightGoalCard';
+import { RecoveryCard } from '@/components/RecoveryCard';
 import { weekStart } from '@/features/analytics/summary';
 import { trendLine } from '@/features/body/trend';
 import { todayEnergy } from '@/features/profile/energy';
@@ -91,8 +92,9 @@ export default function FitnessTab() {
   const e = d.energy;
   const why = e ? [
     `Resting (heart, brain, organs): ${Math.round(e.rest)}`,
-    `Daily movement (${e.activityLabel.toLowerCase()}): +${Math.round(e.movement)}`,
-    `Training logged today: +${Math.round(e.exercise)}`,
+    ...(e.burnSource === 'ring'
+      ? [`Active, measured by your ring/watch so far: +${Math.round(e.ringActive ?? 0)}`, 'Rest of today: estimated until the ring syncs again']
+      : [`Daily movement (${e.activityLabel.toLowerCase()}): +${Math.round(e.movement)}`, `Training logged today: +${Math.round(e.exercise)}`]),
     `= burn ~${Math.round(e.burnDay).toLocaleString()} kcal. Eating ${Math.round(Math.max(e.eaten, e.target)).toLocaleString()} ends the day at ${e.tonight < 0 ? '−' : '+'}${Math.abs(Math.round(e.tonight))} kcal.`,
     '',
     'Below 0 = you burn more than you eat → fat loss. It\'s an estimate; your weight trend confirms it.',
@@ -154,6 +156,8 @@ export default function FitnessTab() {
         </Card>
 
         <WeightGoalCard currentKg={d.weight} />
+
+        <RecoveryCard />
 
         <Row style={{ alignItems: 'stretch' }}>
           <Card style={{ flex: 1 }} onPress={() => router.push('/workout')}>

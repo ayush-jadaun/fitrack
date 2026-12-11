@@ -21,7 +21,8 @@
           "group.dev.kaizen.app"
         ]
       },
-      "appleTeamId": "0000000000"
+      "appleTeamId": "0000000000",
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "dev.kaizen.app",
@@ -99,7 +100,7 @@
         "expo-camera",
         {
           "cameraPermission": "Kaizen uses the camera to scan receipts, food labels and barcodes. Photos stay on this device.",
-          "microphonePermission": false,
+          "microphonePermission": "Kaizen records audio with videos you capture in the app.",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
@@ -123,7 +124,31 @@
           "motionPermission": "Kaizen counts steps with the motion sensor when no wearable is connected."
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": true,
+          "supportsPictureInPicture": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Kaizen records voice notes for your tasks and journal. Recordings stay on this device.",
+          "enableBackgroundPlayback": true
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-mail-composer",
+      "expo-quick-actions",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Kaizen lets you pick friends from your contacts for lend and borrow."
+        }
+      ],
+      "expo-apple-authentication"
     ]
   }
 }

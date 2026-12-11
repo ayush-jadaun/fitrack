@@ -4,6 +4,7 @@ import { DAY_MS, db, dayKey, now, startOfDay } from '@/database/db';
 import { dayLogs, sumMacros, waterTotal } from '@/database/repositories/nutrition';
 import { getSettings } from '@/hooks/useSettings';
 import { getPlan } from '@/database/repositories/workouts';
+import { moduleRemindersFor, moduleTimedReminders } from './moduleReminders';
 
 // All notifications are local (scheduled on-device). Nothing is sent to a server.
 // Local notifications can't compute content at fire time, so we reschedule the next 7 days
@@ -103,6 +104,8 @@ export async function rescheduleNotifications() {
         }
       }
       for (const c of n.custom) if (c.days.includes(dow)) await schedule(at(ds, c.time), 'Reminder', c.label);
+      // Kaizen modules (habits, tasks, attendance, money): each supplies its own reminders for the day
+      for (const r of await moduleRemindersFor(dayKey(ds))) await schedule(at(ds, r.time), r.title, r.body);
       if (n.meals && !(isToday && lunchLogged)) await schedule(at(ds, '14:00'), 'Food log', say('meal', tone));
       // the weekly plan, when set, decides training days and names the session
       const planned = plan.filter((p) => p.dow === dow).map((p) => p.name);
@@ -122,6 +125,8 @@ export async function rescheduleNotifications() {
         await schedule(at(ds, n.eveningCheck), 'Daily check', body);
       }
     }
+    // modules that compute exact times themselves (attendance after-college reminder, bills, tasks)
+    for (const r of await moduleTimedReminders(3)) await schedule(r.when, r.title, r.body);
 
     // lapsed-training nudge: next morning at 9 if it has been 2+ days
     if (lastGym?.t) {

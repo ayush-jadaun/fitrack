@@ -44,11 +44,21 @@ export async function todayEnergy() {
   const digestion = digestProtein + eatenM.carbs * 4 * 0.075 + eatenM.fat * 9 * 0.02;
   const exercise = (await exerciseByDay(startOfDay(), base.weightKg)).get(dayKey()) ?? 0;
   const dayFraction = Math.min(1, (Date.now() - startOfDay()) / DAY_MS);
-  const burnSoFar = base.kcal * dayFraction + exercise;
-  const burnDay = base.kcal + exercise;
+  let burnSoFar = base.kcal * dayFraction + exercise;
+  let burnDay = base.kcal + exercise;
+  // A ring/watch measured today's active calories (Apple Health): resting + measured active + digestion.
+  // Rest of the day still uses the estimate, so the morning doesn't look like a huge surplus.
+  const ring = (await db.getFirstAsync<{ active_kcal: number | null }>('SELECT active_kcal FROM daily_health WHERE day = ?', dayKey())
+    .catch(() => null))?.active_kcal ?? null;
+  const measured = ring != null && ring >= 50;
+  if (measured) {
+    const estActiveDay = base.kcal - base.rest + exercise;
+    burnSoFar = base.rest * dayFraction + ring + eaten * 0.1;
+    burnDay = base.rest + ring + estActiveDay * (1 - dayFraction) + Math.max(eaten, getSettings().goals.kcal) * 0.1;
+  }
   const target = getSettings().goals.kcal;
   return {
-    eaten, exercise, burnSoFar, burnDay, target,
+    eaten, exercise, burnSoFar, burnDay, target, burnSource: measured ? ('ring' as const) : ('estimate' as const), ringActive: measured ? ring : null,
     rest: base.rest, movement: base.kcal - base.rest, activityLabel: base.activityLabel, digestion, digestProtein,
     soFar: eaten - burnSoFar,
     tonight: Math.max(eaten, target) - burnDay,

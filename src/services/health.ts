@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { DAY_MS, db, dayKey, now, startOfDay } from '@/database/db';
+import { nightWindow, summarizeSleep } from '@/features/health/recovery';
 
 // Native health modules are required lazily so the other platform (and Expo Go) never loads them.
 const hc = () => require('react-native-health-connect') as typeof import('react-native-health-connect');
@@ -19,7 +20,13 @@ export async function connectHealth(): Promise<{ ok: boolean; reason?: string }>
     if (Platform.OS === 'ios') {
       const H = hk();
       if (!H.isHealthDataAvailable()) return { ok: false, reason: 'Apple Health is not available on this device.' };
-      await H.requestAuthorization({ toRead: ['HKQuantityTypeIdentifierStepCount'] });
+      await H.requestAuthorization({
+        toRead: [
+          'HKQuantityTypeIdentifierStepCount', 'HKCategoryTypeIdentifierSleepAnalysis', 'HKQuantityTypeIdentifierRestingHeartRate',
+          'HKQuantityTypeIdentifierHeartRateVariabilitySDNN', 'HKQuantityTypeIdentifierActiveEnergyBurned', 'HKQuantityTypeIdentifierVO2Max',
+          'HKQuantityTypeIdentifierHeartRate',
+        ],
+      });
       return { ok: true }; // iOS never reveals whether read access was granted
     }
   } catch (e) {
@@ -64,7 +71,61 @@ export async function syncSteps(days = 7) {
       return;
     }
   }
+  await syncWearable(days).catch((e) => console.warn('wearable sync failed', e));
 }
+
+/**
+ * iPhone: sleep (stages), resting heart rate, HRV, active calories and VO2 max per day from Apple Health,
+ * whatever wrote them (a Gabit ring, Apple Watch, the phone). Missing types stay NULL.
+ */
+async function syncWearable(days: number) {
+  if (Platform.OS !== 'ios') return;
+  const H = hk();
+  const stat = async (id: Parameters<typeof H.queryStatisticsForQuantity>[0], kind: 'cumulativeSum' | 'discreteAverage', unit: string, from: number, to: number) => {
+    try {
+      const r = await H.queryStatisticsForQuantity(id, [kind], { filter: { date: { startDate: new Date(from), endDate: new Date(to) } }, unit } as never);
+      const q = kind === 'cumulativeSum' ? r.sumQuantity : r.averageQuantity;
+      return q?.quantity ?? null;
+    } catch { return null; }
+  };
+  for (let i = 0; i < days; i++) {
+    const s = startOfDay(now() - i * DAY_MS), e = Math.min(now(), s + DAY_MS);
+    const w = nightWindow(s);
+    let sleep: ReturnType<typeof summarizeSleep> | null = null;
+    try {
+      const samples = await H.queryCategorySamples('HKCategoryTypeIdentifierSleepAnalysis', {
+        limit: 0, filter: { date: { startDate: new Date(w.from), endDate: new Date(Math.min(now(), w.to)) } },
+      });
+      if (samples.length) {
+        sleep = summarizeSleep(samples.map((x) => ({ start: new Date(x.startDate).getTime(), end: new Date(x.endDate).getTime(), value: Number(x.value) })));
+      }
+    } catch { /* no sleep permission or data */ }
+    const [rhr, hrv, kcal, vo2] = await Promise.all([
+      stat('HKQuantityTypeIdentifierRestingHeartRate', 'discreteAverage', 'count/min', s, e),
+      stat('HKQuantityTypeIdentifierHeartRateVariabilitySDNN', 'discreteAverage', 'ms', w.from, Math.min(now(), w.to)),
+      stat('HKQuantityTypeIdentifierActiveEnergyBurned', 'cumulativeSum', 'kcal', s, e),
+      stat('HKQuantityTypeIdentifierVO2Max', 'discreteAverage', 'ml/(kg*min)', s - 30 * DAY_MS, e),
+    ]);
+    if (!sleep && rhr == null && hrv == null && kcal == null) continue;
+    await db.runAsync(
+      `INSERT INTO daily_health (day, sleep_min, deep_min, rem_min, awake_min, rhr, hrv, active_kcal, vo2max, source, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(day) DO UPDATE SET sleep_min = excluded.sleep_min, deep_min = excluded.deep_min, rem_min = excluded.rem_min,
+         awake_min = excluded.awake_min, rhr = excluded.rhr, hrv = excluded.hrv, active_kcal = excluded.active_kcal,
+         vo2max = excluded.vo2max, source = excluded.source, updated_at = excluded.updated_at`,
+      dayKey(s), sleep?.asleepMin ?? null, sleep?.hasStages ? sleep.deepMin : null, sleep?.hasStages ? sleep.remMin : null,
+      sleep?.awakeMin ?? null, rhr, hrv, kcal, vo2, 'healthkit', now(),
+    );
+  }
+}
+
+export type DailyHealth = {
+  day: string; sleep_min: number | null; deep_min: number | null; rem_min: number | null; awake_min: number | null;
+  rhr: number | null; hrv: number | null; active_kcal: number | null; vo2max: number | null;
+};
+/** Wearable rows, newest first. */
+export const recentHealth = (days = 15) =>
+  db.getAllAsync<DailyHealth>('SELECT * FROM daily_health ORDER BY day DESC LIMIT ?', days).catch(() => [] as DailyHealth[]);
 
 export const stepsOn = async (day: string) =>
   (await db.getFirstAsync<{ steps: number }>('SELECT steps FROM daily_steps WHERE day = ?', day))?.steps ?? null;

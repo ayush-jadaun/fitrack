@@ -1,6 +1,24 @@
-import type { WidgetItem } from '../../../modules/kaizen-bridge';
+import { dayKey } from '@/database/db';
+import { dayClasses, subjectStats } from '@/database/repositories/attendance';
+import type { WidgetItem, WidgetTone } from '../../../modules/kaizen-bridge';
 
-/** Attendance lines for the home-screen widget (most important first). Owned by the Attendance module. */
+const TONE: Record<string, WidgetTone> = { risk: 'bad', edge: 'warn', safe: 'good', none: 'muted' };
+
+/** Attendance lines for the home-screen widget: overall % + lowest subject, then today's next class. */
 export async function attendanceWidgetItems(): Promise<WidgetItem[]> {
-  return [];
+  const [{ stats, overall, lowest }, today] = await Promise.all([subjectStats(), dayClasses(dayKey())]);
+  if (!stats.length) return [];
+  const items: WidgetItem[] = [{
+    label: 'Attendance', value: overall == null ? '–' : `${Math.round(overall)}%`,
+    sub: lowest?.pct != null ? `Lowest: ${lowest.name} ${Math.round(lowest.pct)}%` : undefined,
+    tone: lowest ? TONE[lowest.standing] : 'muted', progress: overall == null ? undefined : overall / 100, url: 'kaizen://attendance',
+  }];
+  const hhmm = new Date().toTimeString().slice(0, 5);
+  const next = today.classes.find((c) => !c.status && (c.end_time ?? c.start ?? '') >= hhmm) ?? today.classes.find((c) => !c.status);
+  if (next) {
+    items.push({ label: 'Next class', value: next.name, sub: next.start ? `${next.start}${next.end_time ? `–${next.end_time}` : ''}` : undefined, tone: 'accent', url: 'kaizen://attendance' });
+  } else if (today.classes.length) {
+    items.push({ label: 'Classes today', value: `${today.classes.length} marked`, tone: 'good', url: 'kaizen://attendance' });
+  }
+  return items;
 }
