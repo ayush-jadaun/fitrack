@@ -185,7 +185,8 @@
             "name": "Shu",
             "ios": {
               "light": "./assets/icons/shu.png",
-              "dark": "./assets/icons/shu-dark.png"
+              "dark": "./assets/icons/shu-dark.png",
+              "tinted": "./assets/icon-ios-tinted.png"
             },
             "android": {
               "foregroundImage": "./assets/icons/shu-fg.png",
@@ -196,7 +197,8 @@
             "name": "Ruri",
             "ios": {
               "light": "./assets/icons/ruri.png",
-              "dark": "./assets/icons/ruri-dark.png"
+              "dark": "./assets/icons/ruri-dark.png",
+              "tinted": "./assets/icon-ios-tinted.png"
             },
             "android": {
               "foregroundImage": "./assets/icons/ruri-fg.png",
@@ -207,7 +209,8 @@
             "name": "Fuji",
             "ios": {
               "light": "./assets/icons/fuji.png",
-              "dark": "./assets/icons/fuji-dark.png"
+              "dark": "./assets/icons/fuji-dark.png",
+              "tinted": "./assets/icon-ios-tinted.png"
             },
             "android": {
               "foregroundImage": "./assets/icons/fuji-fg.png",
@@ -218,7 +221,8 @@
             "name": "Sakura",
             "ios": {
               "light": "./assets/icons/sakura.png",
-              "dark": "./assets/icons/sakura-dark.png"
+              "dark": "./assets/icons/sakura-dark.png",
+              "tinted": "./assets/icon-ios-tinted.png"
             },
             "android": {
               "foregroundImage": "./assets/icons/sakura-fg.png",
@@ -229,7 +233,8 @@
             "name": "Asagi",
             "ios": {
               "light": "./assets/icons/asagi.png",
-              "dark": "./assets/icons/asagi-dark.png"
+              "dark": "./assets/icons/asagi-dark.png",
+              "tinted": "./assets/icon-ios-tinted.png"
             },
             "android": {
               "foregroundImage": "./assets/icons/asagi-fg.png",
@@ -240,7 +245,8 @@
             "name": "Mikan",
             "ios": {
               "light": "./assets/icons/mikan.png",
-              "dark": "./assets/icons/mikan-dark.png"
+              "dark": "./assets/icons/mikan-dark.png",
+              "tinted": "./assets/icon-ios-tinted.png"
             },
             "android": {
               "foregroundImage": "./assets/icons/mikan-fg.png",
@@ -251,7 +257,8 @@
             "name": "Wakatake",
             "ios": {
               "light": "./assets/icons/wakatake.png",
-              "dark": "./assets/icons/wakatake-dark.png"
+              "dark": "./assets/icons/wakatake-dark.png",
+              "tinted": "./assets/icon-ios-tinted.png"
             },
             "android": {
               "foregroundImage": "./assets/icons/wakatake-fg.png",
@@ -262,7 +269,8 @@
             "name": "Neon",
             "ios": {
               "light": "./assets/icons/neon.png",
-              "dark": "./assets/icons/neon-dark.png"
+              "dark": "./assets/icons/neon-dark.png",
+              "tinted": "./assets/icon-ios-tinted.png"
             },
             "android": {
               "foregroundImage": "./assets/icons/neon-fg.png",
@@ -273,7 +281,8 @@
             "name": "Lime",
             "ios": {
               "light": "./assets/icons/lime.png",
-              "dark": "./assets/icons/lime-dark.png"
+              "dark": "./assets/icons/lime-dark.png",
+              "tinted": "./assets/icon-ios-tinted.png"
             },
             "android": {
               "foregroundImage": "./assets/icons/lime-fg.png",
