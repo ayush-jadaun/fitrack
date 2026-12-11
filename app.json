@@ -150,6 +150,45 @@
         }
       ],
       "expo-apple-authentication"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "bundleIdentifier": "com.ayushjadaun.kaizen.widget",
+                  "targetName": "widget",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.com.ayushjadaun.kaizen"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "8efe3c5b-0835-42dc-9d97-531edffcdcef"
+      }
+    },
+    "owner": "ayush_jadaun",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/8efe3c5b-0835-42dc-9d97-531edffcdcef",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      },
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

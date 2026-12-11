@@ -44,11 +44,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="attendance" options={{ title: 'Attendance', ...tab('school-outline', 'school') }} />
       <Tabs.Screen name="money" options={{ title: 'Money', ...tab('wallet-outline', 'wallet') }} />
       <Tabs.Screen name="tasks" options={{ title: 'Tasks', ...tab('checkbox-outline', 'checkbox') }} />
-      {/* fitness sub-screens: still tab routes (links keep working), reached from the Fitness tab */}
-      <Tabs.Screen name="nutrition" options={{ title: 'Nutrition', href: null }} />
-      <Tabs.Screen name="workout" options={{ title: 'Workout', href: null }} />
-      <Tabs.Screen name="run" options={{ title: 'Run', href: null }} />
-      <Tabs.Screen name="progress" options={{ title: 'Progress', href: null }} />
     </Tabs>
   );
 }
