@@ -15,7 +15,13 @@
         "UIBackgroundModes": [
           "location"
         ]
-      }
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.dev.kaizen.app"
+        ]
+      },
+      "appleTeamId": "0000000000"
     },
     "android": {
       "package": "dev.kaizen.app",
@@ -83,7 +89,40 @@
           "isAccessMediaLocationEnabled": false
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-background-task",
+      "expo-image",
+      "@bacons/apple-targets",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Kaizen uses the camera to scan receipts, food labels and barcodes. Photos stay on this device.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Kaizen uses Face ID to lock your money and private data."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Kaizen adds your classes, bills and task due dates to your calendar.",
+          "remindersPermission": "Kaizen can add tasks to Reminders."
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "Kaizen counts steps with the motion sensor when no wearable is connected."
+        }
+      ]
     ]
   }
 }
