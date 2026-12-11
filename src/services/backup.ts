@@ -30,7 +30,7 @@ export async function createBackup() {
   }
   const bytes = await copy.serializeAsync();
   await copy.closeAsync();
-  await shareFile(`fitos-backup-${dayKey()}.db`, bytes, 'application/x-sqlite3');
+  await shareFile(`kaizen-backup-${dayKey()}.db`, bytes, 'application/x-sqlite3');
 }
 
 /** Replaces ALL current data with the backup's. Caller must confirm with the user first. */
@@ -40,7 +40,7 @@ export async function restoreBackup(): Promise<string> {
   const src = await deserializeDatabaseAsync(await new File(pick.assets[0].uri).bytes());
   try {
     const ok = await src.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('runs','workouts','food_logs','body_measurements')");
-    if ((ok?.n ?? 0) < 4) throw new Error('This file is not a FitOS backup.');
+    if ((ok?.n ?? 0) < 4) throw new Error('This file is not a Kaizen (FitOS) backup.');
     // restore photo files, then strip the photo table before copying into the live DB
     const hasPhotos = await src.getFirstAsync("SELECT 1 FROM sqlite_master WHERE name = 'backup_photos'");
     if (hasPhotos) {
@@ -84,7 +84,7 @@ const EXPORTS = {
 
 export async function exportCsv(kind: keyof typeof EXPORTS) {
   const rows = await db.getAllAsync<Record<string, unknown>>(EXPORTS[kind]);
-  await shareFile(`fitos-${kind}-${dayKey()}.csv`, toCsv(rows), 'text/csv');
+  await shareFile(`kaizen-${kind}-${dayKey()}.csv`, toCsv(rows), 'text/csv');
 }
 
 /** Deletes every user record and photo. Built-in exercises and foods stay. */

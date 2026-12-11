@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "FitOS",
-    "slug": "fitos",
-    "scheme": "fitos",
+    "name": "Kaizen",
+    "slug": "kaizen",
+    "scheme": "kaizen",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,7 +10,7 @@
     "backgroundColor": "#0A0A0B",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "dev.fitos.app",
+      "bundleIdentifier": "dev.kaizen.app",
       "infoPlist": {
         "UIBackgroundModes": [
           "location"
@@ -18,7 +18,7 @@
       }
     },
     "android": {
-      "package": "dev.fitos.app",
+      "package": "dev.kaizen.app",
       "adaptiveIcon": {
         "backgroundColor": "#0A0A0B",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -37,8 +37,8 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "FitOS records your run route while the screen is locked. Location never leaves your phone.",
-          "locationWhenInUsePermission": "FitOS uses GPS to record your runs and walks.",
+          "locationAlwaysAndWhenInUsePermission": "Kaizen records your run route while the screen is locked. Location never leaves your phone.",
+          "locationWhenInUsePermission": "Kaizen uses GPS to record your runs and walks.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
@@ -47,8 +47,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "FitOS stores progress photos privately on this device.",
-          "cameraPermission": "FitOS takes progress photos that stay on this device.",
+          "photosPermission": "Kaizen stores progress photos privately on this device.",
+          "cameraPermission": "Kaizen takes progress photos that stay on this device.",
           "microphonePermission": false
         }
       ],
@@ -64,7 +64,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "FitOS reads your step count to show daily activity.",
+          "NSHealthShareUsageDescription": "Kaizen reads steps, sleep, heart rate, HRV and calories burned from Apple Health (e.g. from your smart ring) to show your activity and recovery.",
           "NSHealthUpdateUsageDescription": false
         }
       ],
@@ -78,8 +78,8 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "FitOS saves run cards to your gallery.",
-          "savePhotosPermission": "FitOS saves run cards to your gallery.",
+          "photosPermission": "Kaizen saves run cards to your gallery.",
+          "savePhotosPermission": "Kaizen saves run cards to your gallery.",
           "isAccessMediaLocationEnabled": false
         }
       ],

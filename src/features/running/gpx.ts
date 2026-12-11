@@ -16,13 +16,13 @@ export async function exportGpx(run: Run) {
     ).join('\n')}\n</trkseg>`).join('\n');
   const name = `${run.mode === 'walk' ? 'Walk' : 'Run'} ${new Date(run.start_time).toLocaleString()}`;
   const gpx = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="FitOS" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Kaizen" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><time>${new Date(run.start_time).toISOString()}</time></metadata>
 <trk><name>${esc(name)}</name><type>${run.mode === 'walk' ? 'walking' : 'running'}</type>
 ${body}
 </trk>
 </gpx>`;
-  const file = new File(Paths.cache, `fitos-${new Date(run.start_time).toISOString().slice(0, 10)}-${run.id.slice(0, 6)}.gpx`);
+  const file = new File(Paths.cache, `kaizen-${new Date(run.start_time).toISOString().slice(0, 10)}-${run.id.slice(0, 6)}.gpx`);
   if (file.exists) file.delete();
   file.create();
   await file.write(gpx);

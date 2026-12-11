@@ -26,7 +26,7 @@ export default function NotificationSettings() {
             <T v="small">Scheduled on this phone only</T>
           </View>
           <Switch value={n.enabled} onValueChange={async (on) => {
-            if (on && !(await requestNotificationPermission())) return Alert.alert('Permission denied', 'Allow notifications for FitOS in system settings.');
+            if (on && !(await requestNotificationPermission())) return Alert.alert('Permission denied', 'Allow notifications for Kaizen in system settings.');
             set({ enabled: on });
           }} />
         </Row>

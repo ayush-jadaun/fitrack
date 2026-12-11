@@ -66,7 +66,7 @@ async function startUpdates() {
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
     foregroundService: {
-      notificationTitle: 'FitOS is recording your activity',
+      notificationTitle: 'Kaizen is recording your activity',
       notificationBody: 'GPS route is being saved on this device.',
       notificationColor: '#C6F432',
       killServiceOnDestroy: false,

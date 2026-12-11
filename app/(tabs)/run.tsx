@@ -32,7 +32,7 @@ export default function RunTab() {
       const p = await requestPermissions();
       if (!p.servicesOn) return Alert.alert('Location is off', 'Turn on location services to record a route.');
       if (!p.foreground) {
-        return Alert.alert('Location needed', 'FitOS needs location access to record your route. It never leaves your phone.', [
+        return Alert.alert('Location needed', 'Kaizen needs location access to record your route. It never leaves your phone.', [
           { text: 'Cancel' }, { text: 'Open settings', onPress: () => Linking.openSettings() },
         ]);
       }

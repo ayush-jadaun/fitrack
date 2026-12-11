@@ -1,0 +1,71 @@
+# Builds an unsigned iPhone app (.ipa) on GitHub's free macOS runners, for installing with SideStore
+# (free Apple ID; SideStore signs it on the phone and refreshes it every 7 days). No EAS cloud credits.
+# Output: GitHub release "ios-latest" with Kaizen.ipa. Open that release on the iPhone, save the .ipa to Files,
+# then SideStore → My Apps → + → pick the file.
+name: iOS build (SideStore)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'scripts/**', 'supabase/**']
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      # optional: prefill Supabase sync in the app (publishable values only, set as repo secrets)
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generate native iOS project (Continuous Native Generation)
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: CocoaPods
+        run: cd ios && pod install
+
+      - name: Build release app (unsigned, JS bundle embedded so it runs without a computer)
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Kaizen.xcworkspace -scheme Kaizen -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/Kaizen.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -n 200
+
+      - name: Package .ipa (entitlements embedded with ldid so SideStore keeps HealthKit)
+        run: |
+          brew install ldid
+          mkdir -p Payload
+          cp -R build/Kaizen.xcarchive/Products/Applications/Kaizen.app Payload/
+          ENT=$(ls ios/Kaizen/*.entitlements 2>/dev/null | head -1)
+          if [ -n "$ENT" ]; then ldid -S"$ENT" Payload/Kaizen.app/Kaizen; fi
+          zip -qry Kaizen.ipa Payload
+          ls -lh Kaizen.ipa
+
+      - name: Publish to the ios-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ios-latest -y --cleanup-tag || true
+          gh release create ios-latest Kaizen.ipa --title "Kaizen for iPhone (SideStore)" \
+            --notes "Built from ${GITHUB_SHA::7}. On the iPhone: download Kaizen.ipa → Save to Files → SideStore → My Apps → + → choose the file."
