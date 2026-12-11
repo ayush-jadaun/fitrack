@@ -33,7 +33,7 @@
     "android": {
       "package": "com.ayushjadaun.kaizen",
       "adaptiveIcon": {
-        "backgroundColor": "#07070A",
+        "backgroundColor": "#0B0A09",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -85,8 +85,17 @@
       [
         "expo-notifications",
         {
-          "color": "#FF2D78",
-          "icon": "./assets/notification-icon.png"
+          "color": "#E9C46A",
+          "icon": "./assets/notification-icon.png",
+          "sounds": [
+            "./assets/sounds/rin.wav",
+            "./assets/sounds/kane.wav",
+            "./assets/sounds/koto.wav",
+            "./assets/sounds/chime.wav",
+            "./assets/sounds/taiko.wav",
+            "./assets/sounds/coin.wav",
+            "./assets/sounds/drop.wav"
+          ]
         }
       ],
       [
@@ -162,12 +171,116 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#07070A",
+          "backgroundColor": "#0B0A09",
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#07070A"
+            "backgroundColor": "#0B0A09"
           }
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Shu",
+            "ios": {
+              "light": "./assets/icons/shu.png",
+              "dark": "./assets/icons/shu-dark.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/icons/shu-fg.png",
+              "backgroundColor": "#0E0D0C"
+            }
+          },
+          {
+            "name": "Ruri",
+            "ios": {
+              "light": "./assets/icons/ruri.png",
+              "dark": "./assets/icons/ruri-dark.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/icons/ruri-fg.png",
+              "backgroundColor": "#090B12"
+            }
+          },
+          {
+            "name": "Fuji",
+            "ios": {
+              "light": "./assets/icons/fuji.png",
+              "dark": "./assets/icons/fuji-dark.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/icons/fuji-fg.png",
+              "backgroundColor": "#0C0A12"
+            }
+          },
+          {
+            "name": "Sakura",
+            "ios": {
+              "light": "./assets/icons/sakura.png",
+              "dark": "./assets/icons/sakura-dark.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/icons/sakura-fg.png",
+              "backgroundColor": "#0F0B0D"
+            }
+          },
+          {
+            "name": "Asagi",
+            "ios": {
+              "light": "./assets/icons/asagi.png",
+              "dark": "./assets/icons/asagi-dark.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/icons/asagi-fg.png",
+              "backgroundColor": "#070C0D"
+            }
+          },
+          {
+            "name": "Mikan",
+            "ios": {
+              "light": "./assets/icons/mikan.png",
+              "dark": "./assets/icons/mikan-dark.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/icons/mikan-fg.png",
+              "backgroundColor": "#0E0B08"
+            }
+          },
+          {
+            "name": "Wakatake",
+            "ios": {
+              "light": "./assets/icons/wakatake.png",
+              "dark": "./assets/icons/wakatake-dark.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/icons/wakatake-fg.png",
+              "backgroundColor": "#080D0A"
+            }
+          },
+          {
+            "name": "Neon",
+            "ios": {
+              "light": "./assets/icons/neon.png",
+              "dark": "./assets/icons/neon-dark.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/icons/neon-fg.png",
+              "backgroundColor": "#07070A"
+            }
+          },
+          {
+            "name": "Lime",
+            "ios": {
+              "light": "./assets/icons/lime.png",
+              "dark": "./assets/icons/lime-dark.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/icons/lime-fg.png",
+              "backgroundColor": "#0A0A0B"
+            }
+          }
+        ]
       ]
     ],
     "extra": {

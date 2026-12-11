@@ -3,11 +3,12 @@ import { Redirect, Tabs, router } from 'expo-router';
 import { useSettings } from '@/hooks/useSettings';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/components/theme';
+import { ModuleIcon } from '@/components/art/ModuleIcon';
+import type { IconName } from '@/components/art/data';
 
-type Icon = keyof typeof Ionicons.glyphMap;
-const tab = (icon: Icon, active: Icon) => ({
+const tab = (name: IconName) => ({
   tabBarIcon: ({ color, focused, size }: { color: unknown; focused: boolean; size: number }) => (
-    <Ionicons name={focused ? active : icon} color={color as string} size={size} />
+    <ModuleIcon name={name} color={color as string} size={size} focused={focused} />
   ),
 });
 
@@ -32,7 +33,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Today',
-          ...tab('sunny-outline', 'sunny'),
+          ...tab('today'),
           headerRight: () => (
             <Pressable onPress={() => router.push('/settings')} hitSlop={12} style={{ marginRight: 16 }} accessibilityLabel="Settings">
               <Ionicons name="settings-outline" size={22} color={c.text} />
@@ -40,10 +41,10 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="fitness" options={{ title: 'Fitness', ...tab('barbell-outline', 'barbell') }} />
-      <Tabs.Screen name="attendance" options={{ title: 'Attendance', ...tab('school-outline', 'school') }} />
-      <Tabs.Screen name="money" options={{ title: 'Money', ...tab('wallet-outline', 'wallet') }} />
-      <Tabs.Screen name="tasks" options={{ title: 'Tasks', ...tab('checkbox-outline', 'checkbox') }} />
+      <Tabs.Screen name="fitness" options={{ title: 'Fitness', ...tab('fitness') }} />
+      <Tabs.Screen name="attendance" options={{ title: 'Attendance', ...tab('attendance') }} />
+      <Tabs.Screen name="money" options={{ title: 'Money', ...tab('money') }} />
+      <Tabs.Screen name="tasks" options={{ title: 'Tasks', ...tab('tasks') }} />
     </Tabs>
   );
 }

@@ -3,6 +3,7 @@ import { db } from '@/database/db';
 import type { Activity, Goal, RunGoal } from '@/features/profile/targets';
 import type { TrainingAge } from '@/features/profile/forecast';
 import type { WeightGoal } from '@/features/profile/weightGoal';
+import type { AccentKey } from '@/components/theme';
 
 export type Units = { weight: 'kg' | 'lb'; distance: 'km' | 'mi'; length: 'cm' | 'in' };
 export type Settings = {
@@ -15,6 +16,8 @@ export type Settings = {
   };
   units: Units;
   theme: 'dark' | 'light' | 'system';
+  accent: AccentKey; // colour theme (Kin gold default); the app icon follows it when iconFollowsTheme
+  iconFollowsTheme: boolean;
   healthEnabled: boolean;
   notify: {
     enabled: boolean; tone: 'hard' | 'gentle';
@@ -31,6 +34,8 @@ export const DEFAULT_SETTINGS: Settings = {
   goals: { kcal: 2200, protein: 140, carbs: 250, fat: 70, fibre: 30, waterMl: 3000, steps: 8000, weeklyRunKm: 15, weeklyGym: 3, weightGoal: null },
   units: { weight: 'kg', distance: 'km', length: 'cm' },
   theme: 'dark',
+  accent: 'kin',
+  iconFollowsTheme: true,
   healthEnabled: false,
   notify: { enabled: false, tone: 'hard', weighIn: '07:30', meals: true, waterEveryH: 2, waterFrom: '09:00', waterTo: '21:00', custom: [], workoutDays: [1, 3, 5], workoutTime: '18:00', eveningCheck: '20:30' },
 };
@@ -55,10 +60,10 @@ export const useSettings = create<Store>((set, get) => ({
   },
   update: async (patch) => {
     set(patch);
-    const { profile, goals, units, theme, healthEnabled, notify, onboarded } = get();
+    const { profile, goals, units, theme, accent, iconFollowsTheme, healthEnabled, notify, onboarded } = get();
     await db.runAsync(
       "INSERT INTO settings (key, value) VALUES ('app', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-      JSON.stringify({ profile, goals, units, theme, healthEnabled, notify, onboarded }),
+      JSON.stringify({ profile, goals, units, theme, accent, iconFollowsTheme, healthEnabled, notify, onboarded }),
     );
   },
 }));

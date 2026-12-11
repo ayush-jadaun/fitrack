@@ -8,6 +8,7 @@ import { listWorkouts } from '@/database/repositories/workouts';
 import { latestValue, series } from '@/database/repositories/body';
 import { WeightGoalCard } from '@/components/WeightGoalCard';
 import { RecoveryCard } from '@/components/RecoveryCard';
+import { ModuleIcon } from '@/components/art/ModuleIcon';
 import { weekStart } from '@/features/analytics/summary';
 import { trendLine } from '@/features/body/trend';
 import { todayEnergy } from '@/features/profile/energy';
@@ -105,9 +106,9 @@ export default function FitnessTab() {
       <Screen>
         {/* sections that used to be tabs */}
         <Row gap={8}>
-          {([['nutrition', 'Food', 'nutrition'], ['workout', 'Gym', 'barbell'], ['run', 'Run', 'walk'], ['progress', 'Progress', 'stats-chart']] as const).map(([href, label, icon]) => (
+          {([['nutrition', 'Food', 'food'], ['workout', 'Gym', 'gym'], ['run', 'Run', 'run'], ['progress', 'Progress', 'progress']] as const).map(([href, label, icon]) => (
             <Pressable key={href} onPress={() => router.push(`/${href}`)} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 14, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}>
-              <Icon name={icon} size={20} color={c.accent} />
+              <ModuleIcon name={icon} size={22} focused />
               <T v="small" color={c.text}>{label}</T>
             </Pressable>
           ))}

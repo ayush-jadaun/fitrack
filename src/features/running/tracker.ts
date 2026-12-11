@@ -3,6 +3,8 @@ import * as TaskManager from 'expo-task-manager';
 import { db, now, uuid } from '@/database/db';
 import { latestValue } from '@/database/repositories/body';
 import { estimateCalories, processRun, type RawPoint } from './gps';
+import { ACCENTS } from '@/components/theme';
+import { getSettings } from '@/hooks/useSettings';
 
 export const LOCATION_TASK = 'fitos-run-location';
 export type RunMode = 'run' | 'walk' | 'treadmill' | 'indoor_walk';
@@ -68,7 +70,7 @@ async function startUpdates() {
     foregroundService: {
       notificationTitle: 'Kaizen is recording your activity',
       notificationBody: 'GPS route is being saved on this device.',
-      notificationColor: '#C6F432',
+      notificationColor: ACCENTS[getSettings().accent]?.a ?? '#E9C46A',
       killServiceOnDestroy: false,
     },
   });

@@ -7,6 +7,7 @@ import { celebrate } from '@/components/motion';
 import { useColors } from '@/components/theme';
 import { Card, Icon, Row, T } from '@/components/ui';
 import { HabitRow } from './HabitRow';
+import { Illustration } from '@/components/art/Illustration';
 
 const allDone = (l: { kind: string; done: boolean }[]) => l.some((h) => h.kind !== 'quit') && l.every((h) => h.kind === 'quit' || h.done);
 
@@ -20,7 +21,7 @@ export function HabitsTodayCard() {
     return (
       <Card onPress={() => router.push('/habits/edit')}>
         <Row gap={10}>
-          <Icon name="repeat" color={c.accent} />
+          <Illustration name="habits" size={64} />
           <T style={{ flex: 1 }}>Add your first habit</T>
           <Icon name="add" color={c.muted} />
         </Row>

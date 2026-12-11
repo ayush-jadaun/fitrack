@@ -29,7 +29,7 @@ export function RouteMap({ route, height = 260 }: { route: [number, number][]; h
         <Camera initialViewState={{ bounds, padding: { top: 30, bottom: 30, left: 30, right: 30 } }} />
         <GeoJSONSource id="route" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route } }}>
           <Layer id="route-casing" type="line" paint={{ 'line-color': '#0A0A0B', 'line-width': 7 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
-          <Layer id="route-line" type="line" paint={{ 'line-color': '#C6F432', 'line-width': 4 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
+          <Layer id="route-line" type="line" paint={{ 'line-color': c.accent, 'line-width': 4 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
         </GeoJSONSource>
         <GeoJSONSource id="ends" data={{
           type: 'FeatureCollection',

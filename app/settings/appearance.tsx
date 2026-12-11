@@ -1,13 +1,48 @@
+import { Pressable, Text, View } from 'react-native';
 import { useSettings } from '@/hooks/useSettings';
-import { Card, Screen, Segmented, T } from '@/components/ui';
+import { ACCENTS, paletteFor, useColors, type AccentKey } from '@/components/theme';
+import { Card, Row, Screen, Segmented, T } from '@/components/ui';
+import { Switch } from '@/components/nm/switch';
+import { haptic } from '@/components/motion';
+import { applyAppIcon } from '@/services/appIcon';
 
 export default function AppearanceSettings() {
   const s = useSettings();
+  const c = useColors();
   const { units } = s;
   return (
     <Screen>
+      <Card style={{ gap: 12 }}>
+        <T v="small">COLOUR THEME</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {(Object.keys(ACCENTS) as AccentKey[]).map((k) => {
+            const t = ACCENTS[k], p = paletteFor(k, 'dark'), on = s.accent === k;
+            return (
+              <Pressable key={k} accessibilityLabel={`${t.name} ${t.label}`} onPress={() => {
+                haptic.tap();
+                s.update({ accent: k });
+                if (s.iconFollowsTheme) applyAppIcon(k).catch(() => {});
+              }} style={{
+                width: '30.5%', alignItems: 'center', gap: 6, paddingVertical: 12, borderRadius: 16, backgroundColor: p.bg,
+                borderWidth: on ? 2 : 1, borderColor: on ? p.accent : c.line,
+              }}>
+                <Text style={{ fontSize: 30, fontWeight: '800', color: p.accent }}>改</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#F4F4F5' }}>{`${t.name} ${t.kanji}`}</Text>
+                <Text style={{ fontSize: 10, color: '#9A9AA2' }}>{t.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <View style={{ flex: 1 }}>
+            <T>App icon follows the theme</T>
+            <T v="small">Your home-screen icon switches colour too (iPhone build).</T>
+          </View>
+          <Switch value={s.iconFollowsTheme} onValueChange={(v: boolean) => { s.update({ iconFollowsTheme: v }); applyAppIcon(v ? s.accent : 'kin').catch(() => {}); }} />
+        </Row>
+      </Card>
       <Card>
-        <T v="small">THEME</T>
+        <T v="small">MODE</T>
         <Segmented value={s.theme} onChange={(theme) => s.update({ theme })} options={[{ key: 'dark', label: 'Dark' }, { key: 'light', label: 'Light' }, { key: 'system', label: 'System' }]} />
       </Card>
       <Card>

@@ -6,6 +6,7 @@ import { fmtINR } from '@/features/money/money';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
 import { Bar, Card, Icon, Row, T } from '@/components/ui';
+import { Illustration } from '@/components/art/Illustration';
 
 /** Money on the Today screen: spent today and this month, budget left, the next bill, quick add. */
 export function MoneyTodayCard() {
@@ -38,6 +39,12 @@ export function MoneyTodayCard() {
       </Row>
       {m.total && <Bar value={m.spent} max={m.total.budget} color={tone} />}
       {m.total && m.total.left > 0 && <T v="small" color={tone}>{`${fmtINR(m.total.perDayLeft)}/day left to spend`}</T>}
+      {m.spent === 0 && !bill && (
+        <Row gap={10}>
+          <Illustration name="money" size={64} />
+          <T v="small" style={{ flex: 1 }}>Nothing logged this month. Tap + to add an expense in two taps.</T>
+        </Row>
+      )}
       {bill && (
         <T v="small" color={bill.inDays <= 1 ? c.warn : c.muted}>
           {`${bill.name} ${fmtINR(bill.amount_paise)} due ${bill.inDays < 0 ? `${-bill.inDays}d ago` : bill.inDays === 0 ? 'today' : bill.inDays === 1 ? 'tomorrow' : `in ${bill.inDays} days`}`}

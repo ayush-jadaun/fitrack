@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Illustration } from '@/components/art/Illustration';
 import { router } from 'expo-router';
 import { dayKey } from '@/database/db';
 import { dayClasses, subjectStats } from '@/database/repositories/attendance';
@@ -18,7 +19,8 @@ export function AttendanceTodayCard() {
 
   if (!s.stats.length) {
     return (
-      <Card onPress={() => router.push('/attendance/setup')}>
+      <Card onPress={() => router.push('/attendance/setup')} style={{ gap: 6 }}>
+        <View style={{ alignItems: 'center' }}><Illustration name="attendance" size={120} /></View>
         <Row gap={8}>
           <Icon name="school-outline" size={18} color={c.accent} />
           <T v="h3" style={{ flex: 1 }}>Set up attendance</T>

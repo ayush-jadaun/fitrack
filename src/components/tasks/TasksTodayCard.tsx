@@ -9,6 +9,7 @@ import { useColors } from '../theme';
 import { Card, Icon, Row, T } from '../ui';
 import { TaskRow } from './TaskRow';
 import { QuickAddTask } from './QuickAddTask';
+import { Illustration } from '../art/Illustration';
 
 /** Today screen: overdue + today's top 5 by priority, tick to complete, quick add (defaults to today). */
 export function TasksTodayCard() {
@@ -34,7 +35,12 @@ export function TasksTodayCard() {
         </Pressable>
       </Row>
       {adding && <QuickAddTask onAdded={reload} defaultDay={today} placeholder='e.g. "Assignment 6pm p1"' />}
-      {list.length === 0 && !adding && <T v="small">Nothing due today. Tap + to add something.</T>}
+      {list.length === 0 && !adding && (
+        <Row gap={10}>
+          <Illustration name="tasks" size={64} />
+          <T v="small" style={{ flex: 1 }}>Nothing due today. Tap + to add something.</T>
+        </Row>
+      )}
       {list.slice(0, 5).map((t) => <TaskRow key={t.id} task={t} onChange={reload} />)}
       {list.length > 5 && (
         <Pressable onPress={() => router.push('/tasks')} hitSlop={6}><T v="small" color={c.accent}>{`+${list.length - 5} more ›`}</T></Pressable>

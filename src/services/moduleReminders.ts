@@ -1,5 +1,8 @@
-export type ModuleReminder = { time: string; title: string; body: string }; // time = HH:MM local
-export type TimedReminder = { when: number; title: string; body: string }; // when = epoch ms
+import type { Sound } from './notifications';
+
+export type ModuleReminder = { time: string; title: string; body: string; sound?: Sound }; // time = HH:MM local
+export type TimedReminder = { when: number; title: string; body: string; sound?: Sound }; // when = epoch ms
+const tag = <T extends object>(sound: Sound) => (xs: T[]) => xs.map((x) => ({ ...x, sound }));
 
 // Module repositories call rescheduleNotifications(), which calls back into here: load them lazily so the
 // notifications <-> repositories import cycle never leaves a half-initialised module.
@@ -18,11 +21,13 @@ const settle = async <T,>(ps: Promise<T[]>[]) => (await Promise.all(ps.map((p) =
  */
 export async function moduleRemindersFor(day: string): Promise<ModuleReminder[]> {
   const r = repos();
-  return settle<ModuleReminder>([r.habits.habitRemindersFor(day)]);
+  return settle<ModuleReminder>([r.habits.habitRemindersFor(day).then(tag('rin'))]);
 }
 
 /** Module reminders with exact times over the next `days` days (attendance, tasks, bills). */
 export async function moduleTimedReminders(days: number): Promise<TimedReminder[]> {
   const r = repos();
-  return settle<TimedReminder>([r.attendance.attendanceReminders(days), r.tasks.taskReminders(days), r.money.moneyReminders(days)]);
+  return settle<TimedReminder>([
+    r.attendance.attendanceReminders(days).then(tag('kane')), r.tasks.taskReminders(days).then(tag('chime')), r.money.moneyReminders(days).then(tag('coin')),
+  ]);
 }
