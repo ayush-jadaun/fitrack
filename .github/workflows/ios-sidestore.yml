@@ -47,10 +47,21 @@ jobs:
 
       - name: Build release app (unsigned, JS bundle embedded so it runs without a computer)
         run: |
-          set -o pipefail
           xcodebuild -workspace ios/Kaizen.xcworkspace -scheme Kaizen -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/Kaizen.xcarchive archive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -n 200
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > build.log 2>&1 || {
+              echo "::group::errors"; grep -nE "(error|fatal error):" build.log | sort -u | head -60; echo "::endgroup::"
+              grep -nE -B3 -A12 -m 8 "(error|fatal error):" build.log | cut -c1-400
+              exit 1
+            }
+          tail -n 20 build.log
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: build.log
 
       - name: Package .ipa (entitlements embedded with ldid so SideStore keeps HealthKit)
         run: |
