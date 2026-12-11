@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { requireOptionalNativeModule } from 'expo';
 import { DAY_MS, db, dayKey, now, startOfDay } from '@/database/db';
 import { dayLogs, sumMacros, waterTotal } from '@/database/repositories/nutrition';
 import { getSettings } from '@/hooks/useSettings';
@@ -54,18 +55,16 @@ const SOUND_NAMES: Record<Sound, string> = {
   taiko: 'Workouts (taiko)', coin: 'Money & bills (coin)', drop: 'Water (drop)',
 };
 // Android ties sound to a channel, so there is one channel per sound.
-// Builds made before the sounds were bundled reject them; those fall back to the default sound.
-let customSounds = Platform.OS !== 'android';
+// A channel's sound can never change once created, so builds without the sound files (the old FitOS dev client,
+// which also lacks expo-application) must not create kz-* channels; they use 'coach' with the default sound.
+let customSounds = Platform.OS !== 'android' ||
+  (requireOptionalNativeModule<{ applicationId?: string }>('ExpoApplication')?.applicationId ?? 'dev.fitos.app') !== 'dev.fitos.app';
 async function ensureChannels() {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync('coach', { name: 'Coach & reminders', importance: Notifications.AndroidImportance.DEFAULT });
-  try {
-    for (const [s, name] of Object.entries(SOUND_NAMES)) {
-      await Notifications.setNotificationChannelAsync(`kz-${s}`, { name, importance: Notifications.AndroidImportance.DEFAULT, sound: `${s}.wav` });
-    }
-    customSounds = true;
-  } catch {
-    customSounds = false;
+  if (!customSounds) return;
+  for (const [s, name] of Object.entries(SOUND_NAMES)) {
+    await Notifications.setNotificationChannelAsync(`kz-${s}`, { name, importance: Notifications.AndroidImportance.DEFAULT, sound: `${s}.wav` });
   }
 }
 
