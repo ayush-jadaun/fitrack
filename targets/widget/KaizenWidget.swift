@@ -18,7 +18,7 @@ struct KPayload: Decodable {
 }
 
 enum KStore {
-  static let defaultGroup = "group.dev.kaizen.app"
+  static let defaultGroup = "group.com.ayushjadaun.kaizen"
 
   /// SideStore renames App Groups for free Apple IDs and lists the real ones under ALTAppGroups.
   static func group() -> String {

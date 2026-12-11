@@ -1,8 +1,8 @@
-# Builds an unsigned iPhone app (.ipa) on GitHub's free macOS runners, for installing with SideStore
-# (free Apple ID; SideStore signs it on the phone and refreshes it every 7 days). No EAS cloud credits.
-# Output: GitHub release "ios-latest" with Kaizen.ipa. Open that release on the iPhone, save the .ipa to Files,
-# then SideStore → My Apps → + → pick the file.
-name: iOS build (SideStore)
+# Builds the iPhone app on GitHub's free macOS runners (no EAS build credits).
+#  - With the App Store Connect secrets set (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID): signs automatically
+#    with the API key (certificates/profiles are created by Xcode) and uploads to TestFlight.
+#  - Without them: an unsigned .ipa on the "ios-latest" release (for SideStore), as before.
+name: iOS build (TestFlight / SideStore)
 
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ on:
         default: 'latest'
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'scripts/**', 'supabase/**']
+    paths-ignore: ['**.md', 'scripts/**', 'supabase/**', 'docs/**']
 
 concurrency:
   group: ios-build-${{ inputs.xcode || 'default' }}
@@ -27,13 +27,22 @@ permissions:
 jobs:
   ipa:
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       # optional: prefill Supabase sync in the app (publishable values only, set as repo secrets)
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY }}
+      # read by app.config.js: the Apple team stays out of the public repo; build numbers always go up
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      BUILD_NUMBER: ${{ github.run_number }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Signing mode
+        id: mode
+        run: echo "testflight=$([ -n "$ASC_KEY_ID" ] && [ -n "$APPLE_TEAM_ID" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
@@ -53,25 +62,55 @@ jobs:
       - name: CocoaPods
         run: cd ios && pod install
 
-      - name: Build release app (unsigned, JS bundle embedded so it runs without a computer)
+      - name: App Store Connect key
+        if: steps.mode.outputs.testflight == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+
+      - name: Archive (signed for TestFlight, or unsigned for SideStore)
+        run: |
+          if [ "${{ steps.mode.outputs.testflight }}" = "true" ]; then
+            SIGN=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID"
+                  -authenticationKeyIssuerID "$ASC_ISSUER_ID" CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$APPLE_TEAM_ID")
+          else
+            SIGN=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="")
+          fi
           xcodebuild -workspace ios/Kaizen.xcworkspace -scheme Kaizen -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/Kaizen.xcarchive archive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > build.log 2>&1 || {
+            "${SIGN[@]}" > build.log 2>&1 || {
               echo "::group::errors"; grep -nE "(error|fatal error):" build.log | sort -u | head -60; echo "::endgroup::"
               grep -nE -B3 -A12 -m 8 "(error|fatal error):" build.log | cut -c1-400
               exit 1
             }
           tail -n 20 build.log
 
-      - name: Upload build log
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: xcodebuild-log
-          path: build.log
+      - name: Upload to TestFlight
+        if: steps.mode.outputs.testflight == 'true'
+        run: |
+          cat > ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath build/Kaizen.xcarchive -exportOptionsPlist ExportOptions.plist \
+            -exportPath build/export -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > export.log 2>&1 || {
+              grep -nE "error|Error" export.log | head -40; exit 1
+            }
+          tail -n 15 export.log
+          echo "Uploaded build $BUILD_NUMBER. It shows in TestFlight after Apple finishes processing (~5-15 min)."
 
-      - name: Package .ipa (entitlements embedded with ldid so SideStore keeps HealthKit)
+      - name: Package unsigned .ipa (SideStore)
+        if: steps.mode.outputs.testflight != 'true'
         run: |
           brew install ldid
           mkdir -p Payload
@@ -81,10 +120,20 @@ jobs:
           zip -qry Kaizen.ipa Payload
           ls -lh Kaizen.ipa
 
-      - name: Publish to the ios-latest release
+      - name: Publish to the ios-latest release (SideStore)
+        if: steps.mode.outputs.testflight != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete ios-latest -y --cleanup-tag || true
           gh release create ios-latest Kaizen.ipa --title "Kaizen for iPhone (SideStore)" \
             --notes "Built from ${GITHUB_SHA::7}. On the iPhone: download Kaizen.ipa → Save to Files → SideStore → My Apps → + → choose the file."
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-logs
+          path: |
+            build.log
+            export.log

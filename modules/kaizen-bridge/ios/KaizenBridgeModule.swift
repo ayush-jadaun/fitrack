@@ -5,7 +5,7 @@ import WidgetKit
 /// SideStore (free Apple ID) renames App Groups and lists the real ones under `ALTAppGroups` in Info.plist,
 /// so the group is resolved at runtime instead of hard-coded.
 public class KaizenBridgeModule: Module {
-  static let defaultGroup = "group.dev.kaizen.app"
+  static let defaultGroup = "group.com.ayushjadaun.kaizen"
 
   static func appGroup() -> String {
     if let groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String], let first = groups.first {

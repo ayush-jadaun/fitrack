@@ -10,22 +10,23 @@
     "backgroundColor": "#0A0A0B",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "dev.kaizen.app",
+      "bundleIdentifier": "com.ayushjadaun.kaizen",
       "infoPlist": {
         "UIBackgroundModes": [
           "location"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       },
       "entitlements": {
         "com.apple.security.application-groups": [
-          "group.dev.kaizen.app"
+          "group.com.ayushjadaun.kaizen"
         ]
       },
       "appleTeamId": "0000000000",
       "usesAppleSignIn": true
     },
     "android": {
-      "package": "dev.kaizen.app",
+      "package": "com.ayushjadaun.kaizen",
       "adaptiveIcon": {
         "backgroundColor": "#0A0A0B",
         "foregroundImage": "./assets/android-icon-foreground.png",
