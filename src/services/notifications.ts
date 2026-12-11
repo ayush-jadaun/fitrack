@@ -85,10 +85,18 @@ const at = (dayStart: number, hhmm: string) => {
 
 async function schedule(when: number, title: string, body: string, sound: Sound = 'chime') {
   if (when <= now() + 60_000) return; // past or too close
-  await Notifications.scheduleNotificationAsync({
-    content: { title, body, sound: customSounds ? `${sound}.wav` : 'default' },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: customSounds ? `kz-${sound}` : 'coach' },
-  });
+  const send = (custom: boolean) =>
+    Notifications.scheduleNotificationAsync({
+      content: { title, body, sound: custom ? `${sound}.wav` : 'default' },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: custom ? `kz-${sound}` : 'coach' },
+    });
+  try {
+    await send(customSounds);
+  } catch (e) {
+    if (!customSounds) throw e;
+    customSounds = false; // sound file missing from this build
+    await send(false);
+  }
 }
 
 /** Cancel and rebuild the next 3 days of notifications from current data. Safe to call often. */
