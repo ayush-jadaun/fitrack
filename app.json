@@ -23,12 +23,17 @@
         ]
       },
       "appleTeamId": "0000000000",
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-ios-dark.png",
+        "tinted": "./assets/icon-ios-tinted.png"
+      }
     },
     "android": {
       "package": "com.ayushjadaun.kaizen",
       "adaptiveIcon": {
-        "backgroundColor": "#0A0A0B",
+        "backgroundColor": "#07070A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -80,7 +85,8 @@
       [
         "expo-notifications",
         {
-          "color": "#C6F432"
+          "color": "#FF2D78",
+          "icon": "./assets/notification-icon.png"
         }
       ],
       [
@@ -149,7 +155,20 @@
           "contactsPermission": "Kaizen lets you pick friends from your contacts for lend and borrow."
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#07070A",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#07070A"
+          }
+        }
+      ]
     ],
     "extra": {
       "router": {
@@ -189,6 +208,9 @@
       },
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
     }
   }
 }
