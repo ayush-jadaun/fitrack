@@ -54,11 +54,18 @@ const SOUND_NAMES: Record<Sound, string> = {
   taiko: 'Workouts (taiko)', coin: 'Money & bills (coin)', drop: 'Water (drop)',
 };
 // Android ties sound to a channel, so there is one channel per sound.
+// Builds made before the sounds were bundled reject them; those fall back to the default sound.
+let customSounds = Platform.OS !== 'android';
 async function ensureChannels() {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync('coach', { name: 'Coach & reminders', importance: Notifications.AndroidImportance.DEFAULT });
-  for (const [s, name] of Object.entries(SOUND_NAMES)) {
-    await Notifications.setNotificationChannelAsync(`kz-${s}`, { name, importance: Notifications.AndroidImportance.DEFAULT, sound: `${s}.wav` });
+  try {
+    for (const [s, name] of Object.entries(SOUND_NAMES)) {
+      await Notifications.setNotificationChannelAsync(`kz-${s}`, { name, importance: Notifications.AndroidImportance.DEFAULT, sound: `${s}.wav` });
+    }
+    customSounds = true;
+  } catch {
+    customSounds = false;
   }
 }
 
@@ -79,8 +86,8 @@ const at = (dayStart: number, hhmm: string) => {
 async function schedule(when: number, title: string, body: string, sound: Sound = 'chime') {
   if (when <= now() + 60_000) return; // past or too close
   await Notifications.scheduleNotificationAsync({
-    content: { title, body, sound: `${sound}.wav` },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: `kz-${sound}` },
+    content: { title, body, sound: customSounds ? `${sound}.wav` : 'default' },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: customSounds ? `kz-${sound}` : 'coach' },
   });
 }
 
