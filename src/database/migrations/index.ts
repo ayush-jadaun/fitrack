@@ -1,11 +1,15 @@
 import { db, now } from '../db';
 import { SCHEMA_V1 } from '../schema/schema';
 import { EXERCISES, EXERCISES_V10, FOODS, exerciseId } from '../schema/seed';
-import { SCHEMA_V11, SCHEMA_V2, SCHEMA_V5 } from '../schema/sync';
+import { SCHEMA_V11, SCHEMA_V2, SCHEMA_V5, syncTriggers } from '../schema/sync';
 import { SCHEMA_V3, SCHEMA_V7, V3_KEYS, V7_KEYS } from '@/features/nutrition/micros';
 import { USDA_EXTRA, USDA_SR_LEGACY } from '../schema/usda';
 import { MICROS_V14 } from '../schema/usda_v14';
 import { USDA_V15 } from '../schema/usda_v15';
+import { SCHEMA_ATTENDANCE, SYNCED_ATTENDANCE } from '../schema/attendance';
+import { SCHEMA_MONEY, SYNCED_MONEY } from '../schema/money';
+import { SCHEMA_HABITS, SYNCED_HABITS } from '../schema/habits';
+import { SCHEMA_TASKS, SYNCED_TASKS } from '../schema/tasks';
 
 // Append-only: each entry upgrades from index -> index+1. Never edit a shipped migration.
 const MIGRATIONS: (() => Promise<void>)[] = [
@@ -188,6 +192,11 @@ const MIGRATIONS: (() => Promise<void>)[] = [
       );
     }
   },
+  // v16–v19: Kaizen modules. Each module owns its schema file (src/database/schema/<module>.ts).
+  async () => { await db.execAsync(SCHEMA_ATTENDANCE + '\n' + syncTriggers(SYNCED_ATTENDANCE)); },
+  async () => { await db.execAsync(SCHEMA_MONEY + '\n' + syncTriggers(SYNCED_MONEY)); },
+  async () => { await db.execAsync(SCHEMA_HABITS + '\n' + syncTriggers(SYNCED_HABITS)); },
+  async () => { await db.execAsync(SCHEMA_TASKS + '\n' + syncTriggers(SYNCED_TASKS)); },
 ];
 
 export async function migrate() {

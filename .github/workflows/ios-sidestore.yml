@@ -6,12 +6,19 @@ name: iOS build (SideStore)
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'macOS runner image'
+        default: 'macos-15'
+      xcode:
+        description: 'Xcode version (e.g. 26.2, latest-stable, latest)'
+        default: '26.2'
   push:
     branches: [main]
     paths-ignore: ['**.md', 'scripts/**', 'supabase/**']
 
 concurrency:
-  group: ios-build
+  group: ios-build-${{ inputs.xcode || 'default' }}
   cancel-in-progress: true
 
 permissions:
@@ -19,7 +26,7 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 60
     env:
       # optional: prefill Supabase sync in the app (publishable values only, set as repo secrets)
@@ -30,7 +37,8 @@ jobs:
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          # 26.2: Expo SDK 58's expo-modules-jsi fails Swift's stricter checks in Xcode 26.3+
+          xcode-version: ${{ inputs.xcode || '26.2' }}
 
       - uses: actions/setup-node@v4
         with:

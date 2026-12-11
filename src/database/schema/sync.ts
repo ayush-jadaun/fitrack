@@ -1,3 +1,8 @@
+import { SYNCED_ATTENDANCE } from './attendance.ts';
+import { SYNCED_MONEY } from './money.ts';
+import { SYNCED_HABITS } from './habits.ts';
+import { SYNCED_TASKS } from './tasks.ts';
+
 // Tables mirrored to the optional cloud, parent tables first (FK-safe apply order).
 // gps_points travel inside their run row; progress_photos stay on-device (files aren't synced).
 // Frozen: the tables migration v2 created triggers for. Never edit (shipped migration).
@@ -10,6 +15,7 @@ const V2_TABLES: [string, string][] = [
 
 export const SYNCED: [table: string, pk: string][] = [
   ...V2_TABLES.slice(0, 5), ['weekly_plan', 'id'], ...V2_TABLES.slice(5), ['strength_goals', 'id'],
+  ...SYNCED_ATTENDANCE, ...SYNCED_MONEY, ...SYNCED_HABITS, ...SYNCED_TASKS,
 ];
 
 const NOW_MS = `CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)`;

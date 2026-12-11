@@ -122,7 +122,8 @@
         {
           "motionPermission": "Kaizen counts steps with the motion sensor when no wearable is connected."
         }
-      ]
+      ],
+      "expo-status-bar"
     ]
   }
 }

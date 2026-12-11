@@ -32,8 +32,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Today',
-          tabBarLabel: 'Home',
-          ...tab('home-outline', 'home'),
+          ...tab('sunny-outline', 'sunny'),
           headerRight: () => (
             <Pressable onPress={() => router.push('/settings')} hitSlop={12} style={{ marginRight: 16 }} accessibilityLabel="Settings">
               <Ionicons name="settings-outline" size={22} color={c.text} />
@@ -41,10 +40,15 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="run" options={{ title: 'Run', ...tab('walk-outline', 'walk') }} />
-      <Tabs.Screen name="workout" options={{ title: 'Workout', ...tab('barbell-outline', 'barbell') }} />
-      <Tabs.Screen name="nutrition" options={{ title: 'Nutrition', ...tab('nutrition-outline', 'nutrition') }} />
-      <Tabs.Screen name="progress" options={{ title: 'Progress', ...tab('stats-chart-outline', 'stats-chart') }} />
+      <Tabs.Screen name="fitness" options={{ title: 'Fitness', ...tab('barbell-outline', 'barbell') }} />
+      <Tabs.Screen name="attendance" options={{ title: 'Attendance', ...tab('school-outline', 'school') }} />
+      <Tabs.Screen name="money" options={{ title: 'Money', ...tab('wallet-outline', 'wallet') }} />
+      <Tabs.Screen name="tasks" options={{ title: 'Tasks', ...tab('checkbox-outline', 'checkbox') }} />
+      {/* fitness sub-screens: still tab routes (links keep working), reached from the Fitness tab */}
+      <Tabs.Screen name="nutrition" options={{ title: 'Nutrition', href: null }} />
+      <Tabs.Screen name="workout" options={{ title: 'Workout', href: null }} />
+      <Tabs.Screen name="run" options={{ title: 'Run', href: null }} />
+      <Tabs.Screen name="progress" options={{ title: 'Progress', href: null }} />
     </Tabs>
   );
 }
