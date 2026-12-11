@@ -102,6 +102,8 @@ export default function AddFood() {
       </Row>
       <Btn small kind="secondary" icon="barbell-outline" title="Protein shake (whey, yeast, plant…)"
         onPress={() => router.push({ pathname: '/nutrition/protein', params: { meal, day } })} />
+      <Btn small kind="secondary" icon="egg-outline" title="Eggs (whole / whites)"
+        onPress={() => router.push({ pathname: '/nutrition/eggs', params: { meal, day } })} />
       {!q && templates.length > 0 && (
         <CardSection title="Meal templates (one tap)" icon="layers" color={c.protein}>
           {templates.map((t) => (

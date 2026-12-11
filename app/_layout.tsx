@@ -88,6 +88,7 @@ export default function RootLayout() {
         <Stack.Screen name="nutrition/recipe" options={{ title: 'Home recipe', presentation: 'modal' }} />
         <Stack.Screen name="nutrition/drink" options={{ title: 'Coffee / tea', presentation: 'modal' }} />
         <Stack.Screen name="nutrition/protein" options={{ title: 'Protein shake', presentation: 'modal' }} />
+        <Stack.Screen name="nutrition/eggs" options={{ title: 'Eggs', presentation: 'modal' }} />
         <Stack.Screen name="body/index" options={{ title: 'Body' }} />
         <Stack.Screen name="workout/done" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="workout/records" options={{ title: 'Personal records' }} />
