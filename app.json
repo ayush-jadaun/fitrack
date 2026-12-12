@@ -78,7 +78,7 @@
         "@kingstinct/react-native-healthkit",
         {
           "NSHealthShareUsageDescription": "Kaizen reads steps, sleep, heart rate, HRV and calories burned from Apple Health (e.g. from your smart ring) to show your activity and recovery.",
-          "NSHealthUpdateUsageDescription": false
+          "NSHealthUpdateUsageDescription": "Kaizen can save workouts you log (runs and gym sessions) to Apple Health so they show up alongside your other activity."
         }
       ],
       "@maplibre/maplibre-react-native",
