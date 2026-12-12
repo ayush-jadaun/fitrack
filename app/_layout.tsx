@@ -37,7 +37,7 @@ export default function RootLayout() {
 
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') { rescheduleNotifications(); autoSync(); } // reminders reflect what was just logged
-      if (s === 'active' && getSettings().healthEnabled) syncSteps(2).catch(() => {});
+      if (s === 'active') { autoSync(); if (getSettings().healthEnabled) syncSteps(2).catch(() => {}); } // pick up the other phone's changes
     });
     return () => sub.remove();
   }, []);

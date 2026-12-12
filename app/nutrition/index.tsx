@@ -25,7 +25,7 @@ function MicrosCard({ logs }: { logs: Awaited<ReturnType<typeof dayLogs>> }) {
     <Card>
       <Pressable onPress={() => setOpen(!open)}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Row gap={8}><Icon name="leaf-outline" color={c.good} size={18} /><T v="h3">Micronutrients</T></Row>
             {logs.length > 0 && (() => {
               const known = coverage('iron_mg');
