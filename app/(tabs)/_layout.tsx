@@ -50,9 +50,14 @@ export default function TabsLayout() {
           title: 'Today',
           ...tab('today'),
           headerRight: () => (
-            <Pressable onPress={() => router.push('/settings')} hitSlop={12} style={{ marginRight: 16 }} accessibilityLabel="Settings">
-              <Ionicons name="settings-outline" size={22} color={c.text} />
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 20, marginRight: 16 }}>
+              <Pressable onPress={() => router.push('/chat')} hitSlop={12} accessibilityLabel="Incognito chat">
+                <Ionicons name="chatbubble-ellipses-outline" size={22} color={c.text} />
+              </Pressable>
+              <Pressable onPress={() => router.push('/settings')} hitSlop={12} accessibilityLabel="Settings">
+                <Ionicons name="settings-outline" size={22} color={c.text} />
+              </Pressable>
+            </View>
           ),
         }}
       />

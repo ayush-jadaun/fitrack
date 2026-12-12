@@ -40,6 +40,14 @@ function supa(cfg: Cfg) {
   return client;
 }
 
+/** Signed-in Supabase client (sync login), or null. Used by server features such as AI chat. */
+export async function signedInClient(): Promise<SupabaseClient | null> {
+  const cfg = (await getSyncConfig()) ?? DEFAULT_CFG;
+  if (!cfg) return null;
+  const sb = supa(cfg);
+  return (await sb.auth.getSession()).data.session ? sb : null;
+}
+
 export async function syncStatus() {
   const cfg = await getSyncConfig();
   const enabled = !!(await db.getFirstAsync("SELECT 1 FROM sync_state WHERE key = 'enabled'"));
