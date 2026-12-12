@@ -65,6 +65,11 @@ export async function enableSync(cfg: Cfg, email: string, password: string, { pu
   const first = !(await state('ever_enabled'));
   await setState('enabled', '1');
   await setState('ever_enabled', '1');
+  if (first) {
+    // joining an account that already has data: take the cloud's copy first, so its rows (settings included)
+    // win over this device's fresh defaults; then local-only rows are uploaded below
+    await pull(sb);
+  }
   if (first && !pullOnly) {
     // queue every existing row once so the cloud gets a full copy
     await db.withTransactionAsync(async () => {
