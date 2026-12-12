@@ -27,7 +27,7 @@ permissions:
 jobs:
   ipa:
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 75
+    timeout-minutes: 150
     env:
       # optional: prefill Supabase sync in the app (publishable values only, set as repo secrets)
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
