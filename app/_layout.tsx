@@ -65,13 +65,14 @@ export default function RootLayout() {
     <ThemeProvider value={{ ...base, colors: { ...base.colors, background: c.bg, card: c.bg, text: c.text, border: c.border, primary: c.accent } }}>
       <StatusBar style={isLight ? 'dark' : 'light'} />
       <DialogHost />
-      <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, contentStyle: { backgroundColor: c.bg } }}>
+      <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
         <Stack.Screen name="nutrition/index" options={{ title: 'Nutrition' }} />
         <Stack.Screen name="workout/index" options={{ title: 'Workout' }} />
         <Stack.Screen name="run/index" options={{ title: 'Run' }} />
         <Stack.Screen name="progress/index" options={{ title: 'Progress' }} />
+        <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="settings/targets" options={{ title: 'Targets & profile' }} />
         <Stack.Screen name="settings/notifications" options={{ title: 'Notifications' }} />

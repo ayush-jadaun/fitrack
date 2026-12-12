@@ -1,3 +1,4 @@
+import { DEFAULT_CFG } from '@/services/sync';
 import { Pressable } from 'react-native';
 import { Redirect, Tabs, router } from 'expo-router';
 import { useSettings } from '@/hooks/useSettings';
@@ -15,7 +16,7 @@ const tab = (name: IconName) => ({
 export default function TabsLayout() {
   const c = useColors();
   const onboarded = useSettings((s) => s.onboarded);
-  if (!onboarded) return <Redirect href="/onboarding" />;
+  if (!onboarded) return <Redirect href={DEFAULT_CFG ? '/login' : '/onboarding'} />;
   return (
     <Tabs
       screenOptions={{

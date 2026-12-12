@@ -20,6 +20,11 @@ const setState = (k: string, v: string | null) =>
   db.runAsync('INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, v);
 const clearState = (k: string) => db.runAsync('DELETE FROM sync_state WHERE key = ?', k);
 
+/** Built-in project (EXPO_PUBLIC_* at build time) so a fresh install can log straight in. */
+export const DEFAULT_CFG: Cfg | null = process.env.EXPO_PUBLIC_SUPABASE_URL && process.env.EXPO_PUBLIC_SUPABASE_KEY
+  ? { url: process.env.EXPO_PUBLIC_SUPABASE_URL.replace(/\/$/, ''), anonKey: process.env.EXPO_PUBLIC_SUPABASE_KEY }
+  : null;
+
 export async function getSyncConfig(): Promise<Cfg | null> {
   const raw = await state('config');
   return raw ? (JSON.parse(raw) as Cfg) : null;
@@ -43,10 +48,12 @@ export async function syncStatus() {
   return { cfg, enabled, pending, email, lastSync: await state('last_sync') };
 }
 
-/** Sign in (or create the account on first use) and turn sync on. */
-export async function enableSync(cfg: Cfg, email: string, password: string) {
+/** Sign in (or create the account on first use) and turn sync on.
+ *  pullOnly: a fresh install logging in. Its blank defaults are not uploaded, so the account's data wins. */
+export async function enableSync(cfg: Cfg, email: string, password: string, { pullOnly = false } = {}) {
   const sb = supa(cfg);
   let res = await sb.auth.signInWithPassword({ email, password });
+  if (res.error && pullOnly) throw res.error; // logging in: never create an account by accident
   if (res.error) {
     const up = await sb.auth.signUp({ email, password });
     if (up.error) throw new Error(res.error.message);
@@ -58,7 +65,7 @@ export async function enableSync(cfg: Cfg, email: string, password: string) {
   const first = !(await state('ever_enabled'));
   await setState('enabled', '1');
   await setState('ever_enabled', '1');
-  if (first) {
+  if (first && !pullOnly) {
     // queue every existing row once so the cloud gets a full copy
     await db.withTransactionAsync(async () => {
       for (const [t, pk] of SYNCED) {
