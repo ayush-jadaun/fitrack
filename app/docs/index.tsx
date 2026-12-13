@@ -2,22 +2,14 @@ import { Pressable, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import * as Sharing from 'expo-sharing';
 import { Ionicons } from '@expo/vector-icons';
-import { addDoc, deleteDoc, docUri, listDocs, renameDoc, togglePin, type Doc } from '@/database/repositories/docs';
+import { addDoc, deleteDoc, listDocs, renameDoc, togglePin, type Doc } from '@/database/repositories/docs';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
 import { Btn, Card, Item, Loading, Screen, T } from '@/components/ui';
 import { Alert } from '@/components/Dialog';
 
 const ICON = { image: 'image-outline', pdf: 'document-text-outline', file: 'document-outline' } as const;
-
-/** Open a document: images in the app (zoomable), PDFs and other files in the phone's own viewer. */
-async function openDoc(d: Doc) {
-  if (d.kind === 'image') return router.push({ pathname: '/docs/[id]', params: { id: d.id } });
-  if (!(await Sharing.isAvailableAsync())) return Alert.alert("Can't open files on this device");
-  await Sharing.shareAsync(docUri(d), d.kind === 'pdf' ? { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' } : undefined);
-}
 
 /** Documents you need now and then: academic calendar, timetables, receipts. Kept on this phone. */
 export default function Docs() {
@@ -63,7 +55,7 @@ export default function Docs() {
           {data.map((d) => (
             <Item key={d.id} icon={d.pinned ? 'pin' : ICON[d.kind]} iconColor={d.pinned ? c.accent : undefined} title={d.title}
               sub={`${d.kind === 'image' ? 'Image' : d.kind === 'pdf' ? 'PDF' : 'File'} · ${new Date(d.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`}
-              onPress={() => openDoc(d)} onLongPress={() => manage(d)} />
+              onPress={() => router.push({ pathname: '/docs/[id]', params: { id: d.id } })} onLongPress={() => manage(d)} />
           ))}
         </Card>
       ) : (
