@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { getPref } from '@/database/repositories/money';
 import { useQuery } from '@/hooks/useQuery';
@@ -29,14 +30,22 @@ export function MoneyLock({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Ask only while a Money screen is actually showing. Tabs stay mounted in the background, so without this
+  // unlocking the phone on any other tab would pop Face ID for Money.
+  const focused = useRef(false);
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    if (enabled && !unlocked) auth();
+    return () => { focused.current = false; };
+  }, [enabled, auth]));
+
   useEffect(() => {
-    if (enabled && !ok) auth();
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') setOk(false);
-      if (s === 'active' && enabled && !unlocked) auth();
+      if (s === 'active' && enabled && !unlocked && focused.current) auth();
     });
     return () => sub.remove();
-  }, [enabled, ok, auth]);
+  }, [enabled, auth]);
 
   if (enabled === undefined) return <Loading />;
   if (!enabled || ok || !localAuth()) return <>{children}</>; // without the native module it can't lock

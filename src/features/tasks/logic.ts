@@ -126,6 +126,12 @@ export function dueLabel(day: string | null, time: string | null, today: string)
   return time ? `${base} ${time}` : base;
 }
 
+/** All reminder offsets (minutes before) of a task, largest first. remind_mins "60,10" wins over the legacy single remind_min. */
+export function parseReminds(remindMins: string | null | undefined, remindMin: number | null | undefined): number[] {
+  const list = remindMins ? remindMins.split(',').map(Number).filter((n) => Number.isFinite(n) && n >= 0) : remindMin != null ? [remindMin] : [];
+  return [...new Set(list)].sort((a, b) => b - a);
+}
+
 /** When a reminder fires (ms), or null. Date-only tasks remind relative to 09:00 that day. */
 export function reminderAt(day: string | null, time: string | null, remindMin: number | null) {
   if (!day || remindMin == null) return null;

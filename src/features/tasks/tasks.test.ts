@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_TASKS, SYNCED_TASKS } from '../../database/schema/tasks.ts';
 import { syncTriggers } from '../../database/schema/sync.ts';
-import { addDays, advanceRecurrence, compareTasks, dueLabel, firstOccurrence, groupToday, groupUpcoming, nextOccurrence, parseQuickAdd, recurLabel, reminderAt } from './logic.ts';
+import { addDays, advanceRecurrence, compareTasks, dueLabel, firstOccurrence, groupToday, groupUpcoming, nextOccurrence, parseQuickAdd, parseReminds, recurLabel, reminderAt } from './logic.ts';
 
 // --- schema smoke test (with sync triggers) ---
 const db = new DatabaseSync(':memory:');
@@ -86,3 +86,10 @@ assert.equal(plain.due_day, undefined);
 assert.equal(parseQuickAdd('Monthly report review', now).title, 'report review', 'known limitation: keywords are eaten');
 
 console.log('tasks.test: all passed');
+
+// --- several reminders per task ---
+assert.deepEqual(parseReminds('10,60', null), [60, 10]);
+assert.deepEqual(parseReminds('60,60,0', 5), [60, 0]); // list wins over the legacy single value, deduped
+assert.deepEqual(parseReminds(null, 10), [10]);
+assert.deepEqual(parseReminds(null, null), []);
+assert.deepEqual(parseReminds('', 0), [0]);

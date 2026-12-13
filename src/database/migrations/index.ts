@@ -213,6 +213,11 @@ const MIGRATIONS: (() => Promise<void>)[] = [
       );
     }
   },
+  // v22: tasks can have several reminders ("60,10" = 1 h and 10 min before); remind_min keeps the first for old code
+  async () => {
+    await db.execAsync(`ALTER TABLE task_items ADD COLUMN remind_mins TEXT;
+      UPDATE task_items SET remind_mins = CAST(remind_min AS TEXT) WHERE remind_min IS NOT NULL;`);
+  },
 ];
 
 export async function migrate() {
