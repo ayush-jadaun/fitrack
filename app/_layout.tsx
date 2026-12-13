@@ -85,6 +85,7 @@ export default function RootLayout() {
         <Stack.Screen name="run/index" options={{ title: 'Run' }} />
         <Stack.Screen name="progress/index" options={{ title: 'Progress' }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="notes/index" options={{ title: 'Notes' }} />
         <Stack.Screen name="chat" options={{ title: 'Incognito chat' }} />
         <Stack.Screen name="search" options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
         <Stack.Screen name="docs/index" options={{ title: 'Documents' }} />

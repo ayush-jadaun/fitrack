@@ -16,11 +16,8 @@ import { LayoutToggle, TaskBoard, useTaskLayout } from '@/components/tasks/TaskB
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Illustration } from '@/components/art/Illustration';
-import { NotesList } from '@/components/tasks/NotesList';
 
 type View_ = 'today' | 'upcoming' | 'projects' | 'done';
-type Mode = 'tasks' | 'notes';
-const MODE_KEY = 'tasks.mode'; // local pref: which half of the tab was open last
 const DONE_PAGE = 30;
 const OVERDUE_CAP = 5;
 
@@ -29,8 +26,6 @@ export default function TasksTab() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
-  const [mode, setMode] = useState<Mode | null>(null);
-  useEffect(() => { getKV(MODE_KEY).then((m) => setMode(m === 'notes' ? 'notes' : 'tasks')).catch(() => setMode('tasks')); }, []);
   const [view, setView] = useState<View_>('today');
   const [doneLimit, setDoneLimit] = useState(DONE_PAGE);
   const [allOverdue, setAllOverdue] = useState(false);
@@ -49,12 +44,7 @@ export default function TasksTab() {
     upcoming: groupUpcoming(data.open, today).filter((g) => g.tasks.length),
     inbox: data.open.filter((t) => !t.project_id).length,
   }), [data, today]);
-  const modeSwitch = (
-    <Segmented value={mode ?? 'tasks'} onChange={(m) => { setMode(m); setKV(MODE_KEY, m).catch(() => {}); }}
-      options={[{ key: 'tasks', label: 'Tasks' }, { key: 'notes', label: 'Notes' }]} />
-  );
-  if (mode === 'notes') return <NotesList header={modeSwitch} />;
-  if (!data || !groups || !mode) return <Loading />;
+  if (!data || !groups) return <Loading />;
   const { overdue, today: due } = groups;
   const left = overdue.length + due.length;
   const row = (t: (typeof data.open)[number], showProject = true) => <TaskRow key={t.id} task={t} onChange={reload} onLongPress={actions.open} showProject={showProject} />;
@@ -75,9 +65,10 @@ export default function TasksTab() {
         style={{ flex: 1, backgroundColor: c.bg }}>
         <View style={{ flex: 1, paddingTop: 16, paddingBottom: insets.bottom + 60, gap: 12 }}>
           <View style={{ paddingHorizontal: 16, gap: 12 }}>
-            {modeSwitch}
-            {answer}
-            <LayoutToggle l={l} />
+            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+              <View style={{ flex: 1 }}>{answer}</View>
+              <LayoutToggle l={l} />
+            </Row>
           </View>
           <TaskBoard tasks={data.all} by={l.group} projects={data.projects} onChange={reload} />
         </View>
@@ -87,16 +78,17 @@ export default function TasksTab() {
 
   return (
     <Screen>
-      {modeSwitch}
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View>
           <T v="h1">{left ? `${left} to do today` : 'All clear today'}</T>
           {overdue.length > 0 && <T v="small" color={c.danger}>{`${overdue.length} overdue`}</T>}
         </View>
+        <Row gap={8}>
+        <LayoutToggle l={l} />
         <Info title="Quick add" text={'Type naturally and Kaizen picks out the details:\n\n• Dates: today, tomorrow, fri, next mon, 15 jan, in 3 days\n• Time: 9am, 6:30pm, 18:00 (adds a reminder)\n• Priority: p1 (urgent) … p4\n• List: #College\n• Repeat: daily, every weekday, every mon and thu, every month, every 2 weeks\n\nExample: "Pay rent 1 jan 10am p1 #Home every month"\n\nTap ⤢ for the full form. Hold a task to move it to tomorrow or delete it.'} />
+        </Row>
       </Row>
 
-      <LayoutToggle l={l} />
       <QuickAddTask onAdded={reload} defaultDay={view === 'today' ? today : undefined} />
 
       <Segmented value={view} onChange={(v) => { haptic.select(); setView(v); }} options={[

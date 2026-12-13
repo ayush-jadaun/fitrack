@@ -39,9 +39,6 @@ export function LayoutToggle({ l, projectGrouping = true }: { l: ReturnType<type
   const groups = GROUPS.filter((g) => projectGrouping || g.key !== 'project');
   return (
     <Row gap={8}>
-      <View style={{ flex: 1 }}>
-        <Segmented value={l.layout} onChange={l.setLayout} options={[{ key: 'list', label: 'List' }, { key: 'board', label: 'Board' }]} />
-      </View>
       {l.layout === 'board' && (
         <Press onPress={() => setOpen(true)} hitSlop={4} accessibilityLabel="Group the board by"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 40, borderRadius: 10, backgroundColor: c.surface }}>
@@ -49,6 +46,11 @@ export function LayoutToggle({ l, projectGrouping = true }: { l: ReturnType<type
           <T v="small" color={c.text}>{GROUPS.find((g) => g.key === l.group)?.label ?? 'Stage'}</T>
         </Press>
       )}
+      <Press onPress={() => l.setLayout(l.layout === 'board' ? 'list' : 'board')} hitSlop={6}
+        accessibilityLabel={l.layout === 'board' ? 'Show as list' : 'Show as board'}
+        style={{ width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface }}>
+        <Ionicons name={l.layout === 'board' ? 'list-outline' : 'grid-outline'} size={18} color={c.accent} />
+      </Press>
       <ActionSheet isOpen={open} onClose={() => setOpen(false)} title="Group by"
         actions={groups.map((g) => ({ label: `${g.label}${g.key === l.group ? '  ✓' : ''}`, onPress: () => l.setGroup(g.key) }))} />
     </Row>

@@ -63,7 +63,15 @@ export default function TabsLayout() {
       <Tabs.Screen name="fitness" options={{ title: 'Fitness', ...tab('fitness') }} />
       <Tabs.Screen name="attendance" options={{ title: 'Attendance', ...tab('attendance') }} />
       <Tabs.Screen name="money" options={{ title: 'Money', ...tab('money') }} />
-      <Tabs.Screen name="tasks" options={{ title: 'Tasks', ...tab('tasks') }} />
+      <Tabs.Screen name="tasks" options={{
+        title: 'Tasks', ...tab('tasks'),
+        headerRight: () => (
+          <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push('/notes'); }} accessibilityRole="button" accessibilityLabel="Notes"
+            style={({ pressed }) => ({ width: 44, height: 44, marginRight: 8, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+            <Ionicons name="document-text-outline" size={22} color={c.text} />
+          </Pressable>
+        ),
+      }} />
     </Tabs>
   );
 }
