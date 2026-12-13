@@ -136,7 +136,7 @@ export default function TaskDetail() {
 
   return (
     <Screen footer={task ? <T v="small" style={{ textAlign: 'center' }}>Changes save automatically</T> : <Btn title="Create" icon="checkmark" onPress={save} style={{ flex: 1 }} />}>
-      <Stack.Screen options={{ title: !task ? 'New task' : task.done_at ? 'Completed task' : 'Task' }} />
+      <Stack.Screen options={{ title: !task ? 'New task' : task.done_at ? 'Editing completed task' : 'Task', headerRight: () => null }} />
       <TextInput autoFocus={isNew} value={f.title} onChangeText={(v) => set({ title: v })} multiline placeholder="Task" placeholderTextColor={c.muted}
         style={{ color: c.text, fontSize: 22, fontWeight: '700' }} />
 
