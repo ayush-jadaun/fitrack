@@ -107,8 +107,10 @@ export function Screen({ children, scroll = true, style, sticky, footer, onScrol
       {footer ? <View style={{ gap: space.sm, marginTop: space.sm }}>{footer}</View> : null}
     </Animated.View>
   );
+  // A JS responder on the root ate the first drag of the ScrollView (the screen "froze" for a moment). The ScrollView's
+  // keyboardShouldPersistTaps="handled" already hides the keyboard on taps outside inputs; only non-scroll screens need it.
   return (
-    <View ref={root} style={{ flex: 1, backgroundColor: c.bg }} onStartShouldSetResponder={() => true} onResponderRelease={() => Keyboard.dismiss()}>
+    <View ref={root} style={{ flex: 1, backgroundColor: c.bg }} {...(scroll ? {} : { onStartShouldSetResponder: () => true, onResponderRelease: () => Keyboard.dismiss() })}>
       {scroll ? (
         <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: pad }}
           automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} keyboardDismissMode="interactive"

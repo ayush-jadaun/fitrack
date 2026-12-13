@@ -43,7 +43,7 @@ export function SheetFrame({ title, onClose: close, children }: { title?: string
             </View>
           </View>
         </GestureDetector>
-        <View style={{ flex: 1 }} onStartShouldSetResponder={() => true} onResponderRelease={() => Keyboard.dismiss()}>{children}</View>
+        <View style={{ flex: 1 }}>{children}</View>
       </Animated.View>
     </View>
   );
