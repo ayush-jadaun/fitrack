@@ -11,6 +11,7 @@ import { recoverActiveRun } from '@/features/running/tracker';
 import { rescheduleNotifications } from '@/services/notifications';
 import { syncSteps } from '@/services/health';
 import { syncNow } from '@/services/sync';
+import { refreshWidgets, syncWidgets } from '@/features/today/widgets';
 
 // pulled rows may include settings: reload the store after each sync
 const autoSync = () => syncNow().then((r) => { if (r !== 'off') return useSettings.getState().load(); }).catch((e) => console.warn('sync', e));
@@ -18,6 +19,8 @@ import { useColors } from '@/components/theme';
 import { T } from '@/components/ui';
 import { DialogHost } from '@/components/Dialog';
 import { ConfettiHost } from '@/components/motion';
+
+let dbReady = false; // AppState can report 'active' before migrations finish on a cold start
 
 export default function RootLayout() {
   const [state, setState] = useState<'loading' | 'ready' | Error>('loading');
@@ -29,6 +32,8 @@ export default function RootLayout() {
       await migrate();
       await useSettings.getState().load();
       setState('ready');
+      dbReady = true;
+      syncWidgets().catch((e) => console.warn('widgets', e)); // home-screen widget / Siri taps made while closed
       recoverActiveRun().catch(() => {});
       rescheduleNotifications();
       if (getSettings().healthEnabled) syncSteps().catch(() => {});
@@ -36,8 +41,11 @@ export default function RootLayout() {
     })().catch((e) => setState(e instanceof Error ? e : new Error(String(e))));
 
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'background') { rescheduleNotifications(); autoSync(); } // reminders reflect what was just logged
-      if (s === 'active') { autoSync(); if (getSettings().healthEnabled) syncSteps(2).catch(() => {}); } // pick up the other phone's changes
+      if (s === 'background') { rescheduleNotifications(); autoSync(); if (dbReady) refreshWidgets().catch(() => {}); } // reminders and widgets reflect what was just logged
+      if (s === 'active') {
+        autoSync(); if (getSettings().healthEnabled) syncSteps(2).catch(() => {}); // pick up the other phone's changes
+        if (dbReady) syncWidgets().catch((e) => console.warn('widgets', e));
+      }
     });
     return () => sub.remove();
   }, []);

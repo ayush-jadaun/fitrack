@@ -9,7 +9,7 @@ on:
     inputs:
       runner:
         description: 'macOS runner image'
-        default: 'macos-26'
+        default: 'xcode-27'
       xcode:
         description: 'Xcode version (e.g. 26.2, latest-stable, latest)'
         default: 'latest'
@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 150
     env:
       # optional: prefill Supabase sync in the app (publishable values only, set as repo secrets)

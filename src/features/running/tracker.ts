@@ -5,6 +5,7 @@ import { latestValue } from '@/database/repositories/body';
 import { estimateCalories, processRun, type RawPoint } from './gps';
 import { ACCENTS } from '@/components/theme';
 import { getSettings } from '@/hooks/useSettings';
+import { endLive, liveRun } from '@/services/live';
 
 export const LOCATION_TASK = 'fitos-run-location';
 export type RunMode = 'run' | 'walk' | 'treadmill' | 'indoor_walk';
@@ -99,6 +100,7 @@ export async function startRun(mode: 'run' | 'walk') {
     await db.runAsync('DELETE FROM runs WHERE id = ?', id);
     throw e;
   }
+  liveRun(mode, 0, false);
   return id;
 }
 
@@ -109,6 +111,7 @@ export async function pauseRun(r: ActiveRun) {
     "UPDATE runs SET status = 'paused', active_s = active_s + ?, resumed_at = NULL, updated_at = ? WHERE id = ?",
     r.resumed_at ? (t - r.resumed_at) / 1000 : 0, t, r.id,
   );
+  liveRun(r.mode, timerSeconds(r), true);
 }
 
 export async function resumeRun(r: ActiveRun) {
@@ -117,6 +120,7 @@ export async function resumeRun(r: ActiveRun) {
     "UPDATE runs SET status = 'active', segment = segment + 1, resumed_at = ?, updated_at = ? WHERE id = ?", t, t, r.id,
   );
   await startUpdates();
+  liveRun(r.mode, r.active_s, false);
 }
 
 /** Re-attach GPS after the app was killed or restarted mid-run (PRD 5.4 recovery). */
@@ -136,6 +140,7 @@ export const timerSeconds = (r: ActiveRun) => r.active_s + (r.status === 'active
 
 export async function finishRun(r: ActiveRun) {
   await stopUpdates();
+  endLive('run');
   const t = now();
   const duration_s = timerSeconds(r);
   const s = processRun(await loadRawPoints(r.id));
@@ -152,6 +157,7 @@ export async function finishRun(r: ActiveRun) {
 
 export async function discardRun(r: ActiveRun) {
   await stopUpdates();
+  endLive('run');
   await db.runAsync('DELETE FROM runs WHERE id = ?', r.id); // cascades gps_points
 }
 

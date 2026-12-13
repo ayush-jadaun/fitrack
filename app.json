@@ -15,7 +15,8 @@
         "UIBackgroundModes": [
           "location"
         ],
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSSupportsLiveActivities": true
       },
       "entitlements": {
         "com.apple.security.application-groups": [
@@ -111,6 +112,7 @@
       "expo-web-browser",
       "expo-background-task",
       "expo-image",
+      "./plugins/with-kaizen-siri",
       "@bacons/apple-targets",
       [
         "expo-camera",

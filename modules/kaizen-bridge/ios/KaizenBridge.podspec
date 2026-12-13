@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'KaizenBridge'
   s.version        = '1.0.0'
-  s.summary        = 'Kaizen app <-> widget bridge (App Group storage, widget reload)'
+  s.summary        = 'Kaizen app <-> widget bridge (App Group storage, widget reload, Live Activities)'
   s.description    = s.summary
   s.license        = 'MIT'
   s.author         = 'Kaizen'
@@ -12,6 +12,6 @@ Pod::Spec.new do |s|
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
   s.source_files = '**/*.{h,m,swift}'
-  s.frameworks = 'WidgetKit'
+  s.frameworks = 'WidgetKit', 'ActivityKit'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'SWIFT_COMPILATION_MODE' => 'wholemodule' }
 end

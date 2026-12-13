@@ -1,5 +1,5 @@
 import { dayKey } from '@/database/db';
-import { dayLogs, sumMacros } from '@/database/repositories/nutrition';
+import { dayLogs, sumMacros, waterTotal } from '@/database/repositories/nutrition';
 import { getSettings } from '@/hooks/useSettings';
 import type { WidgetItem } from '../../../modules/kaizen-bridge';
 
@@ -18,4 +18,9 @@ export async function fitnessWidgetItems(): Promise<WidgetItem[]> {
       progress: goals.protein ? m.protein / goals.protein : 0, tone: m.protein >= goals.protein - 10 ? 'good' : 'warn', url: 'kaizen://nutrition',
     },
   ];
+}
+
+/** Water for the interactive widget and Siri; a tap adds one glass (same 250 ml as Quick add). */
+export async function waterWidget() {
+  return { ml: await waterTotal(dayKey()), goal: getSettings().goals.waterMl, glass: 250 };
 }

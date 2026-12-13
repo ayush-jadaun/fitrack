@@ -18,23 +18,6 @@ struct KPayload: Decodable {
 }
 
 enum KStore {
-  static let defaultGroup = "group.com.ayushjadaun.kaizen"
-
-  /// SideStore renames App Groups for free Apple IDs and lists the real ones under ALTAppGroups.
-  static func group() -> String {
-    if let groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String], let first = groups.first {
-      return first
-    }
-    // The extension lives in Kaizen.app/PlugIns/<widget>.appex: also check the host app's Info.plist.
-    let appURL = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-    if let app = Bundle(url: appURL),
-       let groups = app.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
-       let first = groups.first {
-      return first
-    }
-    return defaultGroup
-  }
-
   static func load(_ family: WidgetFamily) -> KPayload? {
     let key: String
     switch family {
@@ -42,7 +25,7 @@ enum KStore {
     case .systemLarge: key = "w.large"
     default: key = "w.medium"
     }
-    guard let raw = UserDefaults(suiteName: group())?.string(forKey: key), let data = raw.data(using: .utf8) else {
+    guard let raw = KShared.defaults?.string(forKey: key), let data = raw.data(using: .utf8) else {
       return nil
     }
     return try? JSONDecoder().decode(KPayload.self, from: data)
@@ -124,6 +107,7 @@ struct KCell: View {
         .foregroundColor(kTone(item.tone))
         .lineLimit(1)
         .minimumScaleFactor(0.6)
+        .widgetAccentable()
       if let sub = item.sub {
         Text(sub)
           .font(.system(size: 11))
@@ -131,7 +115,7 @@ struct KCell: View {
           .lineLimit(big ? 2 : 1)
       }
       if let progress = item.progress {
-        KBar(progress: progress, color: kTone(item.tone))
+        KBar(progress: progress, color: kTone(item.tone)).widgetAccentable()
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -148,7 +132,7 @@ struct KView: View {
     Group {
       if items.isEmpty {
         VStack(alignment: .leading, spacing: 4) {
-          Text("Kaizen").font(.headline).foregroundColor(kAccent)
+          Text("Kaizen").font(.headline).foregroundColor(kAccent).widgetAccentable()
           Text("Open the app to fill this widget.").font(.caption).foregroundColor(kMuted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -157,7 +141,7 @@ struct KView: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       } else if family == .systemMedium {
         VStack(alignment: .leading, spacing: 8) {
-          Text(title).font(.system(size: 11, weight: .bold)).foregroundColor(kAccent)
+          Text(title).font(.system(size: 11, weight: .bold)).foregroundColor(kAccent).widgetAccentable()
           LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], alignment: .leading, spacing: 10) {
             ForEach(Array(items.prefix(4).enumerated()), id: \.offset) { pair in
               KCell(item: pair.element, big: false)
@@ -167,7 +151,7 @@ struct KView: View {
         }
       } else {
         VStack(alignment: .leading, spacing: 10) {
-          Text(title).font(.system(size: 12, weight: .bold)).foregroundColor(kAccent)
+          Text(title).font(.system(size: 12, weight: .bold)).foregroundColor(kAccent).widgetAccentable()
           ForEach(Array(items.prefix(7).enumerated()), id: \.offset) { pair in
             KCell(item: pair.element, big: false)
           }
@@ -206,5 +190,7 @@ struct KaizenWidget: Widget {
 struct KaizenWidgets: WidgetBundle {
   var body: some Widget {
     KaizenWidget()
+    KaizenTodayWidget()
+    KaizenLiveActivity()
   }
 }

@@ -22,3 +22,24 @@ export async function attendanceWidgetItems(): Promise<WidgetItem[]> {
   }
   return items;
 }
+
+export type UpcomingClass = { n: string; s: number; e: number };
+const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00`).getTime();
+
+/** The next few classes (epoch ms), today first, for Siri ("What's my next class") and the class countdown. */
+export async function upcomingClasses(limit = 4): Promise<UpcomingClass[]> {
+  const out: UpcomingClass[] = [];
+  const now = Date.now();
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  for (let i = 0; i < 7 && out.length < limit; i++, d.setDate(d.getDate() + 1)) {
+    const day = dayKey(d);
+    for (const c of (await dayClasses(day)).classes) {
+      if (!c.start || c.status === 'cancelled') continue;
+      const s = at(day, c.start);
+      const e = c.end_time ? at(day, c.end_time) : s + 3_600_000;
+      if (e > now) out.push({ n: c.name, s, e });
+    }
+  }
+  return out.slice(0, limit);
+}

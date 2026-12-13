@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { AppState, Pressable, TextInput, View } from 'react-native';
 import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
@@ -22,6 +22,8 @@ import { Badge } from '@/components/nm/badge';
 import { EmptyState } from '@/components/nm/empty-state';
 import { ActionSheet } from '@/components/nm/action-sheet';
 import { fmtDuration, num, round, weightIn, weightOut } from '@/utils/units';
+import { endLive, startLive } from '@/services/live';
+import { getShared, setShared } from '../../modules/kaizen-bridge';
 
 const TYPES: SetType[] = ['working', 'warmup', 'drop', 'failure'];
 const TYPE_LABEL: Record<SetType, string> = { working: '', warmup: 'W', drop: 'D', failure: 'F' };
@@ -159,10 +161,18 @@ export default function ActiveWorkout() {
     if (restNotif.current) Notifications.cancelScheduledNotificationAsync(restNotif.current).catch(() => {});
     restNotif.current = null;
   };
-  const startRest = async (s: number) => {
+  const restStarted = useRef(0);
+  const endRest = () => { cancelRestNotif(); setRestEnd(null); endLive('rest'); };
+  const startRest = async (s: number, extend = false) => {
     cancelRestNotif();
-    setRestEnd(Date.now() + s * 1000);
+    const t = Date.now();
+    restStarted.current = t;
+    setRestEnd(t + s * 1000);
     setRestTotal(s);
+    // lock screen / Dynamic Island countdown; Siri's "Start rest timer" reuses the last rest length
+    startLive('rest', { title: 'Rest', subtitle: 'Next set when it hits zero', start: t, end: t + s * 1000, countsDown: true, icon: 'timer' });
+    setShared('rest.end', t + s * 1000);
+    if (!extend) setShared('rest.last', s);
     try {
       if ((await Notifications.getPermissionsAsync()).granted) {
         restNotif.current = await Notifications.scheduleNotificationAsync({
@@ -173,7 +183,14 @@ export default function ActiveWorkout() {
     } catch { /* timer still works in-app */ }
   };
   const restLeft = restEnd ? Math.max(0, Math.round((restEnd - Date.now()) / 1000)) : 0;
-  useEffect(() => { if (restEnd && restLeft === 0) setRestEnd(null); }, [restEnd, restLeft]);
+  useEffect(() => { if (restEnd && restLeft === 0) { setRestEnd(null); endLive('rest'); } }, [restEnd, restLeft]);
+  // "Skip" on the Live Activity (SkipRestIntent) leaves a timestamp in the App Group
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active' && Number(getShared('rest.skipped') ?? 0) > restStarted.current) { cancelRestNotif(); setRestEnd(null); }
+    });
+    return () => sub.remove();
+  }, []);
 
   if (!w) return <Loading />;
   const done = w.exercises.flatMap((e) => e.sets).filter((s) => s.completed);
@@ -183,14 +200,14 @@ export default function ActiveWorkout() {
   const finish = () => Alert.alert(past ? 'Save workout?' : 'Finish workout?', past ? 'Every set with reps is saved.' : 'Unchecked sets will be removed.', [
     { text: 'Cancel' },
     { text: past ? 'Save' : 'Finish', onPress: async () => {
-      cancelRestNotif();
+      endRest();
       const kept = await finishWorkout(w.id);
       if (!kept) { await deleteWorkout(w.id); router.replace('/workout'); return; }
       router.replace({ pathname: '/workout/done', params: { id: w.id } });
     } },
   ]);
   const discard = () => Alert.alert('Discard workout?', 'All sets from this session will be deleted.', [
-    { text: 'Keep' }, { text: 'Discard', style: 'destructive', onPress: async () => { cancelRestNotif(); await deleteWorkout(w.id); router.replace('/workout'); } },
+    { text: 'Keep' }, { text: 'Discard', style: 'destructive', onPress: async () => { endRest(); await deleteWorkout(w.id); router.replace('/workout'); } },
   ]);
 
   return (
@@ -235,8 +252,8 @@ export default function ActiveWorkout() {
           <Row style={{ justifyContent: 'space-between' }}>
             <Row gap={8}><Icon name="timer-outline" color={c.accent} /><T v="h2">Rest {fmtDuration(restLeft)}</T></Row>
             <Row gap={6}>
-              <Button variant="outline" size="sm" onPress={() => startRest(restLeft + 15)}>+15s</Button>
-              <Button variant="ghost" size="sm" onPress={() => { cancelRestNotif(); setRestEnd(null); }}>Skip</Button>
+              <Button variant="outline" size="sm" onPress={() => startRest(restLeft + 15, true)}>+15s</Button>
+              <Button variant="ghost" size="sm" onPress={endRest}>Skip</Button>
             </Row>
           </Row>
           <Bar value={restLeft} max={restTotal || 1} />
