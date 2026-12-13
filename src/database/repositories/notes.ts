@@ -29,8 +29,8 @@ export async function createNote(i: NoteInput) {
 }
 
 /** Autosave: writes only the given fields. */
-export async function updateNote(id: string, patch: Pick<NoteInput, 'title' | 'body' | 'project_id'>) {
-  const keys = (['title', 'body', 'project_id'] as const).filter((k) => patch[k] !== undefined);
+export async function updateNote(id: string, patch: Pick<NoteInput, 'title' | 'body' | 'project_id' | 'mood'>) {
+  const keys = (['title', 'body', 'project_id', 'mood'] as const).filter((k) => patch[k] !== undefined);
   if (!keys.length) return;
   await db.runAsync(`UPDATE task_notes SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...keys.map((k) => patch[k] ?? null), now(), id);
 }
