@@ -9,6 +9,7 @@ import { Alert } from '@/components/Dialog';
 import { TimePill } from '@/components/fields';
 import { useColors } from '@/components/theme';
 import { CardSection, Row, Screen, T } from '@/components/ui';
+import { haptic } from '@/components/motion';
 import { Button } from '@/components/nm/button';
 import { Input } from '@/components/nm/input';
 import { Switch } from '@/components/nm/switch';
@@ -52,24 +53,29 @@ export default function EditHabit() {
 
   const toggleDay = (d: string) => {
     const next = days.includes(d) ? days.replace(d, '') : [...days, d].sort().join('');
-    if (next) setDays(next);
+    if (next) { haptic.select(); setDays(next); }
   };
 
   async function save() {
-    if (!name.trim()) return Alert.alert('Name it', 'e.g. Drink water, Read, No junk food.');
+    if (!name.trim()) { haptic.error(); return Alert.alert('Name it', 'e.g. Drink water, Read, No junk food.'); }
     const n = kind === 'count' ? Math.round(Number(target)) : kind === 'weekly' ? weekly : 1;
-    if (!Number.isFinite(n) || n < 1) return Alert.alert('Daily target', 'Enter a number of 1 or more.');
+    if (!Number.isFinite(n) || n < 1) { haptic.error(); return Alert.alert('Daily target', 'Enter a number of 1 or more.'); }
     setBusy(true);
     const saved = await saveHabit({
       id, name: name.trim(), kind, icon, color, target: n, unit: kind === 'count' && unit.trim() ? unit.trim() : null,
       days: kind === 'yesno' || kind === 'count' ? days : '0123456', reminder: remind ? time : null,
     });
     await rescheduleNotifications();
+    haptic.success();
     if (id) router.back(); else router.replace({ pathname: '/habits/[id]', params: { id: saved } });
   }
 
   return (
-    <Screen>
+    <Screen footer={
+      <Button size="lg" fullWidth style={{ flex: 1 }} loading={busy} onPress={save} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />}>
+        {id ? 'Save' : 'Create habit'}
+      </Button>
+    }>
       <Stack.Screen options={{ title: id ? 'Edit habit' : 'New habit' }} />
       <Row gap={12}>
         <HabitIcon icon={icon} color={color} size={48} />
@@ -115,7 +121,7 @@ export default function EditHabit() {
       <CardSection title="Look" icon="color-palette-outline">
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
           {HABIT_ICONS.map((i) => (
-            <Pressable key={i} onPress={() => setIcon(i)} accessibilityLabel={i}
+            <Pressable key={i} onPress={() => { haptic.select(); setIcon(i); }} accessibilityLabel={i}
               style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: icon === i ? color : 'transparent' }}>
               <Ionicons name={i} size={20} color={icon === i ? color : c.muted} />
             </Pressable>
@@ -123,7 +129,7 @@ export default function EditHabit() {
         </Row>
         <Row gap={10}>
           {HABIT_COLORS.map((k) => (
-            <Pressable key={k} onPress={() => setColor(k)} accessibilityLabel={`Colour ${k}`}
+            <Pressable key={k} onPress={() => { haptic.select(); setColor(k); }} accessibilityLabel={`Colour ${k}`}
               style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: k, borderWidth: color === k ? 3 : 0, borderColor: c.text }} />
           ))}
         </Row>
@@ -134,9 +140,6 @@ export default function EditHabit() {
         {remind && <Row style={{ justifyContent: 'space-between' }}><T>Time</T><TimePill value={time} onCommit={setTime} /></Row>}
       </CardSection>
 
-      <Button size="lg" fullWidth loading={busy} onPress={save} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />}>
-        {id ? 'Save' : 'Create habit'}
-      </Button>
     </Screen>
   );
 }

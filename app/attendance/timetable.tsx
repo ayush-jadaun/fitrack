@@ -10,6 +10,8 @@ import { Sheet } from '@/components/nm/sheet';
 import { Tag } from '@/components/nm/tag';
 import { Alert } from '@/components/Dialog';
 import { validTime } from '@/components/fields';
+import { haptic } from '@/components/motion';
+import { toast } from '@/components/undo';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -75,15 +77,19 @@ function SlotSheet({ draft, setDraft, subjects, onClose }: {
   const set = (p: Partial<Draft>) => cur && setDraft({ ...cur, ...p });
 
   const save = async () => {
-    if (!cur?.subject_id) return Alert.alert('Pick a subject', 'Add subjects in Attendance setup first if the list is empty.');
-    if (!validTime(cur.start) || !validTime(cur.end_time)) return Alert.alert('Times', 'Use 24h time, e.g. 09:30 and 10:30.');
-    if (pad(cur.end_time) <= pad(cur.start)) return Alert.alert('Times', 'The class ends before it starts.');
+    if (!cur?.subject_id) { haptic.error(); return Alert.alert('Pick a subject', 'Add subjects in Attendance setup first if the list is empty.'); }
+    if (!validTime(cur.start) || !validTime(cur.end_time)) { haptic.error(); return Alert.alert('Times', 'Use 24h time, e.g. 09:30 and 10:30.'); }
+    if (pad(cur.end_time) <= pad(cur.start)) { haptic.error(); return Alert.alert('Times', 'The class ends before it starts.'); }
     await saveSlot({ id: cur.id, subject_id: cur.subject_id, dow: cur.dow, start: pad(cur.start), end_time: pad(cur.end_time) });
+    haptic.success();
     onClose(true);
   };
   const remove = async () => {
-    if (cur?.id) await deleteSlot(cur.id);
+    if (!cur?.id) return onClose(false);
+    haptic.heavy();
+    const undo = await deleteSlot(cur.id);
     onClose(true);
+    toast('Class removed from timetable', async () => { await undo(); onClose(true); });
   };
 
   return (

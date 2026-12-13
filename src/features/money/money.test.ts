@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  accountBalances, budgetStatus, detectSubscriptions, normName, splitBill, fmtINR, goalStatus, groupIN, monthBounds, monthlyCost, netWorth, nextDue,
+  accountBalances, budgetPace, budgetStatus, detectSubscriptions, normName, splitBill, fmtINR, goalStatus, groupIN, monthBounds, monthlyCost, netWorth, nextDue,
   occurrenceOnOrAfter, personBalances, shiftMonth, summarize, toPaise, type Txn,
 } from './money.ts';
 import { guessMapping, importHash, parseBankSms, parseCSV, parseReceiptTotal, parseStatementDate, receiptMerchant, rowsToTxns } from './parse.ts';
@@ -55,6 +55,13 @@ assert.equal(b.status, 'warn');
 assert.equal(b.projected, 930000);
 assert.equal(budgetStatus(600000, 100000, '2026-12-15').status, 'ok');
 assert.equal(budgetStatus(600000, 700000, '2026-12-15').status, 'over');
+// pace: ₹3,100 budget, 31-day month, day 10 → fair share ₹1,000, 22 days left (today included)
+const pace = budgetPace(310000, 120000, '2026-12-10');
+assert.deepEqual([pace.expected, pace.ahead, pace.daysLeft, pace.hot], [100000, 20000, 22, true]); // 20% ahead, 6% of budget
+assert.equal(budgetPace(310000, 110000, '2026-12-10').hot, false, '10% ahead is fine');
+assert.equal(budgetPace(310000, 14000, '2026-12-01').hot, false, 'day 1: ₹140 vs ₹100 share is 40% ahead but tiny');
+assert.equal(budgetPace(310000, 50000, '2026-12-10').ahead, -50000, 'under pace is negative');
+assert.equal(budgetPace(310000, 0, '2026-12-31').paceAt, 1);
 
 // bills
 const rent = { freq: 'monthly' as const, due_day: 31, due_month: null, last_paid_day: null };

@@ -7,6 +7,7 @@ import { MICROS, type MicroKey } from '@/features/nutrition/micros';
 import { useColors } from '@/components/theme';
 import { Btn, Card, CardSection, Icon, Input, Row, Screen, T, Info } from '@/components/ui';
 import { num } from '@/utils/units';
+import { haptic } from '@/components/motion';
 
 type Line = { food: Food; grams: string };
 
@@ -26,8 +27,9 @@ export default function RecipeBuilder() {
 
   useEffect(() => {
     let live = true;
-    if (q.trim().length >= 2) searchFoods(q).then((r) => live && setResults(r.slice(0, 8))); else setResults([]);
-    return () => { live = false; };
+    // 150 ms debounce; `live` drops answers to older queries
+    const t = setTimeout(() => { if (q.trim().length >= 2) searchFoods(q, 8).then((r) => live && setResults(r)); else setResults([]); }, 150);
+    return () => { live = false; clearTimeout(t); };
   }, [q]);
 
   const items = lines.map((l) => ({ ...l, g: num(l.grams) ?? 0 }));
@@ -40,8 +42,8 @@ export default function RecipeBuilder() {
   const per = { kcal: tot.kcal / nServ, protein: tot.protein / nServ, carbs: tot.carbs / nServ, fat: tot.fat / nServ };
 
   async function save(logToo: boolean) {
-    if (!name.trim()) return Alert.alert('Name your dish', 'e.g. Mom\'s rajma');
-    if (!items.length || totalG <= 0) return Alert.alert('Add ingredients', 'Search and add what went into the dish, with grams.');
+    if (!name.trim()) return haptic.error(), Alert.alert('Name your dish', 'e.g. Mom\'s rajma');
+    if (!items.length || totalG <= 0) return haptic.error(), Alert.alert('Add ingredients', 'Search and add what went into the dish, with grams.');
     const k = 100 / dishG; // stored per 100 g of the finished dish
     // a micronutrient is only known if every ingredient has it; otherwise it stays unknown (never 0)
     const micro = Object.fromEntries(MICROS.map((m) => {
@@ -54,11 +56,18 @@ export default function RecipeBuilder() {
       source: `Home recipe: ${items.map((l) => `${Math.round(l.g)} g ${l.food.name}`).join(', ')}`,
     });
     if (logToo && meal && day) { await logFood(id, meal, dishG / nServ, day); router.dismissTo('/nutrition'); return; }
+    haptic.success();
     if (router.canGoBack()) router.back(); else router.replace('/nutrition');
   }
 
   return (
-    <Screen>
+    <Screen footer={
+      <View style={{ flex: 1 }}>
+        {meal && day
+          ? <Btn title={`Save & log 1 serving${items.length ? ` · ${Math.round(per.kcal)} kcal` : ''}`} icon="checkmark" onPress={() => save(true)} />
+          : <Btn title="Save recipe" icon="bookmark-outline" onPress={() => save(false)} />}
+      </View>
+    }>
       <Card>
         <Input label="Dish name" value={name} onChangeText={setName} placeholder="e.g. Mom's rajma, egg bhurji" />
         <Row>
@@ -83,7 +92,7 @@ export default function RecipeBuilder() {
         ))}
         <Input placeholder="Search to add an ingredient (rajma, onion, ghee…)" value={q} onChangeText={setQ} />
         {results.map((f) => (
-          <Pressable key={f.id} onPress={() => { setLines([...lines, { food: f, grams: `${Math.round(f.serving_g)}` }]); setQ(''); }}
+          <Pressable key={f.id} onPress={() => { haptic.tap(); setLines([...lines, { food: f, grams: `${Math.round(f.serving_g)}` }]); setQ(''); }}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}>
             <Icon name="add-circle" color={c.accent} size={20} />
             <T style={{ flex: 1 }} numberOfLines={1}>{f.name}</T>
@@ -104,8 +113,7 @@ export default function RecipeBuilder() {
         </Card>
       )}
 
-      {meal && day && <Btn title={`Save & log 1 serving to ${meal}`} icon="checkmark" onPress={() => save(true)} />}
-      <Btn title="Save recipe" icon="bookmark-outline" kind={meal ? 'secondary' : 'primary'} onPress={() => save(false)} />
+      {meal && day && <Btn title="Save recipe only" icon="bookmark-outline" kind="secondary" onPress={() => save(false)} />}
     </Screen>
   );
 }

@@ -4,19 +4,20 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { dayKey } from '@/database/db';
 import {
-  addSubtask, addTask, completeTask, deleteSubtask, deleteTask, getTask, listProjects, parseRecur, subtasks, toggleSubtask, uncompleteTask, updateTask,
+  addSubtask, addTask, deleteSubtask, getTask, listProjects, parseRecur, subtasks, toggleSubtask, uncompleteTask, updateTask,
 } from '@/database/repositories/tasks';
-import { addDays, firstOccurrence, fromDay, parseReminds, recurLabel, type Priority, type Recur } from '@/features/tasks/logic';
+import { addDays, firstOccurrence, fromDay, parseQuickAdd, parseReminds, recurLabel, type Priority, type Recur } from '@/features/tasks/logic';
 import { requestNotificationPermission } from '@/services/notifications';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
-import { Card, Loading, Row, Screen, T } from '@/components/ui';
+import { Btn, Card, Loading, Row, Screen, T } from '@/components/ui';
 import { Alert } from '@/components/Dialog';
 import { Button } from '@/components/nm/button';
 import { Tag } from '@/components/nm/tag';
 import { Textarea } from '@/components/nm/textarea';
 import { haptic } from '@/components/motion';
-import { priorityColor } from '@/components/tasks/TaskRow';
+import { finishTask, priorityColor, removeTask } from '@/components/tasks/TaskRow';
+import { toast } from '@/components/undo';
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const REMIND: { label: string; dateOnly: string; min: number | null }[] = [
@@ -30,11 +31,12 @@ const validTime = (t: string) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t);
 /** Create (id = 'new', defaults pre-picked: type a title, tap Create) or edit a task: priority, list, due, reminders, repeat, checklist. */
 export default function TaskDetail() {
   const c = useColors();
-  const { id, day, project } = useLocalSearchParams<{ id: string; day?: string; project?: string }>();
+  const { id, day, project, title } = useLocalSearchParams<{ id: string; day?: string; project?: string; title?: string }>();
   const isNew = id === 'new';
   const { data, reload } = useQuery(async () => ({ task: await getTask(id), subs: await subtasks(id), projects: await listProjects() }), [id]);
   const [f, setF] = useState<{ title: string; notes: string; priority: Priority; project_id: string | null; due_day: string | null; due_time: string; reminds: number[]; recur: Recur | null } | null>(null);
   const [newSub, setNewSub] = useState('');
+  const [more, setMore] = useState(!isNew);
   const task = data?.task;
 
   useEffect(() => {
@@ -45,8 +47,14 @@ export default function TaskDetail() {
       due_time: task.due_time ?? '', reminds: parseReminds(task.remind_mins, task.remind_min), recur: parseRecur(task.recur),
     });
     // new task defaults: P4, today (or the list's day), reminder at the time (9:00 when there's no time)
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- defaults for a new task
-    else if (isNew) setF({ title: '', notes: '', priority: 4, project_id: project || null, due_day: day || dayKey(), due_time: '', reminds: [0], recur: null });
+    else if (isNew) {
+      // text typed into quick add (⤢): keep what it understood ("assignment 6pm p1")
+      const q = title ? parseQuickAdd(title, new Date()) : null;
+      setF({
+        title: q?.title ?? title ?? '', notes: '', priority: q?.priority ?? 4, project_id: project || null, due_day: q?.due_day ?? (day || dayKey()),
+        due_time: q?.due_time ?? '', reminds: [0], recur: q?.recur ?? null,
+      });
+    }
   }, [task, isNew]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!data) return <Loading />;
@@ -64,15 +72,15 @@ export default function TaskDetail() {
   };
 
   const save = async () => {
-    if (!f.title.trim()) return Alert.alert('Add a title');
-    if (f.due_time && !validTime(f.due_time)) return Alert.alert('Use 24h time, e.g. 18:30');
+    if (!f.title.trim()) { haptic.error(); return Alert.alert('Add a title'); }
+    if (f.due_time && !validTime(f.due_time)) { haptic.error(); return Alert.alert('Use 24h time, e.g. 18:30'); }
     if (f.reminds.length && f.due_day && !(await requestNotificationPermission())) {
       Alert.alert('Notifications are off', 'Allow notifications for Kaizen in Settings to get reminders.');
     }
     const input = { ...f, notes: f.notes.trim() || null, due_time: f.due_time ? f.due_time.padStart(5, '0') : null, reminds: f.due_day ? f.reminds : [] };
     if (task) await updateTask(task.id, input);
     else await addTask(input);
-    haptic.tap();
+    haptic.success();
     router.back();
   };
 
@@ -82,7 +90,7 @@ export default function TaskDetail() {
   ];
 
   return (
-    <Screen>
+    <Screen footer={<Btn title={task ? 'Save' : 'Create'} icon="checkmark" onPress={save} style={{ flex: 1 }} />}>
       <Stack.Screen options={{ title: !task ? 'New task' : task.done_at ? 'Completed task' : 'Task' }} />
       <TextInput autoFocus={isNew} value={f.title} onChangeText={(v) => set({ title: v })} multiline placeholder="Task" placeholderTextColor={c.muted}
         style={{ color: c.text, fontSize: 22, fontWeight: '700' }} />
@@ -113,7 +121,12 @@ export default function TaskDetail() {
             <Pressable hitSlop={10} onPress={() => set({ due_day: addDays(f.due_day!, 1) })}><Ionicons name="chevron-forward" size={22} color={c.accent} /></Pressable>
           </Row>
         )}
-        {f.due_day && (
+        {!more && !f.due_time && !f.recur && (
+          <Pressable onPress={() => { haptic.select(); setMore(true); }} hitSlop={8}>
+            <T v="small" color={c.accent}>Time, reminders, repeat, notes ›</T>
+          </Pressable>
+        )}
+        {(more || f.due_time || f.recur) && f.due_day && (
           <Section label="TIME" inline>
             <Tag label="None" selected={!f.due_time} onPress={() => set({ due_time: '' })} />
             {TIMES.map((t) => <Tag key={t} label={t} selected={f.due_time === t} onPress={() => set({ due_time: t })} />)}
@@ -122,7 +135,7 @@ export default function TaskDetail() {
               style={{ color: c.text, minWidth: 64, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: c.surface2, textAlign: 'center' }} />
           </Section>
         )}
-        {f.due_day && (
+        {(more || f.due_time || f.recur) && f.due_day && (
           <Section label="REMIND" inline>
             {REMIND.map((r) => {
               // pick as many as you like; None clears them
@@ -132,11 +145,11 @@ export default function TaskDetail() {
             })}
           </Section>
         )}
-        <Section label="REPEAT" inline>
+        {(more || f.due_time || f.recur) && <Section label="REPEAT" inline>
           {recurOptions.map(([label, r]) => (
             <Tag key={label} label={label} selected={(f.recur?.freq ?? null) === (r?.freq ?? null)} onPress={() => setRecur(r)} />
           ))}
-        </Section>
+        </Section>}
         {f.recur?.freq === 'weekly' && (
           <Row gap={6}>
             {DOW.map((d, i) => {
@@ -166,7 +179,7 @@ export default function TaskDetail() {
         <T v="small">{`CHECKLIST${data.subs.length ? ` · ${data.subs.filter((s) => s.done).length}/${data.subs.length}` : ''}`}</T>
         {data.subs.map((s) => (
           <Pressable key={s.id} onPress={async () => { haptic.tap(); await toggleSubtask(s); reload(); }}
-            onLongPress={() => Alert.alert('Delete item?', s.title, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteSubtask(s.id).then(reload) }])}>
+            onLongPress={async () => { haptic.heavy(); const undo = await deleteSubtask(s.id); reload(); toast(`Removed "${s.title}"`, async () => { await undo(); reload(); }); }}>
             <Row gap={10} style={{ paddingVertical: 4 }}>
               <Ionicons name={s.done ? 'checkbox' : 'square-outline'} size={20} color={s.done ? c.good : c.muted} />
               <T color={s.done ? c.muted : c.text} style={s.done ? { textDecorationLine: 'line-through', flex: 1 } : { flex: 1 }}>{s.title}</T>
@@ -180,20 +193,17 @@ export default function TaskDetail() {
         </Row>
       </Card>}
 
-      <Textarea label="Notes" value={f.notes} onChangeText={(v) => set({ notes: v })} minRows={3} maxRows={10} placeholder="Links, details…" />
+      {(more || !!f.notes) && <Textarea label="Notes" value={f.notes} onChangeText={(v) => set({ notes: v })} minRows={3} maxRows={10} placeholder="Links, details…" />}
 
-      <Button size="lg" fullWidth onPress={save}>{task ? 'Save' : 'Create'}</Button>
       {task && <Row gap={10}>
         <View style={{ flex: 1 }}>
           <Button variant="outline" fullWidth onPress={async () => {
-            if (task.done_at) await uncompleteTask(task.id); else { haptic.success(); await completeTask(task.id); }
+            if (task.done_at) { haptic.tap(); await uncompleteTask(task.id); } else await finishTask(task, () => {});
             router.back();
           }}>{task.done_at ? 'Mark not done' : f.recur ? 'Done (next one)' : 'Complete'}</Button>
         </View>
         <View style={{ flex: 1 }}>
-          <Button variant="ghost" fullWidth onPress={() => Alert.alert('Delete task?', task.title, [
-            { text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteTask(task.id).then(() => router.back()) },
-          ])}>Delete</Button>
+          <Button variant="ghost" fullWidth color={c.danger} onPress={() => { removeTask(task, () => {}); router.back(); }}>Delete</Button>
         </View>
       </Row>}
     </Screen>

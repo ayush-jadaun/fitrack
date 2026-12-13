@@ -3,6 +3,7 @@ import {
   addDays, canSkip, dowOf, isClassDay, isHoliday, needToAttend, pct, remainingClasses, semesterSkips, standing,
   type Holiday, type Standing,
 } from '@/features/attendance/calc';
+import { restore, snapshot } from './undo';
 
 export type Kind = 'lecture' | 'lab';
 export type Status = 'present' | 'absent' | 'cancelled';
@@ -28,7 +29,14 @@ export async function saveSubject(s: Partial<Subject> & { name: string }) {
   );
   return id;
 }
-export const deleteSubject = (id: string) => db.runAsync('DELETE FROM att_subjects WHERE id = ?', id);
+/** Deletes the subject with (cascade) its slots and records; resolves to its undo. */
+export async function deleteSubject(id: string) {
+  const [s, slots, recs] = await Promise.all([
+    snapshot('att_subjects', 'id = ?', id), snapshot('att_slots', 'subject_id = ?', id), snapshot('att_records', 'subject_id = ?', id),
+  ]);
+  await db.runAsync('DELETE FROM att_subjects WHERE id = ?', id);
+  return async () => { await restore('att_subjects', s); await restore('att_slots', slots); await restore('att_records', recs); };
+}
 
 // ---------- timetable ----------
 export type SlotRow = Slot & { name: string; kind: Kind };
@@ -48,7 +56,15 @@ export async function saveSlot(s: Omit<Slot, 'id'> & { id?: string }) {
   );
   return id;
 }
-export const deleteSlot = (id: string) => db.runAsync('DELETE FROM att_slots WHERE id = ?', id);
+/** Past records keep their history (slot_id SET NULL); the undo re-links them. */
+export async function deleteSlot(id: string) {
+  const [slot, recs] = await Promise.all([snapshot('att_slots', 'id = ?', id), db.getAllAsync<{ id: string }>('SELECT id FROM att_records WHERE slot_id = ?', id)]);
+  await db.runAsync('DELETE FROM att_slots WHERE id = ?', id);
+  return async () => {
+    await restore('att_slots', slot);
+    for (const r of recs) await db.runAsync('UPDATE att_records SET slot_id = ?, updated_at = ? WHERE id = ?', id, now(), r.id);
+  };
+}
 
 // ---------- semester + holidays ----------
 const DEFAULT_SEMESTER: Semester = { start_day: null, end_day: null, remind_on: 1, remind_at: '17:30' };
@@ -70,7 +86,12 @@ export async function addHoliday(from: string, to: string, label: string) {
   await db.runAsync('INSERT INTO att_holidays (id, from_day, to_day, label, created_at, updated_at) VALUES (?,?,?,?,?,?)',
     uuid(), from, to < from ? from : to, label.trim(), t, t);
 }
-export const deleteHoliday = (id: string) => db.runAsync('DELETE FROM att_holidays WHERE id = ?', id);
+/** Resolves to its undo. */
+export async function deleteHoliday(id: string) {
+  const rows = await snapshot('att_holidays', 'id = ?', id);
+  await db.runAsync('DELETE FROM att_holidays WHERE id = ?', id);
+  return () => restore('att_holidays', rows);
+}
 
 // ---------- marking ----------
 /** Mark a timetable class (one record per slot per day; marking again changes it). */
@@ -95,7 +116,12 @@ export async function addExtra(subjectId: string, day: string, status: Status, s
 }
 export const setRecordStatus = (id: string, status: Status) =>
   db.runAsync('UPDATE att_records SET status = ?, updated_at = ? WHERE id = ?', status, now(), id);
-export const deleteRecord = (id: string) => db.runAsync('DELETE FROM att_records WHERE id = ?', id);
+/** Resolves to its undo. */
+export async function deleteRecord(id: string) {
+  const rows = await snapshot('att_records', 'id = ?', id);
+  await db.runAsync('DELETE FROM att_records WHERE id = ?', id);
+  return () => restore('att_records', rows);
+}
 
 // ---------- views ----------
 export type DayClass = {

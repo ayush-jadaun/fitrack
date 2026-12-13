@@ -5,7 +5,7 @@ import { useQuery } from '@/hooks/useQuery';
 import { Tag } from '@/components/nm/tag';
 import { useSettings, type Settings } from '@/hooks/useSettings';
 import { NumField } from '@/components/fields';
-import { Btn, Card, Row, Screen, Segmented, T } from '@/components/ui';
+import { Btn, Group, Row, Screen, Segmented, T } from '@/components/ui';
 import { useColors } from '@/components/theme';
 import { lengthIn, lengthOut, round, weightIn, weightOut } from '@/utils/units';
 
@@ -29,9 +29,8 @@ export default function TargetsSettings() {
   const setGoal = (k: Exclude<keyof Settings['goals'], 'weightGoal'>) => (n: number | null) => n != null && n >= 0 && s.update({ goals: { ...goals, [k]: n } });
 
   return (
-    <Screen>
-      <Card>
-        <T v="small">WEIGHT GOAL</T>
+    <Screen footer={<Btn kind="secondary" icon="calculator-outline" title="Recalculate from scratch" onPress={() => router.push('/onboarding')} style={{ flex: 1 }} />}>
+      <Group fields title="Weight goal">
         <NumField label={`Target weight ${units.weight}`} value={wg ? round(weightOut(wg.targetKg, units), 1) : null}
           onCommit={(n) => setWeightGoal(n ? weightIn(n, units) : null)} />
         <Row gap={6} style={{ flexWrap: 'wrap' }}>
@@ -42,20 +41,17 @@ export default function TargetsSettings() {
             {`By ${new Date(wg.targetAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}: ${round(weightOut(st.perWeek ?? 0, units), 2)} ${units.weight}/week, about ${Math.round(st.deficitPerDay ?? 0)} kcal a day below your burn.${st.fast ? ' Faster than 1% of your weight a week: risks muscle loss. Consider a later date.' : ''}`}
           </T>
         ) : <T v="small">{kg == null ? 'Log your weight first.' : 'Enter a target weight, then pick when.'}</T>}
-      </Card>
-      <Card>
-        <T v="small">NUTRITION / DAY</T>
+      </Group>
+      <Group fields title="Nutrition per day">
         <Row><NumField label="Calories" value={goals.kcal} onCommit={setGoal('kcal')} /><NumField label="Protein g" value={goals.protein} onCommit={setGoal('protein')} /></Row>
         <Row><NumField label="Carbs g" value={goals.carbs} onCommit={setGoal('carbs')} /><NumField label="Fat g" value={goals.fat} onCommit={setGoal('fat')} /><NumField label="Fibre g" value={goals.fibre} onCommit={setGoal('fibre')} /></Row>
         <NumField label="Water ml" value={goals.waterMl} onCommit={setGoal('waterMl')} />
-      </Card>
-      <Card>
-        <T v="small">ACTIVITY</T>
+      </Group>
+      <Group fields title="Activity">
         <Row><NumField label="Steps / day" value={goals.steps} onCommit={setGoal('steps')} /><NumField label="Gym / week" value={goals.weeklyGym} onCommit={setGoal('weeklyGym')} /></Row>
         <NumField label="Running km / week" value={goals.weeklyRunKm} onCommit={setGoal('weeklyRunKm')} />
-      </Card>
-      <Card>
-        <T v="small">PROFILE</T>
+      </Group>
+      <Group fields title="Profile">
         <Row>
           <NumField label={`Height ${units.length}`} value={profile.heightCm ? round(lengthOut(profile.heightCm, units), 1) : null}
             onCommit={(n) => s.update({ profile: { ...profile, heightCm: n ? lengthIn(n, units) : null } })} />
@@ -63,8 +59,7 @@ export default function TargetsSettings() {
         </Row>
         <Segmented value={profile.sex ?? 'unset'} onChange={(v) => s.update({ profile: { ...profile, sex: v === 'unset' ? null : v } })}
           options={[{ key: 'male', label: 'Male' }, { key: 'female', label: 'Female' }, { key: 'unset', label: 'Not set' }]} />
-      </Card>
-      <Btn kind="secondary" icon="calculator-outline" title="Recalculate from scratch" onPress={() => router.push('/onboarding')} />
+      </Group>
     </Screen>
   );
 }

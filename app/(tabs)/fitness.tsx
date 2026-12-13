@@ -16,7 +16,7 @@ import { stepsOn } from '@/services/health';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Bar, Btn, Card, Icon, Row, Screen, T, Loading, Info } from '@/components/ui';
+import { Bar, Btn, Card, Icon, Press, Row, Screen, T, Loading, Info } from '@/components/ui';
 import { LineChart, Ring } from '@/components/charts';
 import { celebrate, useCountUp } from '@/components/motion';
 import { QuickAdd } from '@/components/QuickAdd';
@@ -107,10 +107,10 @@ export default function FitnessTab() {
         {/* sections that used to be tabs */}
         <Row gap={8}>
           {([['nutrition', 'Food', 'food'], ['workout', 'Gym', 'gym'], ['run', 'Run', 'run'], ['progress', 'Progress', 'progress']] as const).map(([href, label, icon]) => (
-            <Pressable key={href} onPress={() => router.push(`/${href}`)} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 14, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}>
+            <Press key={href} onPress={() => router.push(`/${href}`)} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 14, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}>
               <ModuleIcon name={icon} size={22} focused />
               <T v="small" color={c.text}>{label}</T>
-            </Pressable>
+            </Press>
           ))}
         </Row>
         {/* week strip: one ring per day, filled by calories vs target */}

@@ -37,3 +37,21 @@ export async function deleteDoc(d: Doc) {
   if (f.exists) f.delete();
   await db.runAsync('DELETE FROM docs WHERE id = ?', d.id);
 }
+
+/**
+ * Delete with undo: the row goes now, the file a few seconds later unless `undo` runs first.
+ * (If the app dies in between, the file is just left behind in the docs folder.)
+ */
+export async function deleteDocUndoable(d: Doc, graceMs = 6000) {
+  await db.runAsync('DELETE FROM docs WHERE id = ?', d.id);
+  let undone = false;
+  setTimeout(() => {
+    if (undone) return;
+    const f = new File(docDir(), d.file);
+    if (f.exists) f.delete();
+  }, graceMs);
+  return async () => {
+    undone = true;
+    await db.runAsync('INSERT OR IGNORE INTO docs (id, title, file, kind, pinned, created_at) VALUES (?,?,?,?,?,?)', d.id, d.title, d.file, d.kind, d.pinned, d.created_at);
+  };
+}

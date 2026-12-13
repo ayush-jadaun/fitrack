@@ -18,6 +18,7 @@ const autoSync = () => syncNow().then((r) => { if (r !== 'off') return useSettin
 import { useColors } from '@/components/theme';
 import { T } from '@/components/ui';
 import { DialogHost } from '@/components/Dialog';
+import { ToastHost } from '@/components/undo';
 import { ConfettiHost } from '@/components/motion';
 
 let dbReady = false; // AppState can report 'active' before migrations finish on a cold start
@@ -82,6 +83,7 @@ export default function RootLayout() {
         <Stack.Screen name="progress/index" options={{ title: 'Progress' }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="chat" options={{ title: 'Incognito chat' }} />
+        <Stack.Screen name="search" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24, headerShown: false, contentStyle: { backgroundColor: c.bg } }} />
         <Stack.Screen name="docs/index" options={{ title: 'Documents' }} />
         <Stack.Screen name="docs/[id]" options={{ title: 'Document' }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
@@ -99,12 +101,12 @@ export default function RootLayout() {
         <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
         <Stack.Screen name="workout/routine" options={{ title: 'Routine' }} />
         <Stack.Screen name="workout/exercise" options={{ title: 'Exercise' }} />
-        <Stack.Screen name="nutrition/add" options={{ title: 'Add food', presentation: 'modal' }} />
-        <Stack.Screen name="nutrition/food" options={{ title: 'Custom food', presentation: 'modal' }} />
-        <Stack.Screen name="nutrition/recipe" options={{ title: 'Home recipe', presentation: 'modal' }} />
-        <Stack.Screen name="nutrition/drink" options={{ title: 'Coffee / tea', presentation: 'modal' }} />
-        <Stack.Screen name="nutrition/protein" options={{ title: 'Protein shake', presentation: 'modal' }} />
-        <Stack.Screen name="nutrition/eggs" options={{ title: 'Eggs', presentation: 'modal' }} />
+        <Stack.Screen name="nutrition/add" options={{ title: 'Add food', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
+        <Stack.Screen name="nutrition/food" options={{ title: 'Custom food', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
+        <Stack.Screen name="nutrition/recipe" options={{ title: 'Home recipe', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
+        <Stack.Screen name="nutrition/drink" options={{ title: 'Coffee / tea', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
+        <Stack.Screen name="nutrition/protein" options={{ title: 'Protein shake', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
+        <Stack.Screen name="nutrition/eggs" options={{ title: 'Eggs', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
         <Stack.Screen name="body/index" options={{ title: 'Body' }} />
         <Stack.Screen name="workout/done" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="workout/records" options={{ title: 'Personal records' }} />
@@ -115,6 +117,7 @@ export default function RootLayout() {
         <Stack.Screen name="workout/goals" options={{ title: 'Strength goals' }} />
         <Stack.Screen name="workout/goal" options={{ title: 'Goal' }} />
       </Stack>
+      <ToastHost />
       <ConfettiHost />
     </ThemeProvider>
     </MateTheme>

@@ -2,14 +2,13 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Alert } from '@/components/Dialog';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { db } from '@/database/db';
 import { type Food, type Meal, addCustomFood, getFood, logFood, macrosFor } from '@/database/repositories/nutrition';
 import { useColors } from '@/components/theme';
-import { Card, Row, Screen, Segmented, T } from '@/components/ui';
+import { Btn, Card, Row, Screen, Segmented, T } from '@/components/ui';
+import { haptic } from '@/components/motion';
 import { Input } from '@/components/nm/input';
 import { Tag } from '@/components/nm/tag';
-import { Button } from '@/components/nm/button';
 import { num } from '@/utils/units';
 
 // typical label values per 30 g scoop; the user overwrites them from their own tub
@@ -64,7 +63,7 @@ export default function ProteinShake() {
 
   async function log() {
     if (!meal || !day) return;
-    if (sg <= 0 || n <= 0 || (num(p) ?? 0) <= 0) return Alert.alert('Check the label', 'Enter scoop size, protein per scoop and number of scoops.');
+    if (sg <= 0 || n <= 0 || (num(p) ?? 0) <= 0) return haptic.error(), Alert.alert('Check the label', 'Enter scoop size, protein per scoop and number of scoops.');
     const name = `${TYPES[kind].label} shake · ${n} × ${sg} g scoop (${num(p)} g protein each)${mMl ? ` · ${mMl} ml ${MILKS[milk].label.toLowerCase()}` : ' · water'}`;
     const k = 100 / shakeG;
     const existing = await db.getFirstAsync<{ id: string }>('SELECT id FROM foods WHERE is_custom = 1 AND name = ?', name);
@@ -83,11 +82,13 @@ export default function ProteinShake() {
   }
 
   return (
-    <Screen>
+    <Screen footer={meal && day ? (
+      <View style={{ flex: 1 }}><Btn title={`Log shake · ${Math.round(tot.protein)} g protein`} icon="checkmark" onPress={log} /></View>
+    ) : undefined}>
       <Card>
         <T v="small">PROTEIN TYPE</T>
         <Row gap={6} style={{ flexWrap: 'wrap' }}>
-          {(Object.keys(TYPES) as Kind[]).map((k) => <Tag key={k} label={TYPES[k].label} selected={kind === k} onPress={() => choose(k)} />)}
+          {(Object.keys(TYPES) as Kind[]).map((k) => <Tag key={k} label={TYPES[k].label} selected={kind === k} onPress={() => { haptic.select(); choose(k); }} />)}
         </Row>
       </Card>
       <Card>
@@ -106,13 +107,13 @@ export default function ProteinShake() {
       <Card>
         <T v="small">SCOOPS</T>
         <Row gap={6} style={{ flexWrap: 'wrap' }}>
-          {['0.5', '1', '1.5', '2', '3'].map((s) => <Tag key={s} label={s === '0.5' ? '½' : s} selected={scoops === s} onPress={() => setScoops(s)} />)}
+          {['0.5', '1', '1.5', '2', '3'].map((s) => <Tag key={s} label={s === '0.5' ? '½' : s} selected={scoops === s} onPress={() => { haptic.select(); setScoops(s); }} />)}
         </Row>
         <T v="small">MIXED WITH</T>
-        <Segmented value={milk} onChange={setMilk} options={(Object.keys(MILKS) as Milk[]).map((k) => ({ key: k, label: MILKS[k].label }))} />
+        <Segmented value={milk} onChange={(k) => { haptic.select(); setMilk(k); }} options={(Object.keys(MILKS) as Milk[]).map((k) => ({ key: k, label: MILKS[k].label }))} />
         {milk !== 'none' && (
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
-            {['150', '200', '250', '300', '400'].map((m) => <Tag key={m} label={`${m} ml`} selected={milkMl === m} onPress={() => setMilkMl(m)} />)}
+            {['150', '200', '250', '300', '400'].map((m) => <Tag key={m} label={`${m} ml`} selected={milkMl === m} onPress={() => { haptic.select(); setMilkMl(m); }} />)}
           </Row>
         )}
         {milk === 'none' && <T v="small">Water adds nothing, so it isn't counted.</T>}
@@ -128,9 +129,6 @@ export default function ProteinShake() {
         </Row>
         {mMl > 0 && <T v="small">{`Milk adds ${Math.round(mm.protein)} g protein and ${Math.round(mm.kcal)} kcal.`}</T>}
       </Card>
-      {meal && day && (
-        <Button size="lg" fullWidth onPress={log} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />}>{`Log to ${meal}`}</Button>
-      )}
       <T v="small">Saved to My foods, so next time it's one tap from Recent.</T>
     </Screen>
   );

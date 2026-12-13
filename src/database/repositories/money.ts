@@ -1,9 +1,10 @@
 import { db, dayKey, now, uuid } from '@/database/db';
 import {
-  accountBalances, addDays, budgetStatus, detectSubscriptions, fmtINR, goalStatus, monthBounds, netWorth, nextDue, personBalances, summarize,
+  accountBalances, addDays, budgetPace, budgetStatus, detectSubscriptions, fmtINR, goalStatus, monthBounds, netWorth, nextDue, personBalances, summarize,
   type Bill, type Kind, type SubCandidate, type Txn,
 } from '@/features/money/money';
 import { importHash, type ImportRow } from '@/features/money/parse';
+import { restore, snapshot } from './undo';
 
 export type Account = { id: string; name: string; type: 'bank' | 'cash' | 'card' | 'wallet'; opening_paise: number; archived: number; sort: number };
 export type Category = { id: string; name: string; kind: 'expense' | 'income'; icon: string; budget_paise: number | null; sort: number; archived: number };
@@ -49,7 +50,9 @@ export async function saveAccount(a: { id?: string; name: string; type: Account[
   if (a.id) await db.runAsync('UPDATE money_accounts SET name = ?, type = ?, opening_paise = ?, updated_at = ? WHERE id = ?', a.name, a.type, a.opening_paise, t, a.id);
   else await db.runAsync('INSERT INTO money_accounts (id, name, type, opening_paise, archived, sort, created_at, updated_at) VALUES (?,?,?,?,0,?,?,?)', uuid(), a.name, a.type, a.opening_paise, t, t, t);
 }
-export const archiveAccount = (id: string) => db.runAsync('UPDATE money_accounts SET archived = 1, updated_at = ? WHERE id = ?', now(), id);
+const setFlag = async (table: string, col: string, v: number, id: string) => { await db.runAsync(`UPDATE ${table} SET ${col} = ?, updated_at = ? WHERE id = ?`, v, now(), id); };
+/** Archive; resolves to its undo. */
+export const archiveAccount = async (id: string) => { await setFlag('money_accounts', 'archived', 1, id); return () => setFlag('money_accounts', 'archived', 0, id); };
 
 // ---------- categories ----------
 export const listCategories = (kind?: Category['kind']) =>
@@ -60,7 +63,7 @@ export async function saveCategory(c: { id?: string; name: string; kind: Categor
   else await db.runAsync('INSERT INTO money_categories (id, name, kind, icon, budget_paise, sort, archived, created_at, updated_at) VALUES (?,?,?,?,NULL,99,0,?,?)', uuid(), c.name, c.kind, c.icon ?? 'pricetag-outline', t, t);
 }
 export const setBudget = (id: string, paise: number | null) => db.runAsync('UPDATE money_categories SET budget_paise = ?, updated_at = ? WHERE id = ?', paise, now(), id);
-export const archiveCategory = (id: string) => db.runAsync('UPDATE money_categories SET archived = 1, updated_at = ? WHERE id = ?', now(), id);
+export const archiveCategory = async (id: string) => { await setFlag('money_categories', 'archived', 1, id); return () => setFlag('money_categories', 'archived', 0, id); };
 
 // ---------- people ----------
 export async function listPeople() {
@@ -75,7 +78,12 @@ export async function addPerson(name: string) {
   await db.runAsync('INSERT INTO money_people (id, name, created_at, updated_at) VALUES (?,?,?,?)', id, name.trim(), t, t);
   return id;
 }
-export const deletePerson = (id: string) => db.runAsync('DELETE FROM money_people WHERE id = ?', id);
+/** Deletes the person and (cascade) their history; resolves to its undo. */
+export async function deletePerson(id: string) {
+  const [p, txns] = await Promise.all([snapshot('money_people', 'id = ?', id), snapshot('money_txns', 'person_id = ?', id)]);
+  await db.runAsync('DELETE FROM money_people WHERE id = ?', id);
+  return async () => { await restore('money_people', p); await restore('money_txns', txns); };
+}
 
 // ---------- transactions ----------
 export async function addTxn(i: TxnInput) {
@@ -95,7 +103,12 @@ export async function updateTxn(id: string, i: TxnInput) {
     i.merchant?.trim() || null, i.note?.trim() || null, i.day ?? dayKey(), now(), id,
   );
 }
-export const deleteTxn = (id: string) => db.runAsync('DELETE FROM money_txns WHERE id = ?', id);
+/** Resolves to its undo. */
+export async function deleteTxn(id: string) {
+  const rows = await snapshot('money_txns', 'id = ?', id);
+  await db.runAsync('DELETE FROM money_txns WHERE id = ?', id);
+  return () => restore('money_txns', rows);
+}
 
 const TXN_SELECT = `SELECT t.*, c.name AS category_name, c.icon AS category_icon, a.name AS account_name, a2.name AS to_account_name, p.name AS person_name
   FROM money_txns t LEFT JOIN money_categories c ON c.id = t.category_id LEFT JOIN money_accounts a ON a.id = t.account_id
@@ -158,12 +171,14 @@ export async function monthOverview(day = dayKey()) {
   const ref = today >= from && today < to ? today : addDays(to, -1); // past months are judged at month end
   const budgets = cats.filter((c) => c.budget_paise).map((c) => {
     const spent = sum.byCategory.get(c.id) ?? 0;
-    return { ...c, spent, ...budgetStatus(c.budget_paise!, spent, ref) };
+    return { ...c, spent, ...budgetStatus(c.budget_paise!, spent, ref), pace: budgetPace(c.budget_paise!, spent, ref) };
   }).sort((a, b) => b.pct - a.pct);
   const totalBudget = overall ? Number(overall) : budgets.reduce((a, b) => a + (b.budget_paise ?? 0), 0);
   const top = [...sum.byCategory.entries()].map(([id, v]) => ({ id, v, cat: cats.find((c) => c.id === id) })).sort((a, b) => b.v - a.v);
+  // the category furthest ahead of pace (this month only): the Money tab's gentle nudge
+  const hot = ref === today ? budgets.filter((b) => b.pace.hot && b.status !== 'over').sort((a, b) => b.pace.ahead - a.pace.ahead)[0] ?? null : null;
   return {
-    from, to, txns, ...sum, budgets, top,
+    from, to, txns, ...sum, budgets, top, hot,
     total: totalBudget ? { budget: totalBudget, ...budgetStatus(totalBudget, sum.spent, ref) } : null,
     spentToday: txns.filter((t) => t.day === today && t.kind === 'expense').reduce((a, t) => a + t.amount_paise, 0),
   };
@@ -180,7 +195,7 @@ export async function listBills() {
   }).sort((a, b) => a.due.localeCompare(b.due));
 }
 export async function saveBill(b: Omit<BillRow, 'id' | 'active' | 'created_at' | 'last_paid_day'> & { id?: string; last_paid_day?: string | null }) {
-  const t = now();
+  const t = now(), id = b.id ?? uuid();
   if (b.id) {
     await db.runAsync(
       'UPDATE money_bills SET name = ?, kind = ?, amount_paise = ?, freq = ?, due_day = ?, due_month = ?, remind_days = ?, category_id = ?, account_id = ?, updated_at = ? WHERE id = ?',
@@ -190,20 +205,27 @@ export async function saveBill(b: Omit<BillRow, 'id' | 'active' | 'created_at' |
     await db.runAsync(
       `INSERT INTO money_bills (id, name, kind, amount_paise, freq, due_day, due_month, remind_days, category_id, account_id, last_paid_day, active, created_at, updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?)`,
-      uuid(), b.name, b.kind, b.amount_paise, b.freq, b.due_day, b.due_month, b.remind_days, b.category_id, b.account_id, b.last_paid_day ?? null, t, t,
+      id, b.name, b.kind, b.amount_paise, b.freq, b.due_day, b.due_month, b.remind_days, b.category_id, b.account_id, b.last_paid_day ?? null, t, t,
     );
   }
+  return id;
 }
+/** Soft delete; resolves to its undo. */
 export async function deleteBill(id: string) {
-  await db.runAsync('UPDATE money_bills SET active = 0, updated_at = ? WHERE id = ?', now(), id);
+  await setFlag('money_bills', 'active', 0, id);
+  return () => setFlag('money_bills', 'active', 1, id);
 }
-/** Pay a bill: logs the expense and moves the next due date on. */
+/** Pay a bill: logs the expense and moves the next due date on. Resolves to its undo. */
 export async function payBill(b: BillRow, day = dayKey()) {
-  await addTxn({
+  const id = await addTxn({
     kind: 'expense', amount_paise: b.amount_paise, account_id: b.account_id, category_id: b.category_id ?? (b.kind === 'subscription' ? 'mcat_subscriptions' : 'mcat_bills'),
     bill_id: b.id, merchant: b.name, day, source: 'bill',
   });
   await db.runAsync('UPDATE money_bills SET last_paid_day = ?, updated_at = ? WHERE id = ?', day, now(), b.id);
+  return async () => {
+    await db.runAsync('DELETE FROM money_txns WHERE id = ?', id);
+    await db.runAsync('UPDATE money_bills SET last_paid_day = ?, updated_at = ? WHERE id = ?', b.last_paid_day, now(), b.id);
+  };
 }
 
 // ---------- subscription radar ----------
@@ -222,16 +244,27 @@ export async function subscriptionCandidates() {
   ]);
   return detectSubscriptions(txns, today, bills.map((b) => b.name), ignored);
 }
+/** Resolves to its undo. */
 export async function ignoreSubscription(key: string) {
-  const s = await ignoredSubs();
-  s.add(key);
-  await setPref(IGNORED_SUBS, JSON.stringify([...s]));
+  const edit = async (add: boolean) => {
+    const s = await ignoredSubs();
+    if (add) s.add(key); else s.delete(key);
+    await setPref(IGNORED_SUBS, JSON.stringify([...s]));
+  };
+  await edit(true);
+  return () => edit(false);
 }
-/** Track a detected subscription as a bill; the last payment counts as paid so the next reminder is for the next one. */
-export const trackSubscription = (c: SubCandidate) => saveBill({
-  name: c.name, kind: 'subscription', amount_paise: c.amount_paise, freq: c.freq, due_day: c.due_day, due_month: c.due_month,
-  remind_days: 2, category_id: 'mcat_subscriptions', account_id: c.account_id, last_paid_day: c.last,
-});
+/**
+ * Track a detected subscription as a bill; the last payment counts as paid so the next reminder is for the next one.
+ * Resolves to its undo (the new bill has no payments of its own, so it is simply removed).
+ */
+export async function trackSubscription(c: SubCandidate) {
+  const id = await saveBill({
+    name: c.name, kind: 'subscription', amount_paise: c.amount_paise, freq: c.freq, due_day: c.due_day, due_month: c.due_month,
+    remind_days: 2, category_id: 'mcat_subscriptions', account_id: c.account_id, last_paid_day: c.last,
+  });
+  return async () => { await db.runAsync('DELETE FROM money_bills WHERE id = ?', id); };
+}
 
 /**
  * Bill reminders for the shared notification scheduler (src/services/moduleReminders.ts): `remind_days`
@@ -266,7 +299,12 @@ export async function saveGoal(g: { id?: string; name: string; target_paise: num
   if (g.id) await db.runAsync('UPDATE money_goals SET name = ?, target_paise = ?, deadline = ?, updated_at = ? WHERE id = ?', g.name, g.target_paise, g.deadline, t, g.id);
   else await db.runAsync('INSERT INTO money_goals (id, name, target_paise, deadline, archived, created_at, updated_at) VALUES (?,?,?,?,0,?,?)', uuid(), g.name, g.target_paise, g.deadline, t, t);
 }
-export const deleteGoal = (id: string) => db.runAsync('DELETE FROM money_goals WHERE id = ?', id);
+/** Deletes the goal and (cascade) its contributions; resolves to its undo. */
+export async function deleteGoal(id: string) {
+  const [g, contribs] = await Promise.all([snapshot('money_goals', 'id = ?', id), snapshot('money_goal_contribs', 'goal_id = ?', id)]);
+  await db.runAsync('DELETE FROM money_goals WHERE id = ?', id);
+  return async () => { await restore('money_goals', g); await restore('money_goal_contribs', contribs); };
+}
 export async function contribute(goalId: string, paise: number, note?: string) {
   const t = now();
   await db.runAsync('INSERT INTO money_goal_contribs (id, goal_id, amount_paise, day, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', uuid(), goalId, paise, dayKey(), note ?? null, t, t);
@@ -284,7 +322,8 @@ export async function saveHolding(h: { id?: string; name: string; kind: Holding[
       uuid(), h.name, h.kind, h.invested_paise, h.value_paise, h.monthly_paise, dayKey(), t, t);
   }
 }
-export const deleteHolding = (id: string) => db.runAsync('UPDATE money_holdings SET archived = 1, updated_at = ? WHERE id = ?', now(), id);
+/** Soft delete; resolves to its undo. */
+export const deleteHolding = async (id: string) => { await setFlag('money_holdings', 'archived', 1, id); return () => setFlag('money_holdings', 'archived', 0, id); };
 
 export async function netWorthData() {
   const [accounts, holdings, people] = await Promise.all([listAccounts(), listHoldings(), listPeople()]);

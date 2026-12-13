@@ -6,9 +6,9 @@ import { skipLine } from '@/features/attendance/calc';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
 import { Bar, Btn, Card, Loading, Row, Screen, Stat, T } from '@/components/ui';
-import { Alert } from '@/components/Dialog';
 import { haptic } from '@/components/motion';
 import { SubjectSheet } from '@/components/attendance/SubjectSheet';
+import { toast } from '@/components/undo';
 
 const NEXT: Record<Status, Status> = { present: 'absent', absent: 'cancelled', cancelled: 'present' };
 const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
@@ -55,9 +55,12 @@ export default function SubjectScreen() {
           {history.map((h) => (
             <Pressable key={h.id}
               onPress={() => { haptic.tap(); setRecordStatus(h.id, NEXT[h.status]).then(reload); }}
-              onLongPress={() => Alert.alert('Delete this record?', `${fmtDay(h.day)}${h.start ? ` · ${h.start}` : ''}`, [
-                { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteRecord(h.id).then(reload) },
-              ])}>
+              onLongPress={async () => {
+                haptic.heavy();
+                const undo = await deleteRecord(h.id);
+                reload();
+                toast(`Deleted ${fmtDay(h.day)}${h.start ? ` · ${h.start}` : ''}`, async () => { await undo(); reload(); });
+              }}>
               <Row style={{ justifyContent: 'space-between', paddingVertical: 8 }}>
                 <T>{`${fmtDay(h.day)}${h.start ? ` · ${h.start}` : ''}${h.slot_id ? '' : ' · extra'}`}</T>
                 <T v="small" color={tone[h.status]} style={{ fontWeight: '700' }}>{h.status}</T>

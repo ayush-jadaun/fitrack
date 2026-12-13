@@ -11,7 +11,9 @@ import { DAY_NAMES, PlanDayEditor } from '@/components/PlanDayEditor';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Card, CardSection, Icon, Row, RowItem, Screen, T } from '@/components/ui';
+import { Btn, Card, CardSection, Icon, Row, RowItem, Screen, Section, T } from '@/components/ui';
+import { haptic } from '@/components/motion';
+import { ReminderBell } from '@/components/ReminderBell';
 import { rescheduleNotifications } from '@/services/notifications';
 import { weekStart } from '@/features/analytics/summary';
 
@@ -31,8 +33,9 @@ export default function WorkoutTab() {
   const start = async (routineIds: string | string[] = []) => {
     try {
       await startWorkout(routineIds);
+      haptic.success();
       router.push('/workout/active');
-    } catch (e) { Alert.alert('Could not start', String(e)); }
+    } catch (e) { haptic.error(); Alert.alert('Could not start', String(e)); }
   };
 
   const today = new Date().getDay();
@@ -62,13 +65,13 @@ export default function WorkoutTab() {
       )}
 
       {/* compact week plan: one row of day chips */}
-      <CardSection title="Weekly plan" icon="calendar-outline" right={<T v="small">{weekDone}/{goals.weeklyGym} this week</T>}>
+      <CardSection title="Weekly plan" icon="calendar-outline" right={<Row gap={10}><T v="small">{weekDone}/{goals.weeklyGym} this week</T><ReminderBell kind="workout" size={18} /></Row>}>
         <Row style={{ justifyContent: 'space-between' }} gap={4}>
           {WEEK_ORDER.map((dow) => {
             const day = data?.plan.filter((p) => p.dow === dow) ?? [];
             const isToday = dow === today;
             return (
-              <Pressable key={dow} onPress={() => setEditDay(dow)} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+              <Pressable key={dow} onPress={() => { haptic.select(); setEditDay(dow); }} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
                 <T v="small" color={isToday ? c.accent : c.muted}>{DAY_NAMES[dow].slice(0, 3)}</T>
                 <View style={{
                   width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
@@ -112,6 +115,7 @@ export default function WorkoutTab() {
         </View>
       )}
 
+      <Section title="More">
       <Card style={{ paddingVertical: 4 }}>
         <RowItem icon="create-outline" title="Log a past workout" sub="Forgot your phone? Enter the day, time, exercises, weights and reps"
           onPress={() => (data?.active ? Alert.alert('Workout in progress', 'Finish your current workout first.') : setPastOpen(true))} />
@@ -131,6 +135,7 @@ export default function WorkoutTab() {
         <RowItem icon="body-outline" color={c.danger} title="Muscle map" sub="What you've trained, and what to focus on" onPress={() => router.push('/workout/muscles')} />
         <RowItem icon="search" title="Exercise library" sub="History, records and strength trend per exercise" onPress={() => setBrowse(true)} last />
       </Card>
+      </Section>
 
       <Row style={{ justifyContent: 'space-between' }}>
         <T v="h3">History</T>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { haptic } from '@/components/motion';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { DAY_MS } from '@/database/db';
@@ -6,11 +7,12 @@ import { dailyActivity, distanceDistribution, monthStart, monthlyDistance, perio
 import { Heatmap } from '@/components/Heatmap';
 import { trendLine } from '@/features/body/trend';
 import { series } from '@/database/repositories/body';
-import { loggedExercises, muscleVolume } from '@/database/repositories/workouts';
+import { muscleVolume, strengthList } from '@/database/repositories/workouts';
+import { StrengthRow } from '@/features/workouts/StrengthRow';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Bar, Card, CardSection, Empty, Icon, Item, Row, Screen, Segmented, Stat, T, Loading } from '@/components/ui';
+import { Bar, CardSection, Empty, Item, Press, Row, Screen, Segmented, Stat, T, Loading } from '@/components/ui';
 import { BarChart, LineChart } from '@/components/charts';
 import { distOut, fmtDist, fmtPace, fmtWeight, lengthOut, weightOut } from '@/utils/units';
 
@@ -18,13 +20,14 @@ export default function Progress() {
   const c = useColors();
   const { goals, units } = useSettings();
   const [period, setPeriod] = useState<'week' | 'month'>('week');
+  const [moreRuns, setMoreRuns] = useState(false);
   const { data } = useQuery(async () => {
     const from = period === 'week' ? weekStart() : monthStart();
     const to = period === 'week' ? from + 7 * DAY_MS : new Date(new Date(from).setMonth(new Date(from).getMonth() + 1)).getTime();
     const prevFrom = period === 'week' ? from - 7 * DAY_MS : new Date(new Date(from).setMonth(new Date(from).getMonth() - 1)).getTime();
     const [cur, prev, weeks, months, dist, muscles, exercises, weight, waist, act] = await Promise.all([
       periodSummary(from, to, goals), periodSummary(prevFrom, from, goals), weeklyDistance(8), monthlyDistance(6),
-      distanceDistribution(), muscleVolume(from, to), loggedExercises(), series('weight', Date.now() - 180 * DAY_MS), series('waist'), dailyActivity(182),
+      distanceDistribution(), muscleVolume(from, to), strengthList(), series('weight', Date.now() - 180 * DAY_MS), series('waist'), dailyActivity(182),
     ]);
     return { cur, prev, weeks, months, dist, muscles, exercises, weight, waist, act, streaks: trainingStreaks(act.byDay, act.from, act.days) };
   }, [period, goals]);
@@ -39,24 +42,10 @@ export default function Progress() {
   const wTrend = trendLine(data.weight);
 
   return (
-    <Screen>
-      <Row style={{ alignItems: 'stretch' }}>
-        <Card onPress={() => router.push('/forecast')} style={{ flex: 1 }}>
-          <Icon name="telescope-outline" color={c.accent} size={22} />
-          <T v="h3">Forecast</T>
-          <T v="small">Fat & muscle in 4-12 weeks</T>
-        </Card>
-        <Card onPress={() => router.push({ pathname: '/body', params: { tab: 'photos' } })} style={{ flex: 1 }}>
-          <Icon name="images-outline" color={c.fat} size={22} />
-          <T v="h3">Progress photos</T>
-          <T v="small">Private, compare side by side</T>
-        </Card>
-      </Row>
+    <Screen sticky={<Segmented value={period} onChange={(k) => { haptic.select(); setPeriod(k); }} options={[{ key: 'week', label: 'This week' }, { key: 'month', label: 'This month' }]} />}>
       <CardSection title="Consistency (6 months)" icon="flame" color={c.accent}>
         <Heatmap byDay={data.act.byDay} from={data.act.from} days={data.act.days} proteinGoal={goals.protein} streaks={data.streaks} />
       </CardSection>
-
-      <Segmented value={period} onChange={setPeriod} options={[{ key: 'week', label: 'This week' }, { key: 'month', label: 'This month' }]} />
 
       <CardSection title="Running" icon="walk" color={c.good}>
         <Row style={{ flexWrap: 'wrap' }}>
@@ -98,7 +87,7 @@ export default function Progress() {
         {cur.macroSplit && <T v="small">Calories from protein {Math.round(cur.macroSplit.p * 100)}% · carbs {Math.round(cur.macroSplit.c * 100)}% · fat {Math.round(cur.macroSplit.f * 100)}%</T>}
       </CardSection>
 
-      <CardSection title="Body" icon="body" color={c.fat} right={<T color={c.accent} v="small" >LOG ›</T>}>
+      <CardSection title="Body" icon="body" color={c.fat}>
         <Item icon="body-outline" title={`Avg weight ${fmtWeight(cur.avgWeight, units)}`} sub="Measurements, body fat, photos" onPress={() => router.push('/body')} />
         {data.weight.length > 1 && (
           <LineChart points={data.weight.map((w) => ({ x: w.recorded_at, y: weightOut(w.value, units) }))} trend={wTrend.map((p) => ({ x: p.x, y: weightOut(p.y, units) }))} />
@@ -109,9 +98,11 @@ export default function Progress() {
         </>)}
       </CardSection>
 
-      <CardSection title={`Weekly distance (${units.distance})`} icon="bar-chart" color={c.good}>
+      <CardSection title={`Weekly distance (${units.distance})`} icon="bar-chart" color={c.good}
+        right={<Press hitSlop={8} haptics={false} onPress={() => { haptic.select(); setMoreRuns(!moreRuns); }}><T v="small" color={c.accent}>{moreRuns ? 'Less' : 'More charts'}</T></Press>}>
         <BarChart values={data.weeks.map((w) => distOut(w.distance_m, units))} labels={data.weeks.map((w) => `${new Date(w.start).getDate()}/${new Date(w.start).getMonth() + 1}`)} fmt={(n) => n.toFixed(1)} target={distOut(goals.weeklyRunKm * 1000, units)} />
       </CardSection>
+      {moreRuns && (<>
       <CardSection title={`Monthly distance (${units.distance})`} icon="bar-chart" color={c.good}>
         <BarChart values={data.months.map((m) => distOut(m.distance_m, units))} labels={data.months.map((m) => new Date(m.start).toLocaleDateString([], { month: 'short' }))} fmt={(n) => n.toFixed(0)} />
         <T v="small">Runs per month: {data.months.map((m) => m.runs).join(' · ')}</T>
@@ -119,12 +110,19 @@ export default function Progress() {
       <CardSection title="Run distance distribution" icon="stats-chart" color={c.good}>
         <BarChart values={data.dist} labels={['<3k', '3-5k', '5-10k', '10-21k', '21k+']} height={110} />
       </CardSection>
+      </>)}
 
       <CardSection title="Strength progression" icon="trending-up" color={c.protein}>
         {data.exercises.length === 0 && <Empty text="Complete workouts to see per-exercise progress." />}
-        {data.exercises.slice(0, 12).map((e) => (
-          <Item key={e.id} icon="trending-up" title={e.name} sub={`${e.sessions} sessions`} onPress={() => router.push({ pathname: '/workout/exercise', params: { id: e.id } })} />
-        ))}
+        {data.exercises.slice(0, 5).map((e) => <StrengthRow key={e.id} e={e} />)}
+        {data.exercises.length > 5 && (
+          <Item icon="list-outline" title={`Show all ${data.exercises.length}`} sub="Search, sort by recent, gain or A–Z" onPress={() => router.push('/progress/strength')} />
+        )}
+      </CardSection>
+
+      <CardSection title="More" icon="ellipsis-horizontal" color={c.muted}>
+        <Item icon="telescope-outline" title="Forecast" sub="Fat & muscle in 4-12 weeks" onPress={() => router.push('/forecast')} />
+        <Item icon="images-outline" iconColor={c.fat} title="Progress photos" sub="Private, compare side by side" onPress={() => router.push({ pathname: '/body', params: { tab: 'photos' } })} />
       </CardSection>
     </Screen>
   );

@@ -1,5 +1,8 @@
-import { useEffect } from 'react';
-import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import Animated, { Easing, cancelAnimation, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import { Image } from 'expo-image';
+import { useIsFocused } from 'expo-router';
+import { demoImages } from '@/features/workouts/demoMap';
 import { View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { toGroups, type Group } from '@/features/workouts/muscles';
@@ -113,7 +116,33 @@ function Figure({ name, p, size, color }: { name: string; p: SharedValue<number>
  * The movement on a loop, plus the body diagram with the target muscles pulsing in time with each rep
  * (strongest at the squeeze). Red = main muscles, orange = helpers.
  */
-export function ExerciseMotion({ name, primary, secondary }: { name: string; primary: string; secondary: string }) {
+/**
+ * Start/end photos from free-exercise-db, cross-faded like a GIF (~1 s each). Paused when the screen isn't focused.
+ * Calls onFail when the photos can't load (offline, missing), so the caller falls back to the stick figure.
+ */
+function DemoPhotos({ uris, onFail }: { uris: readonly [string, string]; onFail: () => void }) {
+  const c = useColors();
+  const focused = useIsFocused();
+  const t = useSharedValue(0);
+  useEffect(() => {
+    if (!focused) { cancelAnimation(t); return; }
+    const fade = { duration: 350, easing: Easing.inOut(Easing.quad) };
+    t.value = withRepeat(withSequence(withDelay(800, withTiming(1, fade)), withDelay(800, withTiming(0, fade))), -1);
+    return () => cancelAnimation(t);
+  }, [focused, t]);
+  const top = useAnimatedStyle(() => ({ opacity: t.value }));
+  const img = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+  return (
+    <View style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 14, overflow: 'hidden', backgroundColor: '#fff', borderWidth: 1, borderColor: c.line }}>
+      <Image source={uris[0]} style={img} contentFit="contain" cachePolicy="disk" onError={onFail} transition={150} />
+      <Animated.View style={[img, top]}>
+        <Image source={uris[1]} style={img} contentFit="contain" cachePolicy="disk" onError={onFail} />
+      </Animated.View>
+    </View>
+  );
+}
+
+export function ExerciseMotion({ id, name, primary, secondary }: { id?: string; name: string; primary: string; secondary: string }) {
   const c = useColors();
   const p = useSharedValue(0);
   useEffect(() => {
@@ -131,9 +160,13 @@ export function ExerciseMotion({ name, primary, secondary }: { name: string; pri
       </Animated.View>
     </View>
   );
+  const uris = id ? demoImages(id) : null;
+  const [failed, setFailed] = useState(false);
   return (
     <View style={{ alignItems: 'center', gap: 10 }}>
-      {movementFor(name) && <Figure name={name} p={p} size={210} color={c.danger} />}
+      {uris && !failed
+        ? <DemoPhotos uris={uris} onFail={() => setFailed(true)} />
+        : movementFor(name) && <Figure name={name} p={p} size={210} color={c.danger} />}
       {pr.length > 0 && <Row gap={24}>{map('front')}{map('back')}</Row>}
       <Row gap={14}>
         <Row gap={4}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: c.danger }} /><T v="small">Main muscles</T></Row>

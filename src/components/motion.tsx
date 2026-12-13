@@ -9,6 +9,10 @@ export const haptic = {
   tap: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}),
   success: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}),
   select: () => Haptics.selectionAsync().catch(() => {}),
+  /** Something failed or was refused. */
+  error: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {}),
+  /** Heavier thud for a destructive or committing action (delete, finish). */
+  heavy: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}),
 };
 
 /** Number that counts from its previous value to the new one (ease-out, ~0.6 s). */

@@ -24,7 +24,7 @@ export async function connectHealth(): Promise<{ ok: boolean; reason?: string }>
         toRead: [
           'HKQuantityTypeIdentifierStepCount', 'HKCategoryTypeIdentifierSleepAnalysis', 'HKQuantityTypeIdentifierRestingHeartRate',
           'HKQuantityTypeIdentifierHeartRateVariabilitySDNN', 'HKQuantityTypeIdentifierActiveEnergyBurned', 'HKQuantityTypeIdentifierVO2Max',
-          'HKQuantityTypeIdentifierHeartRate',
+          'HKQuantityTypeIdentifierHeartRate', 'HKQuantityTypeIdentifierBodyMass',
         ],
       });
       return { ok: true }; // iOS never reveals whether read access was granted
@@ -72,6 +72,32 @@ export async function syncSteps(days = 7) {
     }
   }
   await syncWearable(days).catch((e) => console.warn('wearable sync failed', e));
+  await syncWeight(days).catch((e) => console.warn('weight sync failed', e));
+}
+
+/**
+ * iPhone: body-weight samples from Apple Health (smart scale, Health app) into body_measurements as 'device'.
+ * Row id is derived from the HealthKit sample uuid, so re-syncs are no-ops; any weight already logged at the
+ * same instant (e.g. a manual entry) wins and is never overwritten.
+ */
+async function syncWeight(days: number) {
+  if (Platform.OS !== 'ios') return;
+  const H = hk();
+  if (!H.isHealthDataAvailable()) return;
+  // users who connected before weight existed: iOS only shows the sheet if this type was never asked for
+  await H.requestAuthorization({ toRead: ['HKQuantityTypeIdentifierBodyMass'] });
+  const samples = await H.queryQuantitySamples('HKQuantityTypeIdentifierBodyMass', {
+    limit: 0, unit: 'kg', filter: { date: { startDate: new Date(startOfDay(now() - days * DAY_MS)), endDate: new Date() } },
+  });
+  for (const x of samples) {
+    const at = new Date(x.startDate).getTime();
+    await db.runAsync(
+      `INSERT OR IGNORE INTO body_measurements (id, type, value, unit, source, notes, recorded_at)
+       SELECT ?, 'weight', ?, 'kg', 'device', ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM body_measurements WHERE type = 'weight' AND recorded_at = ?)`,
+      `hk:${x.uuid}`, Math.round(x.quantity * 100) / 100, `Apple Health · ${x.sourceRevision?.source?.name ?? 'unknown'}`, at, at,
+    );
+  }
 }
 
 /**

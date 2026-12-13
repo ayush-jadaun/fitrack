@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, TextInput, View } from 'react-native';
 import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import {
-  addExerciseToWorkout, addSet, deleteSet, deleteWorkout, finishWorkout, getActiveWorkout, previousSets,
-  removeWorkoutExercise, setExerciseRest, setWorkoutMeta, workoutCalories, updateSet, workoutDetail, type SetType, type WExercise, type WSet,
+  addExerciseToWorkout, addSet, deleteSet, deleteWorkout, finishWorkout, getActiveWorkout, previousSets, removeWorkoutExercise, repTarget,
+  restoreSet, restoreWorkoutExercise, setExerciseRest, setWorkoutMeta, workoutCalories, updateSet, workoutDetail, type SetType, type WExercise, type WSet,
 } from '@/database/repositories/workouts';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { haptic } from '@/components/motion';
+import { toast } from '@/components/undo';
 import Animated, { ZoomIn } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { latestValue } from '@/database/repositories/body';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Bar, Card, Icon, Row, Screen, T, Loading, Info } from '@/components/ui';
+import { Bar, Card, Icon, Press, Row, Screen, T, Loading, Info } from '@/components/ui';
 import { Button } from '@/components/nm/button';
 import { Input } from '@/components/nm/input';
 import { Textarea } from '@/components/nm/textarea';
@@ -22,6 +22,7 @@ import { Badge } from '@/components/nm/badge';
 import { EmptyState } from '@/components/nm/empty-state';
 import { ActionSheet } from '@/components/nm/action-sheet';
 import { fmtDuration, num, round, weightIn, weightOut } from '@/utils/units';
+import { overloadHint, type Hint } from '@/features/workouts/overload';
 import { endLive, startLive } from '@/services/live';
 import { getShared, setShared } from '../../modules/kaizen-bridge';
 
@@ -46,8 +47,12 @@ function SetRow({ s, idx, prev, bw, onDone, onChanged }: { s: WSet; idx: number;
   return (
     <Row gap={8} style={{ paddingVertical: 5, paddingHorizontal: 6, marginHorizontal: -6, borderRadius: 10, backgroundColor: done ? `${c.good}22` : 'transparent' }}>
       <Pressable
-        onPress={() => updateSet(s.id, { set_type: TYPES[(TYPES.indexOf(s.set_type) + 1) % TYPES.length] }).then(onChanged)}
-        onLongPress={() => Alert.alert('Delete set?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteSet(s).then(onChanged) }])}
+        onPress={() => { haptic.select(); updateSet(s.id, { set_type: TYPES[(TYPES.indexOf(s.set_type) + 1) % TYPES.length] }).then(onChanged); }}
+        onLongPress={async () => {
+          haptic.heavy();
+          await deleteSet(s); onChanged();
+          toast(`Set ${idx} deleted`, async () => { await restoreSet(s); onChanged(); });
+        }}
         style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}
         accessibilityLabel={`Set ${idx}, ${s.set_type}. Tap to change type, hold to delete`}
       >
@@ -56,8 +61,8 @@ function SetRow({ s, idx, prev, bw, onDone, onChanged }: { s: WSet; idx: number;
       {/* last session's set at the same position: tap to copy it in */}
       <Pressable style={{ width: COL.prev }} disabled={!prev} onPress={() => {
         if (!prev) return;
-        setW(`${round(weightOut(prev.weight_kg, units), 2)}`); setR(`${prev.reps}`);
-        updateSet(s.id, { weight_kg: prev.weight_kg, reps: prev.reps });
+        haptic.select();
+        updateSet(s.id, { weight_kg: prev.weight_kg, reps: prev.reps }).then(onChanged);
       }}>
         <T v="small" color={c.muted} style={{ textAlign: 'center' }}>{prev ? `${round(weightOut(prev.weight_kg, units), 1)}×${prev.reps}` : '—'}</T>
       </Pressable>
@@ -65,10 +70,12 @@ function SetRow({ s, idx, prev, bw, onDone, onChanged }: { s: WSet; idx: number;
         style={field} />
       <TextInput value={r} onChangeText={setR} onEndEditing={persist} keyboardType="number-pad" placeholder="reps" placeholderTextColor={c.muted} selectTextOnFocus
         style={field} />
-      <Pressable
+      <Press
+        haptics={false}
+        scaleTo={0.9}
         onPress={async () => {
           await updateSet(s.id, { weight_kg: weightIn(num(w) ?? 0, units), reps: Math.round(num(r) ?? 0), completed: done ? 0 : 1 });
-          haptic.tap();
+          if (done) haptic.tap(); else haptic.success();
           if (!done) onDone(s);
           onChanged();
         }}
@@ -78,20 +85,53 @@ function SetRow({ s, idx, prev, bw, onDone, onChanged }: { s: WSet; idx: number;
         <Animated.View key={done ? 'on' : 'off'} entering={done ? ZoomIn.springify().damping(12) : undefined}>
           <Icon name="checkmark" size={20} color={done ? '#000' : c.muted} />
         </Animated.View>
-      </Pressable>
+      </Press>
     </Row>
   );
 }
 
-function ExerciseBlock({ ex, onChanged, onRest, past }: { ex: WExercise; onChanged: () => void; onRest: (s: number) => void; past: boolean }) {
+/** "Last 60 kg × 8 → try 62.5 kg × 8": tap to put it into every set not done yet. */
+function HintChip({ hint, onApply }: { hint: Hint; onApply: () => void }) {
+  const c = useColors();
+  return (
+    <Press onPress={onApply} accessibilityLabel={`${hint.label}. Tap to fill your sets`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999, backgroundColor: `${c.accent}1A`, borderWidth: 1, borderColor: `${c.accent}55` }}>
+      <Icon name="trending-up" size={14} color={c.accent} />
+      <T v="small" color={c.accent}>{hint.label}</T>
+    </Press>
+  );
+}
+
+function ExerciseBlock({ ex, wid, onChanged, onRest, past }: { ex: WExercise; wid: string; onChanged: () => void; onRest: (s: number) => void; past: boolean }) {
   const c = useColors();
   const units = useSettings((x) => x.units);
   const [prev, setPrev] = useState<WSet[]>([]);
-  useEffect(() => { getActiveWorkout().then((w) => previousSets(ex.exercise_id, w?.id).then(setPrev)); }, [ex.exercise_id]);
-  const prevWork = prev.filter((p) => p.set_type !== 'warmup');
+  const [top, setTop] = useState<number | null>(null);
+  useEffect(() => {
+    previousSets(ex.exercise_id, wid).then(setPrev);
+    repTarget(ex.exercise_id).then(setTop);
+  }, [ex.exercise_id, wid]);
+  const prevWork = useMemo(() => prev.filter((p) => p.set_type !== 'warmup'), [prev]);
+  const bw = ex.equipment === 'Bodyweight';
+  const hint = useMemo(
+    () => overloadHint(prevWork.filter((p) => p.set_type === 'working'), { equipment: ex.equipment, unit: units.weight, topReps: top }),
+    [prevWork, ex.equipment, units.weight, top],
+  );
   const done = ex.sets.filter((s) => s.completed).length;
   const [menu, setMenu] = useState(false);
-  const bw = ex.equipment === 'Bodyweight';
+
+  const applyHint = async () => {
+    if (!hint) return;
+    const open = ex.sets.filter((s) => !s.completed && s.set_type === 'working');
+    for (const s of open) await updateSet(s.id, { weight_kg: hint.kg, reps: hint.reps });
+    onChanged();
+  };
+  const remove = async () => {
+    setMenu(false);
+    haptic.heavy();
+    await removeWorkoutExercise(ex.id); onChanged();
+    toast(`Removed ${ex.name}`, async () => { await restoreWorkoutExercise(wid, ex); onChanged(); });
+  };
 
   return (
     <Card style={{ gap: 6 }}>
@@ -103,6 +143,7 @@ function ExerciseBlock({ ex, onChanged, onRest, past }: { ex: WExercise; onChang
         <Button variant="ghost" size="sm" iconOnly accessibilityLabel={`${ex.name} options`} onPress={() => setMenu(true)}
           iconLeft={<Icon name="ellipsis-horizontal" color={c.muted} />} />
       </Row>
+      {hint && <HintChip hint={hint} onApply={applyHint} />}
       <Row gap={8} style={{ marginTop: 4 }}>
         <T v="small" style={{ width: COL.set, textAlign: 'center' }}>SET</T>
         <T v="small" style={{ width: COL.prev, textAlign: 'center' }}>PREVIOUS</T>
@@ -113,12 +154,14 @@ function ExerciseBlock({ ex, onChanged, onRest, past }: { ex: WExercise; onChang
       {ex.sets.map((s, i) => {
         const workIdx = ex.sets.slice(0, i + 1).filter((x) => x.set_type !== 'warmup').length;
         return (
-          <SetRow key={s.id} s={s} idx={workIdx} bw={bw} prev={s.set_type === 'warmup' ? undefined : prevWork[workIdx - 1]}
+          // keyed on the stored values too: a hint or "previous" tap rewrites them, and the inputs follow
+          <SetRow key={`${s.id}:${s.weight_kg}:${s.reps}`} s={s} idx={workIdx} bw={bw} prev={s.set_type === 'warmup' ? undefined : prevWork[workIdx - 1]}
             onChanged={onChanged} onDone={() => !past && onRest(ex.rest_s)} />
         );
       })}
       {bw && <T v="small">Bodyweight: only enter extra weight you held.</T>}
       <Button variant="outline" size="sm" fullWidth iconLeft={<Icon name="add" size={16} />} onPress={() => {
+        haptic.tap();
         const last = ex.sets[ex.sets.length - 1];
         const p = prevWork[ex.sets.length];
         addSet(ex.id, ex.sets.length + 1, last?.weight_kg ?? p?.weight_kg ?? 0, last?.reps ?? p?.reps ?? 10, 'working').then(onChanged);
@@ -130,8 +173,8 @@ function ExerciseBlock({ ex, onChanged, onRest, past }: { ex: WExercise; onChang
           icon: <Icon name="timer-outline" size={18} />,
           onPress: () => { setMenu(false); setExerciseRest(ex.id, r).then(onChanged); },
         })),
-        { label: 'Remove from workout', variant: 'destructive', description: 'Its sets in this workout are deleted', icon: <Icon name="trash-outline" size={18} color={c.danger} />,
-          onPress: () => { setMenu(false); removeWorkoutExercise(ex.id).then(onChanged); } },
+        { label: 'Remove from workout', variant: 'destructive', description: 'You can undo for a few seconds', icon: <Icon name="trash-outline" size={18} color={c.danger} />,
+          onPress: remove },
       ]} />
     </Card>
   );
@@ -139,11 +182,10 @@ function ExerciseBlock({ ex, onChanged, onRest, past }: { ex: WExercise; onChang
 
 export default function ActiveWorkout() {
   const c = useColors();
-  const units = useSettings((x) => x.units);
-  const insets = useSafeAreaInsets();
   const [w, setW] = useState<Detail | null>(null);
   const [kg, setKg] = useState<number | null>(null);
   const [picker, setPicker] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [restEnd, setRestEnd] = useState<number | null>(null);
   const [restTotal, setRestTotal] = useState(0);
   const restNotif = useRef<string | null>(null);
@@ -203,63 +245,73 @@ export default function ActiveWorkout() {
       endRest();
       const kept = await finishWorkout(w.id);
       if (!kept) { await deleteWorkout(w.id); router.replace('/workout'); return; }
+      haptic.success();
       router.replace({ pathname: '/workout/done', params: { id: w.id } });
     } },
   ]);
+  // a whole session can't be cheaply restored, so this one keeps its confirm
   const discard = () => Alert.alert('Discard workout?', 'All sets from this session will be deleted.', [
-    { text: 'Keep' }, { text: 'Discard', style: 'destructive', onPress: async () => { endRest(); await deleteWorkout(w.id); router.replace('/workout'); } },
+    { text: 'Keep' }, { text: 'Discard', style: 'destructive', onPress: async () => { haptic.heavy(); endRest(); await deleteWorkout(w.id); router.replace('/workout'); } },
   ]);
+
+  const footer = restEnd ? (
+    <View style={{ flex: 1, gap: 8 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Row gap={8}><Icon name="timer-outline" color={c.accent} /><T v="h2">Rest {fmtDuration(restLeft)}</T></Row>
+        <Row gap={6}>
+          <Button variant="outline" size="sm" onPress={() => { haptic.select(); startRest(restLeft + 15, true); }}>+15s</Button>
+          <Button variant="ghost" size="sm" onPress={() => { haptic.tap(); endRest(); }}>Skip</Button>
+        </Row>
+      </Row>
+      <Bar value={restLeft} max={restTotal || 1} />
+    </View>
+  ) : (
+    <View style={{ flex: 1 }}>
+      <Button size="lg" fullWidth onPress={finish} iconLeft={<Icon name={past ? 'checkmark' : 'flag'} size={18} color={c.accentText} />}>
+        {`${past ? 'Save' : 'Finish'} · ${done.length} set${done.length === 1 ? '' : 's'}`}
+      </Button>
+    </View>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Screen>
-        <Card accent>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <View style={{ gap: 6 }}>
-              {past ? (
-                <View>
-                  <T v="h2">{new Date(w.start_time).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</T>
-                  <T v="small">{`Past workout · ${new Date(w.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${Math.round((w.end_time! - w.start_time) / 60000)} min`}</T>
-                </View>
-              ) : <T v="big">{fmtDuration((Date.now() - w.start_time) / 1000)}</T>}
-              <Row gap={6}>
-                <Badge variant="success" appearance="soft">{`${done.length} set${done.length === 1 ? '' : 's'}`}</Badge>
-                <Badge variant="secondary">{`~${kcal} kcal`}</Badge>
-              </Row>
+      <Screen footer={footer} sticky={
+        <Row style={{ justifyContent: 'space-between' }}>
+          {past ? (
+            <View style={{ flex: 1 }}>
+              <T v="h3">{new Date(w.start_time).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</T>
+              <T v="small">{`Past · ${Math.round((w.end_time! - w.start_time) / 60000)} min`}</T>
             </View>
-            <Info title="Logging sets" text="Every set has its own weight and reps: change them to what you actually did. Add or remove sets freely; ⋯ on an exercise changes its rest time. Tap a set number to change its type (W warm-up, D drop, F failure), hold it to delete." />
-            <Button onPress={finish} iconLeft={<Icon name={past ? 'checkmark' : 'flag'} size={18} color={c.accentText} />}>{past ? 'Save' : 'Finish'}</Button>
+          ) : <T v="big" style={{ flex: 1 }}>{fmtDuration((Date.now() - w.start_time) / 1000)}</T>}
+          <Row gap={6}>
+            <Badge variant="secondary">{`~${kcal} kcal`}</Badge>
+            <Info title="Logging sets" text="Every set has its own weight and reps: change them to what you actually did. The hint under an exercise suggests your next step from last session; tap it to fill the open sets. ⋯ on an exercise changes its rest time. Tap a set number to change its type (W warm-up, D drop, F failure), hold it to delete." />
+            <Button variant="ghost" size="sm" iconOnly accessibilityLabel="Workout options" onPress={() => setMenu(true)}
+              iconLeft={<Icon name="ellipsis-horizontal" color={c.muted} />} />
           </Row>
-          <Input label="Workout name" value={w.name} onChangeText={(name) => setW({ ...w, name })} onEndEditing={() => setWorkoutMeta(w.id, { name: w.name })} />
-        </Card>
+        </Row>
+      }>
+        <Input label="Workout name" value={w.name} onChangeText={(name) => setW({ ...w, name })} onEndEditing={() => setWorkoutMeta(w.id, { name: w.name })} />
         {w.exercises.length === 0 ? (
           <EmptyState icon={<Icon name="barbell-outline" size={36} color={c.accent} />} title="No exercises yet"
-            description="Add your first exercise. Last session's sets show up next to each new set."
+            description="Add your first exercise. Last session's sets and a next-step hint show up next to it."
             action={{ label: 'Add exercise', onPress: () => setPicker(true) }} />
         ) : (
           <>
-            {w.exercises.map((ex) => <ExerciseBlock key={ex.id} ex={ex} past={past} onChanged={load} onRest={startRest} />)}
+            {w.exercises.map((ex) => <ExerciseBlock key={ex.id} ex={ex} wid={w.id} past={past} onChanged={load} onRest={startRest} />)}
             <Button variant="outline" size="lg" fullWidth iconLeft={<Icon name="add-circle-outline" />} onPress={() => setPicker(true)}>Add exercise</Button>
           </>
         )}
         <Textarea label="Notes" placeholder="How did it feel? Anything to change next time?" minRows={2} maxRows={6}
           value={w.notes ?? ''} onChangeText={(notes) => setW({ ...w, notes })} onEndEditing={() => setWorkoutMeta(w.id, { notes: w.notes ?? '' })} />
-        <Button variant="ghost" fullWidth color={c.danger} iconLeft={<Icon name="trash-outline" size={18} color={c.danger} />} onPress={discard}>Discard workout</Button>
       </Screen>
 
-      {restEnd && (
-        <View style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 12, backgroundColor: c.surface2, borderRadius: 16, padding: 12, gap: 10, borderWidth: 1.5, borderColor: c.accent }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Row gap={8}><Icon name="timer-outline" color={c.accent} /><T v="h2">Rest {fmtDuration(restLeft)}</T></Row>
-            <Row gap={6}>
-              <Button variant="outline" size="sm" onPress={() => startRest(restLeft + 15, true)}>+15s</Button>
-              <Button variant="ghost" size="sm" onPress={endRest}>Skip</Button>
-            </Row>
-          </Row>
-          <Bar value={restLeft} max={restTotal || 1} />
-        </View>
-      )}
-      <ExercisePicker visible={picker} onClose={() => setPicker(false)} onPick={async (e) => { setPicker(false); await addExerciseToWorkout(w.id, e.id); load(); }} />
+      <ActionSheet isOpen={menu} onClose={() => setMenu(false)} title={w.name} actions={[
+        { label: 'Add exercise', icon: <Icon name="add-circle-outline" size={18} />, onPress: () => { setMenu(false); setPicker(true); } },
+        { label: 'Discard workout', variant: 'destructive', description: 'Deletes every set from this session', icon: <Icon name="trash-outline" size={18} color={c.danger} />,
+          onPress: () => { setMenu(false); discard(); } },
+      ]} />
+      <ExercisePicker visible={picker} onClose={() => setPicker(false)} onPick={async (e) => { setPicker(false); haptic.tap(); await addExerciseToWorkout(w.id, e.id); load(); }} />
     </View>
   );
 }

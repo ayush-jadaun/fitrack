@@ -1,7 +1,7 @@
 // Run: node src/features/habits/habits.test.ts
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { addDays, bestStreak, completionRate, currentStreak, isDue, todayState, weekOf, type HabitDef } from './logic.ts';
+import { FROZEN, addDays, bestStreak, canFreeze, completionRate, currentStreak, freezesLeft, isDue, streakNudge, todayState, weekOf, type HabitDef } from './logic.ts';
 import { SCHEMA_HABITS, SYNCED_HABITS } from '../../database/schema/habits.ts';
 import { syncTriggers } from '../../database/schema/sync.ts';
 
@@ -63,5 +63,35 @@ assert.throws(() => db.exec("INSERT INTO habit_habits (id, name, kind, start_day
 db.exec("DELETE FROM habit_habits WHERE id = 'h1'");
 assert.equal((db.prepare('SELECT COUNT(*) n FROM habit_logs').get() as { n: number }).n, 0, 'logs cascade');
 assert.equal((db.prepare("SELECT COUNT(*) n FROM sync_changes WHERE tbl = 'habit_logs'").get() as { n: number }).n, 2, 'log insert + cascade delete tracked');
+
+
+// freeze: a frozen missed day keeps the streak (not counted), one per Mon–Sun week, daily/counted only
+{
+  const fz = logs({ '2026-12-06': 1, '2026-12-07': 1, '2026-12-08': FROZEN, '2026-12-09': 1 }); // Sun..Wed, Tue frozen
+  assert.equal(currentStreak(daily, fz, T), 3, 'frozen Tue bridges Mon and Wed');
+  assert.equal(currentStreak(daily, logs({ '2026-12-06': 1, '2026-12-07': 1, '2026-12-09': 1 }), T), 1, 'without it the streak broke');
+  assert.equal(bestStreak(daily, fz, T), 3);
+  assert.equal(completionRate(daily, logs({ '2026-12-09': 1, '2026-12-08': FROZEN }), T, 2), 1, 'frozen day not counted as missed');
+  assert.equal(freezesLeft(fz, '2026-12-10'), 0, 'used this week');
+  assert.equal(freezesLeft(fz, '2026-12-06'), 1, 'Sun 6th is last week');
+  const miss = logs({ '2026-12-07': 1, '2026-12-09': 1 });
+  assert.equal(canFreeze(daily, miss, '2026-12-08', T), true);
+  assert.equal(canFreeze(daily, fz, '2026-12-07', T), false, 'done day');
+  assert.equal(canFreeze(daily, logs({ '2026-12-08': FROZEN }), '2026-12-09', T), false, 'one per week');
+  assert.equal(canFreeze(daily, miss, T, T), false, 'not today');
+  assert.equal(canFreeze(h({ kind: 'quit' }), miss, '2026-12-08', T), false, 'quit habits have no freezes');
+  assert.equal(canFreeze(h({ days: '135' }), miss, '2026-12-08', T), false, 'Tue not scheduled');
+}
+
+// 21:00 streak nudge
+{
+  const base = { kind: 'yesno' as const, done: false, due: true };
+  assert.equal(streakNudge([{ ...base, name: 'Read', streak: 1 }]), null, 'streak of 1 is not worth a ping');
+  assert.equal(streakNudge([{ ...base, name: 'Read', streak: 5, done: true }]), null, 'all done: nothing');
+  assert.equal(streakNudge([{ ...base, kind: 'quit', name: 'No junk', streak: 9 }]), null);
+  const n = streakNudge([{ ...base, name: 'Read', streak: 3 }, { ...base, name: 'Meditate', streak: 12 }, { ...base, name: 'Walk', streak: 0 }]);
+  assert.equal(n?.title, 'Keep your 12-day Meditate streak');
+  assert.equal(n?.body, '3 hours left to do it today. 1 more streak waiting too.');
+}
 
 console.log('habits.test: all passed');

@@ -1,13 +1,15 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { addDoc, deleteDoc, listDocs, renameDoc, togglePin, type Doc } from '@/database/repositories/docs';
+import { addDoc, deleteDocUndoable, listDocs, renameDoc, togglePin, type Doc } from '@/database/repositories/docs';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
 import { Btn, Card, Item, Loading, Screen, T } from '@/components/ui';
 import { Alert } from '@/components/Dialog';
+import { haptic } from '@/components/motion';
+import { toast } from '@/components/undo';
 
 const ICON = { image: 'image-outline', pdf: 'document-text-outline', file: 'document-outline' } as const;
 
@@ -19,6 +21,7 @@ export default function Docs() {
   const save = (uri: string, name: string, mime?: string | null) =>
     Alert.prompt('Name it', `e.g. "Academic calendar". Leave empty to use "${name}".`, async (title) => {
       await addDoc(title, uri, name, mime);
+      haptic.success();
       reload();
     });
 
@@ -37,19 +40,19 @@ export default function Docs() {
   const manage = (d: Doc) => Alert.alert(d.title, undefined, [
     { text: d.pinned ? 'Unpin' : 'Pin to top', onPress: () => togglePin(d).then(reload) },
     { text: 'Rename', onPress: () => Alert.prompt('Rename', d.title, (t) => { if (t.trim()) renameDoc(d.id, t).then(reload); }) },
-    { text: 'Delete', style: 'destructive', onPress: () => Alert.alert('Delete document?', d.title, [
-      { text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteDoc(d).then(reload) },
-    ]) },
+    { text: 'Delete', style: 'destructive', onPress: async () => {
+      haptic.heavy();
+      const undo = await deleteDocUndoable(d);
+      reload();
+      toast(`Deleted “${d.title}”`, async () => { await undo(); reload(); });
+    } },
     { text: 'Cancel', style: 'cancel' },
   ]);
 
   if (!data) return <Loading />;
   return (
-    <Screen>
-      <Stack.Screen options={{
-        title: 'Documents',
-        headerRight: () => <Pressable onPress={add} hitSlop={12} accessibilityLabel="Add document"><Ionicons name="add" size={26} color={c.text} /></Pressable>,
-      }} />
+    <Screen footer={data.length ? <Btn title="Add document" icon="add" onPress={add} style={{ flex: 1 }} /> : undefined}>
+      <Stack.Screen options={{ title: 'Documents' }} />
       {data.length ? (
         <Card style={{ paddingVertical: 4 }}>
           {data.map((d) => (
@@ -66,7 +69,7 @@ export default function Docs() {
           <Btn title="Add document" icon="add" onPress={add} />
         </View>
       )}
-      {data.length > 0 && <T v="small" style={{ textAlign: 'center' }}>Tap to open · hold to pin, rename or delete · stored only on this phone</T>}
+      {data.length > 0 && <T v="small" style={{ textAlign: 'center' }}>Hold a document to pin, rename or delete</T>}
     </Screen>
   );
 }

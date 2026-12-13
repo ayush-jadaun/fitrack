@@ -24,6 +24,10 @@ export const series = (type: string, from = 0) =>
   db.getAllAsync<Measurement>('SELECT * FROM body_measurements WHERE type = ? AND recorded_at >= ? ORDER BY recorded_at', type, from);
 
 export const deleteMeasurement = (id: string) => db.runAsync('DELETE FROM body_measurements WHERE id = ?', id);
+/** Undo for deleteMeasurement: the same row back, same id. */
+export const restoreMeasurement = (m: Measurement) =>
+  db.runAsync('INSERT OR IGNORE INTO body_measurements (id, type, value, unit, source, notes, recorded_at) VALUES (?,?,?,?,?,?,?)',
+    m.id, m.type, m.value, m.unit, m.source, m.notes, m.recorded_at);
 
 export const measurementTypes = async () =>
   (await db.getAllAsync<{ type: string }>('SELECT DISTINCT type FROM body_measurements')).map((r) => r.type);

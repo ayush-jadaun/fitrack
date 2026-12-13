@@ -8,6 +8,9 @@ import { Btn, Card, Input, Loading, Row, RowItem, Screen, T, type IconName } fro
 import { Sheet } from '@/components/nm/sheet';
 import { Tag } from '@/components/nm/tag';
 import { Alert } from '@/components/Dialog';
+import { haptic } from '@/components/motion';
+import { toast } from '@/components/undo';
+import { View } from 'react-native';
 
 const TYPES: { key: Account['type']; label: string; icon: IconName }[] = [
   { key: 'bank', label: 'Bank', icon: 'business-outline' }, { key: 'cash', label: 'Cash', icon: 'cash-outline' },
@@ -24,19 +27,26 @@ export default function Accounts() {
   const total = data.reduce((a, b) => a + b.balance, 0);
 
   async function save() {
-    if (!edit?.name.trim()) return Alert.alert('Name?', 'e.g. HDFC 1234: put the last 4 digits in the name so bank SMS match it.');
+    if (!edit?.name.trim()) { haptic.error(); return Alert.alert('Name?', 'e.g. HDFC 1234: put the last 4 digits in the name so bank SMS match it.'); }
     const opening = edit.opening.trim() ? toPaise(edit.opening.replace('-', '')) ?? 0 : 0;
     await saveAccount({ id: edit.id, name: edit.name.trim(), type: edit.type, opening_paise: edit.opening.trim().startsWith('-') ? -opening : opening });
+    haptic.success();
     setEdit(null); reload();
   }
+  const archive = async (id: string, name: string) => {
+    haptic.heavy();
+    const undo = await archiveAccount(id);
+    setEdit(null); reload();
+    toast(`Archived ${name}`, async () => { await undo(); reload(); });
+  };
 
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Accounts' }} />
-      <Card style={{ alignItems: 'center', gap: 4 }}>
+      <View style={{ gap: 2 }}>
         <T v="small">TOTAL</T>
         <T v="big" color={total < 0 ? c.danger : c.text}>{fmtINR(total)}</T>
-      </Card>
+      </View>
       <Card>
         {data.map((a, i) => (
           <RowItem key={a.id} icon={TYPES.find((t) => t.key === a.type)?.icon ?? 'business-outline'} title={a.name}
@@ -59,7 +69,7 @@ export default function Accounts() {
             <Input label="Opening balance (₹)" value={edit.opening} onChangeText={(opening) => setEdit({ ...edit, opening })} keyboardType="numbers-and-punctuation" placeholder="Balance before you started logging" />
             <Btn title="Save" icon="checkmark" onPress={save} />
             {edit.id && data.length > 1 && (
-              <Btn kind="ghost" title="Archive account" icon="archive-outline" onPress={async () => { await archiveAccount(edit.id!); setEdit(null); reload(); }} />
+              <Btn kind="ghost" title="Archive account" icon="archive-outline" onPress={() => archive(edit.id!, edit.name)} />
             )}
           </Card>
         )}

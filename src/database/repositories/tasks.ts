@@ -1,18 +1,19 @@
 import { db, dayKey, now, uuid } from '../db';
-import { addDays, advanceRecurrence, nextOccurrence, parseReminds, reminderAt, type Priority, type Recur } from '@/features/tasks/logic';
+import { addDays, advanceRecurrence, type Drop, nextOccurrence, parseReminds, reminderAt, type Priority, type Recur } from '@/features/tasks/logic';
 import { rescheduleNotifications } from '@/services/notifications';
+import { restore, snapshot } from './undo';
 
 export type Project = { id: string; name: string; color: string; order_index: number; open: number };
 export type Task = {
   id: string; project_id: string | null; title: string; notes: string | null; priority: Priority;
   due_day: string | null; due_time: string | null; remind_min: number | null; remind_mins: string | null; recur: string | null;
-  done_at: number | null; created_at: number; updated_at: number;
+  done_at: number | null; created_at: number; updated_at: number; stage: string | null;
   project_name: string | null; project_color: string | null; subs: number; subs_done: number;
 };
 export type Subtask = { id: string; task_id: string; title: string; done: number; order_index: number };
 export type TaskInput = {
   title: string; notes?: string | null; priority?: Priority; project_id?: string | null;
-  due_day?: string | null; due_time?: string | null; remind_min?: number | null; reminds?: number[]; recur?: Recur | null;
+  due_day?: string | null; due_time?: string | null; remind_min?: number | null; reminds?: number[]; recur?: Recur | null; stage?: string | null;
 };
 
 /** [remind_min, remind_mins] columns for a task input (reminds list, or the legacy single value). */
@@ -43,7 +44,16 @@ export async function saveProject(p: { id?: string; name: string; color: string 
   );
   return id;
 }
-export const deleteProject = (id: string) => db.runAsync('DELETE FROM task_projects WHERE id = ?', id);
+/** Its tasks move to the Inbox (SET NULL). Resolves to its undo, which moves them back. */
+export async function deleteProject(id: string) {
+  const [p, tasks] = await Promise.all([snapshot('task_projects', 'id = ?', id), db.getAllAsync<{ id: string }>('SELECT id FROM task_items WHERE project_id = ?', id)]);
+  await db.runAsync('DELETE FROM task_projects WHERE id = ?', id);
+  return async () => {
+    await restore('task_projects', p);
+    const t = now();
+    for (const x of tasks) await db.runAsync('UPDATE task_items SET project_id = ?, updated_at = ? WHERE id = ?', id, t, x.id);
+  };
+}
 
 /** Project id for a "#name" typed in quick add; creates it if new. */
 export async function ensureProject(name: string) {
@@ -64,10 +74,10 @@ export const subtasks = (taskId: string) => db.getAllAsync<Subtask>('SELECT * FR
 export async function addTask(input: TaskInput) {
   const id = uuid(), t = now();
   await db.runAsync(
-    `INSERT INTO task_items (id, project_id, title, notes, priority, due_day, due_time, remind_min, remind_mins, recur, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO task_items (id, project_id, title, notes, priority, due_day, due_time, remind_min, remind_mins, recur, stage, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     id, input.project_id ?? null, input.title.trim(), input.notes ?? null, input.priority ?? 4, input.due_day ?? null,
-    input.due_time ?? null, ...remindCols(input), input.recur ? JSON.stringify(input.recur) : null, t, t,
+    input.due_time ?? null, ...remindCols(input), input.recur ? JSON.stringify(input.recur) : null, input.stage ?? null, t, t,
   );
   await rescheduleNotifications();
   return id;
@@ -84,27 +94,39 @@ export async function updateTask(id: string, patch: TaskInput) {
 
 /**
  * Done. A recurring task leaves a completed copy behind (history) and moves itself to the next occurrence
- * after today, with its checklist reset.
+ * after today, with its checklist reset. Resolves to its undo (a no-op when there was nothing to complete).
  */
-export async function completeTask(id: string) {
+export async function completeTask(id: string): Promise<() => Promise<void>> {
   const task = await getTask(id);
-  if (!task || task.done_at) return;
+  if (!task || task.done_at) return async () => {};
   const t = now();
   const rule = parseRecur(task.recur);
+  if (!rule) {
+    await db.runAsync('UPDATE task_items SET done_at = ?, updated_at = ? WHERE id = ?', t, t, id);
+    await rescheduleNotifications();
+    return () => uncompleteTask(id);
+  }
+  const copy = uuid();
+  const subs = await db.getAllAsync<{ id: string; done: number }>('SELECT id, done FROM task_subtasks WHERE task_id = ? AND done = 1', id);
   await db.withTransactionAsync(async () => {
-    if (!rule) {
-      await db.runAsync('UPDATE task_items SET done_at = ?, updated_at = ? WHERE id = ?', t, t, id);
-      return;
-    }
     await db.runAsync(
       `INSERT INTO task_items (id, project_id, title, notes, priority, due_day, due_time, done_at, created_at, updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      uuid(), task.project_id, task.title, task.notes, task.priority, task.due_day, task.due_time, t, t, t,
+      copy, task.project_id, task.title, task.notes, task.priority, task.due_day, task.due_time, t, t, t,
     );
-    await db.runAsync('UPDATE task_items SET due_day = ?, updated_at = ? WHERE id = ?', advanceRecurrence(rule, task.due_day, dayKey()), t, id);
+    await db.runAsync('UPDATE task_items SET due_day = ?, stage = NULL, updated_at = ? WHERE id = ?', advanceRecurrence(rule, task.due_day, dayKey()), t, id);
     await db.runAsync('UPDATE task_subtasks SET done = 0, updated_at = ? WHERE task_id = ?', t, id);
   });
   await rescheduleNotifications();
+  return async () => {
+    const u = now();
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('DELETE FROM task_items WHERE id = ?', copy);
+      await db.runAsync('UPDATE task_items SET due_day = ?, stage = ?, updated_at = ? WHERE id = ?', task.due_day, task.stage ?? null, u, id);
+      for (const s of subs) await db.runAsync('UPDATE task_subtasks SET done = 1, updated_at = ? WHERE id = ?', u, s.id);
+    });
+    await rescheduleNotifications();
+  };
 }
 
 export async function uncompleteTask(id: string) {
@@ -112,9 +134,12 @@ export async function uncompleteTask(id: string) {
   await rescheduleNotifications();
 }
 
+/** Resolves to its undo (task and checklist come back). */
 export async function deleteTask(id: string) {
+  const [task, subs] = await Promise.all([snapshot('task_items', 'id = ?', id), snapshot('task_subtasks', 'task_id = ?', id)]);
   await db.runAsync('DELETE FROM task_items WHERE id = ?', id);
   await rescheduleNotifications();
+  return async () => { await restore('task_items', task); await restore('task_subtasks', subs); await rescheduleNotifications(); };
 }
 
 export async function addSubtask(taskId: string, title: string) {
@@ -126,7 +151,19 @@ export async function addSubtask(taskId: string, title: string) {
   );
 }
 export const toggleSubtask = (s: Subtask) => db.runAsync('UPDATE task_subtasks SET done = ?, updated_at = ? WHERE id = ?', s.done ? 0 : 1, now(), s.id);
-export const deleteSubtask = (id: string) => db.runAsync('DELETE FROM task_subtasks WHERE id = ?', id);
+/** Resolves to its undo. */
+export async function deleteSubtask(id: string) {
+  const rows = await snapshot('task_subtasks', 'id = ?', id);
+  await db.runAsync('DELETE FROM task_subtasks WHERE id = ?', id);
+  return () => restore('task_subtasks', rows);
+}
+/** Move a task to another day (row action "Tomorrow"). Resolves to its undo. */
+export async function moveTask(id: string, day: string) {
+  const old = await db.getFirstAsync<{ due_day: string | null }>('SELECT due_day FROM task_items WHERE id = ?', id);
+  const set = async (d: string | null) => { await db.runAsync('UPDATE task_items SET due_day = ?, updated_at = ? WHERE id = ?', d, now(), id); await rescheduleNotifications(); };
+  await set(day);
+  return () => set(old?.due_day ?? null);
+}
 
 // ---------- reminders ----------
 /**
@@ -153,3 +190,37 @@ export async function taskReminders(days = 3): Promise<{ when: number; title: st
   }
   return out.sort((a, b) => a.when - b.when);
 }
+
+// ---------- board ----------
+/** Open tasks plus the latest done ones (the board's Done column), optionally for one list ('inbox' = no list). */
+export async function boardTasks(projectId?: string | null) {
+  const where = projectId === undefined ? '' : projectId ? ' AND t.project_id = ?' : ' AND t.project_id IS NULL';
+  const args = projectId ? [projectId] : [];
+  const [open, done] = await Promise.all([
+    db.getAllAsync<Task>(`${SELECT} WHERE t.done_at IS NULL${where}`, ...args),
+    db.getAllAsync<Task>(`${SELECT} WHERE t.done_at IS NOT NULL${where} ORDER BY t.done_at DESC LIMIT 30`, ...args),
+  ]);
+  return [...open, ...done];
+}
+
+/** Apply a board move (see dropInto). Resolves to its undo. */
+export async function applyDrop(task: Task, drop: Exclude<Drop, null>): Promise<() => Promise<void>> {
+  if ('complete' in drop) return completeTask(task.id);
+  const before = { stage: task.stage, priority: task.priority, due_day: task.due_day, project_id: task.project_id };
+  const write = async (v: Partial<typeof before>, doneAt: number | null) => {
+    const keys = Object.keys(v) as (keyof typeof before)[];
+    await db.runAsync(
+      `UPDATE task_items SET ${keys.map((k) => `${k} = ?`).join(', ')}${drop.reopen ? ', done_at = ?' : ''}, updated_at = ? WHERE id = ?`,
+      ...keys.map((k) => v[k] ?? null), ...(drop.reopen ? [doneAt] : []), now(), task.id,
+    );
+    await rescheduleNotifications();
+  };
+  await write(drop.set, null);
+  return () => write(Object.fromEntries(Object.keys(drop.set).map((k) => [k, before[k as keyof typeof before]])), task.done_at ?? null);
+}
+
+// layout prefs (local, not synced): settings rows 'tasks.layout.<view>' = 'list' | 'board', 'tasks.group.<view>' = GroupBy
+export const getTaskPref = async (key: string) =>
+  (await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', `tasks.${key}`))?.value ?? null;
+export const setTaskPref = (key: string, value: string) =>
+  db.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', `tasks.${key}`, value);

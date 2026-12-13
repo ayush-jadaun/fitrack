@@ -32,11 +32,19 @@ export const sumMacros = (ms: Macros[]): Macros =>
     { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 });
 
 /** Favorites first, then most-logged, then alphabetical. */
-export const searchFoods = (q: string) =>
+export const searchFoods = (q: string, limit = 80, offset = 0) =>
   db.getAllAsync<Food>(
     `SELECT f.* FROM foods f LEFT JOIN (SELECT food_id, COUNT(*) AS n FROM food_logs GROUP BY food_id) u ON u.food_id = f.id
-     WHERE f.name LIKE ? ORDER BY f.favorite DESC, COALESCE(u.n, 0) DESC, f.name LIMIT 80`,
-    `%${q.trim()}%`,
+     WHERE f.name LIKE ? ORDER BY f.favorite DESC, COALESCE(u.n, 0) DESC, f.name LIMIT ? OFFSET ?`,
+    `%${q.trim()}%`, limit, offset,
+  );
+
+/** Most-logged foods with the usual amount (last used grams), for one-tap chips before typing. */
+export const frequentFoods = (limit = 8) =>
+  db.getAllAsync<Food & { last_grams: number; n: number }>(
+    `SELECT f.*, u.n, (SELECT l2.grams FROM food_logs l2 WHERE l2.food_id = f.id ORDER BY l2.logged_at DESC LIMIT 1) AS last_grams
+     FROM foods f JOIN (SELECT food_id, COUNT(*) AS n FROM food_logs GROUP BY food_id) u ON u.food_id = f.id
+     ORDER BY u.n DESC LIMIT ?`, limit,
   );
 export const getFood = (id: string) => db.getFirstAsync<Food>('SELECT * FROM foods WHERE id = ?', id);
 export const toggleFavorite = (f: Food) => db.runAsync('UPDATE foods SET favorite = ?, updated_at = ? WHERE id = ?', f.favorite ? 0 : 1, now(), f.id);
@@ -60,6 +68,16 @@ export async function logFood(foodId: string, meal: Meal, grams: number, day: st
   buzz();
 }
 export const deleteLog = (id: string) => db.runAsync('DELETE FROM food_logs WHERE id = ?', id);
+/** Delete a log entry now; the returned function puts the exact row back (for Undo). */
+export async function removeLog(id: string) {
+  const row = await db.getFirstAsync<Record<string, string | number | null>>('SELECT * FROM food_logs WHERE id = ?', id);
+  await deleteLog(id);
+  return async () => {
+    if (!row) return;
+    const k = Object.keys(row);
+    await db.runAsync(`INSERT OR IGNORE INTO food_logs (${k.join(', ')}) VALUES (${k.map(() => '?').join(', ')})`, ...k.map((x) => row[x]));
+  };
+}
 export const updateLogGrams = (id: string, grams: number) => db.runAsync('UPDATE food_logs SET grams = ? WHERE id = ?', grams, id);
 
 export async function dayLogs(day: string): Promise<LogRow[]> {

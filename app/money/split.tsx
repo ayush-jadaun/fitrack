@@ -49,9 +49,10 @@ export default function Split() {
   });
 
   async function save() {
-    if (!total) return Alert.alert('Amount?', 'Type the full bill.');
-    if (!picked.length) return Alert.alert('With whom?', 'Pick at least one friend.');
-    if (split.error) return Alert.alert('Check the shares', split.error);
+    const oops = (t: string, m: string) => { haptic.error(); Alert.alert(t, m); };
+    if (!total) return oops('Amount?', 'Type the full bill.');
+    if (!picked.length) return oops('With whom?', 'Pick at least one friend.');
+    if (split.error) return oops('Check the shares', split.error);
     await saveSplit({
       total, category_id: cat, note: note.trim(), account_id: acc,
       shares: picked.map((id, i) => ({ person_id: id, amount_paise: split.shares[i] })),
@@ -63,7 +64,7 @@ export default function Split() {
   const each = picked.length && total ? (mode === 'equal' ? `${includeMe ? 'Each pays' : 'Each friend pays'} ${fmtINR(split.shares[0])}` : null) : null;
 
   return (
-    <Screen>
+    <Screen footer={<Btn title="Save split" icon="checkmark" onPress={save} disabled={!total || !picked.length || !!split.error} style={{ flex: 1 }} />}>
       <Stack.Screen options={{ title: 'Split a bill' }} />
       <View style={{ alignItems: 'center', paddingVertical: 8 }}>
         <Row gap={4} style={{ alignItems: 'center' }}>
@@ -118,7 +119,6 @@ export default function Split() {
         )}
       </Card>
 
-      <Btn title="Save split" icon="checkmark" onPress={save} disabled={!total || !picked.length || !!split.error} />
     </Screen>
   );
 }

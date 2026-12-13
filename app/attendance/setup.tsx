@@ -13,6 +13,8 @@ import { Switch } from '@/components/nm/switch';
 import { Alert } from '@/components/Dialog';
 import { TimePill } from '@/components/fields';
 import { SubjectSheet } from '@/components/attendance/SubjectSheet';
+import { haptic } from '@/components/motion';
+import { toast } from '@/components/undo';
 
 const validDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(new Date(s).getTime());
 const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
@@ -38,10 +40,11 @@ export default function AttendanceSetup() {
   const { sem, subjects, holidays } = data;
 
   const saveDates = async () => {
-    if ((start && !validDay(start)) || (end && !validDay(end))) return Alert.alert('Dates', 'Use YYYY-MM-DD, e.g. 2027-01-08.');
-    if (start && end && end < start) return Alert.alert('Dates', 'The semester ends before it starts.');
+    if ((start && !validDay(start)) || (end && !validDay(end))) { haptic.error(); return Alert.alert('Dates', 'Use YYYY-MM-DD, e.g. 2027-01-08.'); }
+    if (start && end && end < start) { haptic.error(); return Alert.alert('Dates', 'The semester ends before it starts.'); }
     await saveSemester({ start_day: start || null, end_day: end || null });
     await rescheduleNotifications();
+    haptic.success();
     reload();
   };
   const setReminder = async (on: boolean, time = sem.remind_at) => {
@@ -52,7 +55,7 @@ export default function AttendanceSetup() {
   };
   const saveHoliday = async () => {
     const to = hTo || hFrom;
-    if (!validDay(hFrom) || !validDay(to)) return Alert.alert('Holiday', 'Use YYYY-MM-DD for the dates.');
+    if (!validDay(hFrom) || !validDay(to)) { haptic.error(); return Alert.alert('Holiday', 'Use YYYY-MM-DD for the dates.'); }
     await addHoliday(hFrom, to, hLabel);
     setHFrom(''); setHTo(''); setHLabel('');
     reload();
@@ -95,7 +98,7 @@ export default function AttendanceSetup() {
               <T>{h.label || 'Holiday'}</T>
               <T v="small">{h.from_day === h.to_day ? fmtDay(h.from_day) : `${fmtDay(h.from_day)} – ${fmtDay(h.to_day)}`}</T>
             </View>
-            <Pressable hitSlop={8} onPress={() => deleteHoliday(h.id).then(reload)} accessibilityLabel={`Delete ${h.label || 'holiday'}`}>
+            <Pressable hitSlop={8} onPress={async () => { haptic.heavy(); const undo = await deleteHoliday(h.id); reload(); toast(`Removed ${h.label || 'holiday'}`, async () => { await undo(); reload(); }); }} accessibilityLabel={`Delete ${h.label || 'holiday'}`}>
               <Ionicons name="close" size={18} color={c.muted} />
             </Pressable>
           </Row>

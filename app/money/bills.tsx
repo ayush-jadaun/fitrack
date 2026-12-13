@@ -11,8 +11,11 @@ import { useColors } from '@/components/theme';
 import { Btn, Card, Input, Loading, Row, Screen, T } from '@/components/ui';
 import { Sheet } from '@/components/nm/sheet';
 import { Tag } from '@/components/nm/tag';
+import { EmptyState } from '@/components/nm/empty-state';
+import { Ionicons } from '@expo/vector-icons';
 import { Alert } from '@/components/Dialog';
 import { haptic } from '@/components/motion';
+import { toast } from '@/components/undo';
 
 type Edit = {
   id?: string; name: string; kind: BillRow['kind']; amount: string; freq: BillRow['freq']; due_day: number; due_month: number;
@@ -38,28 +41,52 @@ export default function Bills() {
   const subs = data.subs.filter((s) => !gone.has(s.key));
   const act = async (s: SubCandidate, track: boolean) => {
     setGone((g) => new Set(g).add(s.key));
-    if (track) { haptic.success(); await trackSubscription(s); await after(); } else { haptic.tap(); await ignoreSubscription(s.key); }
+    if (track) haptic.success(); else haptic.tap();
+    const undo = track ? await trackSubscription(s) : await ignoreSubscription(s.key);
+    if (track) await after();
+    toast(track ? `Tracking ${s.name}` : `Ignored ${s.name}`, async () => {
+      await undo();
+      setGone((g) => { const n = new Set(g); n.delete(s.key); return n; });
+      await after();
+    });
+  };
+  const pay = async (b: BillRow) => {
+    haptic.success();
+    const undo = await payBill(b);
+    await after();
+    toast(`Paid ${b.name} · ${fmtINR(b.amount_paise)} logged`, async () => { await undo(); await after(); });
+  };
+  const remove = async (id: string, name: string) => {
+    haptic.heavy();
+    const undo = await deleteBill(id);
+    setEdit(null);
+    await after();
+    toast(`Deleted ${name}`, async () => { await undo(); await after(); });
   };
 
   async function save() {
     if (!edit) return;
     const amount_paise = toPaise(edit.amount);
-    if (!edit.name.trim() || !amount_paise) return Alert.alert('Name and amount', 'e.g. Netflix, ₹649.');
+    if (!edit.name.trim() || !amount_paise) { haptic.error(); return Alert.alert('Name and amount', 'e.g. Netflix, ₹649.'); }
     await saveBill({
       id: edit.id, name: edit.name.trim(), kind: edit.kind, amount_paise, freq: edit.freq, due_day: edit.due_day,
       due_month: edit.freq === 'yearly' ? edit.due_month : null, remind_days: edit.remind_days,
       category_id: edit.kind === 'subscription' ? 'mcat_subscriptions' : edit.kind === 'emi' ? 'mcat_bills' : 'mcat_bills', account_id: edit.account_id,
     });
+    haptic.success();
     setEdit(null); await after();
   }
+  const newBill = () => setEdit({ name: '', kind: 'subscription', amount: '', freq: 'monthly', due_day: new Date().getDate(), due_month: new Date().getMonth() + 1, remind_days: 2, account_id: data.accounts[0]?.id ?? null });
 
+  const due = data.bills.filter((b) => b.inDays <= 7);
   return (
-    <Screen>
+    <Screen footer={<Btn title="Add bill or subscription" icon="add" onPress={newBill} style={{ flex: 1 }} />}>
       <Stack.Screen options={{ title: 'Bills & subscriptions' }} />
-      <Card style={{ alignItems: 'center', gap: 4 }}>
+      <View style={{ gap: 2 }}>
         <T v="small">RECURRING, PER MONTH</T>
         <T v="big">{fmtINR(monthly)}</T>
-      </Card>
+        {due.length > 0 && <T v="small" color={c.warn}>{`${due.length} due this week · ${fmtINR(due.reduce((a, b) => a + b.amount_paise, 0))}`}</T>}
+      </View>
       {subs.length > 0 && (
         <Card accent style={{ gap: 10 }}>
           <T v="small">LOOKS LIKE A SUBSCRIPTION</T>
@@ -79,7 +106,10 @@ export default function Bills() {
           ))}
         </Card>
       )}
-      {data.bills.length === 0 && <T v="muted">Add rent, phone, internet, Netflix, gym, EMIs… You get a reminder before each one, and tapping Paid logs it.</T>}
+      {data.bills.length === 0 && (
+        <EmptyState icon={<Ionicons name="receipt-outline" size={36} color={c.accent} />} title="No bills yet"
+          description="Add rent, phone, internet, Netflix, gym, EMIs… You get a reminder before each one, and tapping Paid logs it." />
+      )}
       {data.bills.map((b) => (
         <Card key={b.id} style={{ gap: 8 }} onPress={() => setEdit({ id: b.id, name: b.name, kind: b.kind, amount: String(b.amount_paise / 100), freq: b.freq, due_day: b.due_day, due_month: b.due_month ?? 1, remind_days: b.remind_days, account_id: b.account_id })}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -90,12 +120,10 @@ export default function Bills() {
             <T v="small" color={b.inDays < 0 ? c.danger : b.inDays <= 1 ? c.warn : c.muted}>{when(b.inDays)}</T>
           </Row>
           {b.inDays <= 7 && (
-            <Btn small title={`Paid ${fmtINR(b.amount_paise)}`} icon="checkmark" onPress={async () => { await payBill(b); haptic.success(); await after(); }} />
+            <Btn small title={`Paid ${fmtINR(b.amount_paise)}`} icon="checkmark" onPress={() => pay(b)} />
           )}
         </Card>
       ))}
-      <Btn kind="secondary" title="Add bill or subscription" icon="add"
-        onPress={() => setEdit({ name: '', kind: 'subscription', amount: '', freq: 'monthly', due_day: new Date().getDate(), due_month: new Date().getMonth() + 1, remind_days: 2, account_id: data.accounts[0]?.id ?? null })} />
 
       <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit' : 'New bill'}>
         {edit && (
@@ -118,7 +146,7 @@ export default function Bills() {
             <T v="small">PAID FROM</T>
             <Row gap={6} style={{ flexWrap: 'wrap' }}>{data.accounts.map((a) => <Tag key={a.id} label={a.name} selected={edit.account_id === a.id} onPress={() => setEdit({ ...edit, account_id: a.id })} />)}</Row>
             <Btn title="Save" icon="checkmark" onPress={save} />
-            {edit.id && <Btn kind="ghost" title="Delete" icon="trash-outline" onPress={async () => { await deleteBill(edit.id!); setEdit(null); await after(); }} />}
+            {edit.id && <Btn kind="ghost" title="Delete" icon="trash-outline" onPress={() => remove(edit.id!, edit.name)} />}
           </Card>
         )}
       </Sheet>

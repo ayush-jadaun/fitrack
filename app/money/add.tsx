@@ -11,10 +11,11 @@ import { KIND_LABEL, addDays, fmtINR, toPaise, type Kind } from '@/features/mone
 import { parseBankSms } from '@/features/money/parse';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
-import { Btn, Card, Input, Loading, Row, Screen, Segmented, T } from '@/components/ui';
+import { Btn, Card, Input, Loading, Press, Row, Screen, Segmented, T } from '@/components/ui';
 import { Tag } from '@/components/nm/tag';
 import { Alert } from '@/components/Dialog';
 import { haptic } from '@/components/motion';
+import { removeTxn } from '@/components/money/TxnItem';
 
 type Params = {
   id?: string; amount?: string; type?: string; merchant?: string; account?: string; note?: string;
@@ -88,11 +89,12 @@ function Form({ data, p, sms }: { data: Data; p: Params; sms: ReturnType<typeof 
 
   async function save(cat?: string | null) {
     const i = input(cat);
-    if (!i) return Alert.alert('Amount?', 'Type how much it was.');
-    if (kind === 'transfer' && (!i.account_id || !i.to_account_id || i.account_id === i.to_account_id)) return Alert.alert('Pick two accounts', 'A transfer moves money between two different accounts.');
+    const oops = (title: string, msg: string) => { haptic.error(); Alert.alert(title, msg); };
+    if (!i) return oops('Amount?', 'Type how much it was.');
+    if (kind === 'transfer' && (!i.account_id || !i.to_account_id || i.account_id === i.to_account_id)) return oops('Pick two accounts', 'A transfer moves money between two different accounts.');
     if (MORE.includes(kind) && kind !== 'transfer') {
       if (!i.person_id && newPerson.trim()) i.person_id = await addPerson(newPerson);
-      if (!i.person_id) return Alert.alert('Who?', 'Pick or add the person.');
+      if (!i.person_id) return oops('Who?', 'Pick or add the person.');
     }
     if (data.existing) await updateTxn(data.existing.id, i);
     else await addTxn(i);
@@ -142,7 +144,7 @@ function Form({ data, p, sms }: { data: Data; p: Params; sms: ReturnType<typeof 
   const quick = flow && !details && !data.existing;
 
   return (
-    <Screen>
+    <Screen footer={quick ? undefined : <Btn title={data.existing ? 'Save changes' : 'Save'} icon="checkmark" onPress={() => save()} style={{ flex: 1 }} />}>
       <Stack.Screen options={{ title: `${title} ${flow ? KIND_LABEL[kind].toLowerCase() : 'entry'}` }} />
       <Segmented value={(flow ? kind : 'more') as 'expense' | 'income' | 'more'} onChange={(k) => { if (k === 'more') { setKind('transfer'); setDetails(true); } else setKind(k as Kind); }}
         options={[{ key: 'expense', label: 'Expense' }, { key: 'income', label: 'Income' }, { key: 'more', label: 'More' }]} />
@@ -169,12 +171,12 @@ function Form({ data, p, sms }: { data: Data; p: Params; sms: ReturnType<typeof 
             {cats.map((cat) => {
               const on = category === cat.id;
               return (
-                <Pressable key={cat.id} onPress={() => (quick ? save(cat.id) : setCategory(cat.id))} accessibilityLabel={cat.name}
+                <Press key={cat.id} haptics={false} onPress={() => { if (quick) save(cat.id); else { haptic.select(); setCategory(cat.id); } }} accessibilityLabel={cat.name}
                   style={{ width: '23%', alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 14, borderWidth: 1.5,
                     borderColor: on ? c.accent : c.line, backgroundColor: on ? `${c.accent}1F` : c.surface }}>
                   <Ionicons name={cat.icon as keyof typeof Ionicons.glyphMap} size={20} color={on ? c.accent : c.text} />
                   <T v="small" numberOfLines={1} color={on ? c.accent : c.text} style={{ fontSize: 11 }}>{cat.name}</T>
-                </Pressable>
+                </Press>
               );
             })}
           </Row>
@@ -182,7 +184,7 @@ function Form({ data, p, sms }: { data: Data; p: Params; sms: ReturnType<typeof 
       )}
 
       {quick ? (
-        <Pressable onPress={() => setDetails(true)} hitSlop={8} style={{ alignSelf: 'center' }}>
+        <Pressable onPress={() => { haptic.select(); setDetails(true); }} hitSlop={8} style={{ alignSelf: 'center' }}>
           <T v="small" color={c.accent}>More details (account, merchant, date, note) ›</T>
         </Pressable>
       ) : null}
@@ -244,12 +246,8 @@ function Form({ data, p, sms }: { data: Data; p: Params; sms: ReturnType<typeof 
         </Card>
       )}
 
-      {!quick && <Btn title={data.existing ? 'Save changes' : 'Save'} icon="checkmark" onPress={() => save()} />}
       {data.existing && (
-        <Btn kind="ghost" title="Delete" icon="trash-outline" onPress={() => Alert.alert('Delete this entry?', '', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Delete', style: 'destructive', onPress: async () => { await deleteTxn(data.existing!.id); router.back(); } },
-        ])} />
+        <Btn kind="ghost" title="Delete" icon="trash-outline" onPress={() => { removeTxn(data.existing!, () => {}); router.back(); }} />
       )}
     </Screen>
   );

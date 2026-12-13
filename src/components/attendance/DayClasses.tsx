@@ -14,13 +14,14 @@ const BUTTONS: { s: Status; icon: keyof typeof Ionicons.glyphMap; label: string 
 
 /** Mark one class, then warn if that subject just fell to (or below) its minimum. */
 export async function markClass(c: DayClass, day: string, status: Status) {
-  haptic.tap();
+  haptic.select();
   if (c.record_id && c.extra) await setRecordStatus(c.record_id, status);
   else if (c.slot_id) await markSlot(c.subject_id, c.slot_id, day, c.start ?? '', status);
   if (status !== 'absent') return;
   const s = (await subjectStats()).stats.find((x) => x.id === c.subject_id);
   if (!s || s.pct == null) return;
   if (s.standing === 'risk') {
+    haptic.error();
     Alert.alert(`${s.name}: ${Math.round(s.pct)}%`, `Below your ${s.min_pct}% minimum. Attend the next ${s.need} class${s.need === 1 ? '' : 'es'} to get back.`);
   } else if (s.standing === 'edge') {
     Alert.alert(`${s.name}: ${Math.round(s.pct)}%`, `That was your last spare class. One more absence drops you below ${s.min_pct}%.`);

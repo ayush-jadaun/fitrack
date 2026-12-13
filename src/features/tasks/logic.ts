@@ -227,3 +227,44 @@ function futureDate(now: Date, month: number, day: number) {
   const d = monthDay(now.getFullYear(), month, day);
   return d >= today ? d : monthDay(now.getFullYear() + 1, month, day);
 }
+
+// ---------- board (Kanban) ----------
+
+export type GroupBy = 'stage' | 'priority' | 'due' | 'project';
+export type BoardTask = TaskLite & { stage?: string | null; project_id?: string | null };
+export type Column<T> = { key: string; title: string; tasks: T[] };
+/** What dropping a card into a column does: complete it, patch fields, or nothing (e.g. "Overdue" isn't a target). */
+export type Drop = { complete: true } | { reopen?: boolean; set: { stage?: string | null; priority?: Priority; due_day?: string | null; project_id?: string | null } } | null;
+
+/**
+ * Columns for the board. stage: To do / Doing / Done (Done = done_at, shows whatever done tasks are passed in);
+ * priority: P1–P4; due: Overdue / Today / Upcoming / No date; project: Inbox + each list. Only stage shows done tasks.
+ */
+export function boardColumns<T extends BoardTask>(tasks: T[], by: GroupBy, today: string, projects: { id: string; name: string }[] = []): Column<T>[] {
+  const open = tasks.filter((t) => !t.done_at).sort(compareTasks);
+  const cols = (defs: [string, string, (t: T) => boolean][]) => defs.map(([key, title, f]) => ({ key, title, tasks: open.filter(f) }));
+  switch (by) {
+    case 'priority':
+      return cols([1, 2, 3, 4].map((p) => [`p${p}`, `P${p}`, (t) => t.priority === p]));
+    case 'due':
+      return cols([
+        ['overdue', 'Overdue', (t) => !!t.due_day && t.due_day < today], ['today', 'Today', (t) => t.due_day === today],
+        ['upcoming', 'Upcoming', (t) => !!t.due_day && t.due_day > today], ['none', 'No date', (t) => !t.due_day],
+      ]);
+    case 'project':
+      return cols([['inbox', 'Inbox', (t) => !t.project_id], ...projects.map((p): [string, string, (t: T) => boolean] => [p.id, p.name, (t) => t.project_id === p.id])]);
+    default:
+      return [
+        ...cols([['todo', 'To do', (t) => t.stage !== 'doing'], ['doing', 'Doing', (t) => t.stage === 'doing']]),
+        { key: 'done', title: 'Done', tasks: tasks.filter((t) => !!t.done_at).sort((a, b) => (b.done_at ?? 0) - (a.done_at ?? 0)) },
+      ];
+  }
+}
+
+/** The change for moving a card into column `key` of a board grouped `by`. */
+export function dropInto(by: GroupBy, key: string, today: string): Drop {
+  if (by === 'stage') return key === 'done' ? { complete: true } : { reopen: true, set: { stage: key === 'doing' ? 'doing' : null } };
+  if (by === 'priority') return { set: { priority: Number(key.slice(1)) as Priority } };
+  if (by === 'due') return key === 'today' ? { set: { due_day: today } } : key === 'upcoming' ? { set: { due_day: addDays(today, 1) } } : key === 'none' ? { set: { due_day: null } } : null;
+  return { set: { project_id: key === 'inbox' ? null : key } };
+}

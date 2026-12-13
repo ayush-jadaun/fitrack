@@ -3,12 +3,14 @@ import { Dimensions, ScrollView, View } from 'react-native';
 import { Alert } from '@/components/Dialog';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  MEALS, type LogRow, type Meal, deleteLog, entryMacros, logAgain, macrosFor, moveLog, setLogMacros, updateLogGrams,
+  MEALS, type LogRow, type Meal, entryMacros, removeLog, logAgain, macrosFor, moveLog, setLogMacros, updateLogGrams,
 } from '@/database/repositories/nutrition';
 import { dayKey } from '@/database/db';
 import { num } from '@/utils/units';
 import { useColors } from './theme';
 import { T } from './ui';
+import { haptic } from './motion';
+import { toast } from './undo';
 import { Sheet } from './nm/sheet';
 import { Tabs } from './nm/tabs';
 import { Tag } from './nm/tag';
@@ -23,7 +25,7 @@ const QUICK = [0.5, 1, 1.5, 2, 3];
  * Edit a logged food: amount (quick servings or grams), meal, and optionally this entry's own macros
  * (today's portion differs: more oil, bigger piece). The saved food itself never changes.
  */
-export function EditLogSheet({ log, onClose }: { log: LogRow | null; onClose: (changed: boolean) => void }) {
+export function EditLogSheet({ log, onClose, onRestored }: { log: LogRow | null; onClose: (changed: boolean) => void; onRestored?: () => void }) {
   const c = useColors();
   const [grams, setGrams] = useState('');
   const [meal, setMeal] = useState<Meal>('breakfast');
@@ -57,18 +59,22 @@ export function EditLogSheet({ log, onClose }: { log: LogRow | null; onClose: (c
   };
 
   async function save() {
-    if (g <= 0) return Alert.alert('Enter an amount', 'Or use Remove to delete it.');
+    if (g <= 0) { haptic.error(); return Alert.alert('Enter an amount', 'Or use Remove to delete it.'); }
     if (Math.abs(g - log!.grams) > 0.01) await updateLogGrams(log!.log_id, g);
     if (meal !== log!.meal) await moveLog(log!.log_id, meal);
     await setLogMacros(log!.log_id, custom && num(o.kcal) != null
       ? { kcal: num(o.kcal)!, protein: num(o.protein) ?? auto.protein, carbs: num(o.carbs) ?? auto.carbs, fat: num(o.fat) ?? auto.fat }
       : null);
+    haptic.success();
     onClose(true);
   }
-  const remove = () => Alert.alert('Remove this entry?', log.name, [
-    { text: 'Cancel' },
-    { text: 'Remove', style: 'destructive', onPress: async () => { await deleteLog(log.log_id); onClose(true); } },
-  ]);
+  // instant delete, Undo in the toast; onClose(true) reloads the list, the undo reloads it again via onRestored
+  const remove = async () => {
+    haptic.heavy();
+    const restore = await removeLog(log.log_id);
+    onClose(true);
+    toast(`Deleted ${log.name}`, async () => { await restore(); onRestored?.(); });
+  };
   const again = async () => { await logAgain(log, meal, log.day ?? dayKey()); onClose(true); };
 
   return (
@@ -86,7 +92,7 @@ export function EditLogSheet({ log, onClose }: { log: LogRow | null; onClose: (c
           <T v="small">AMOUNT · {round1(servings)} × {log.serving_name}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {QUICK.map((s) => (
-              <Tag key={s} label={s === 0.5 ? '½' : `${s}`} selected={Math.abs(servings - s) < 0.01} onPress={() => setServ(s)} />
+              <Tag key={s} label={s === 0.5 ? '½' : `${s}`} selected={Math.abs(servings - s) < 0.01} onPress={() => { haptic.select(); setServ(s); }} />
             ))}
           </View>
           <Input label="Grams" keyboardType="decimal-pad" value={grams} onChangeText={setGrams} suffixText="g" selectTextOnFocus />

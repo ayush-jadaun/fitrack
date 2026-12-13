@@ -11,6 +11,7 @@ import { View } from 'react-native';
 import { LineChart } from '@/components/charts';
 import { round, weightOut } from '@/utils/units';
 import { ExerciseMotion } from '@/components/ExerciseDemo';
+import { demoImages } from '@/features/workouts/demoMap';
 
 export default function ExerciseScreen() {
   const c = useColors();
@@ -36,7 +37,8 @@ export default function ExerciseScreen() {
       </View>
       {ex.primary_muscles || ex.instructions ? (
         <CardSection title="How to" icon="information-circle-outline">
-          <ExerciseMotion name={ex.name} primary={ex.primary_muscles} secondary={ex.secondary_muscles} />
+          <ExerciseMotion id={ex.id} name={ex.name} primary={ex.primary_muscles} secondary={ex.secondary_muscles} />
+          {demoImages(ex.id) && <T v="small">Images: free-exercise-db (public domain)</T>}
           {ex.primary_muscles ? <T>Primary: {ex.primary_muscles}{ex.secondary_muscles ? `\nSecondary: ${ex.secondary_muscles}` : ''}</T> : null}
           {ex.instructions ? <T v="muted">{ex.instructions}</T> : null}
         </CardSection>

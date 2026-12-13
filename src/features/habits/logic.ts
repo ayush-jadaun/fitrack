@@ -2,8 +2,10 @@
 
 export type HabitKind = 'yesno' | 'count' | 'quit' | 'weekly';
 export type HabitDef = { kind: HabitKind; target: number; days: string; start_day: string };
-/** day → value (done flag, count, or slips for quit habits). */
+/** day → value (done flag, count, or slips for quit habits; FROZEN = a missed day covered by the weekly freeze). */
 export type LogMap = Map<string, number>;
+/** Log value for a frozen day: not done, but the streak carries over it (one per Mon–Sun week, daily/counted habits). */
+export const FROZEN = -1;
 
 const DAY = 86_400_000;
 const toMs = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
@@ -56,7 +58,7 @@ export function currentStreak(h: HabitDef, logs: LogMap, today: string) {
   let d = isDone(h, logs.get(today)) ? today : addDays(today, -1);
   let n = 0;
   while (d >= h.start_day) {
-    if (isDue(h, d)) {
+    if (isDue(h, d) && logs.get(d) !== FROZEN) {
       if (!isDone(h, logs.get(d))) break;
       n++;
     }
@@ -79,7 +81,7 @@ export function bestStreak(h: HabitDef, logs: LogMap, today: string) {
     return best;
   }
   for (let d = h.start_day; d <= today; d = addDays(d, 1)) {
-    if (!isDue(h, d)) continue;
+    if (!isDue(h, d) || (h.kind !== 'quit' && logs.get(d) === FROZEN)) continue;
     if (isDone(h, logs.get(d))) best = Math.max(best, ++run);
     else if (d < today || h.kind === 'quit') run = 0; // an unfinished today doesn't reset a tick habit
   }
@@ -102,7 +104,7 @@ export function completionRate(h: HabitDef, logs: LogMap, today: string, window 
   for (let i = 0; i < window; i++) {
     const d = addDays(today, -i);
     if (d < h.start_day) break;
-    if (!isDue(h, d)) continue;
+    if (!isDue(h, d) || logs.get(d) === FROZEN) continue;
     if (d === today && !isDone(h, logs.get(d)) && h.kind !== 'quit') continue; // today isn't over
     total++;
     if (isDone(h, logs.get(d))) met++;
@@ -119,6 +121,31 @@ export function todayState(h: HabitDef, logs: LogMap, today: string) {
   }
   if (h.kind === 'quit') return { due: today >= h.start_day, done: value === 0, progress: value ? `${value} slip${value > 1 ? 's' : ''} today` : 'Clean today', value };
   return { due: isDue(h, today), done: isDone(h, value), progress: h.kind === 'count' ? `${value}/${h.target}` : value ? 'Done' : '', value };
+}
+
+/** Freezes still available in the Mon–Sun week containing `day` (one per week). */
+export const freezesLeft = (logs: LogMap, day: string) => {
+  for (let d = weekOf(day), i = 0; i < 7; i++, d = addDays(d, 1)) if (logs.get(d) === FROZEN) return 0;
+  return 1;
+};
+
+/** Can `day` be frozen? A past, scheduled, missed day of a daily or counted habit, with this week's freeze unused. */
+export const canFreeze = (h: HabitDef, logs: LogMap, day: string, today: string) =>
+  (h.kind === 'yesno' || h.kind === 'count') && day < today && isDue(h, day) && !isDone(h, logs.get(day))
+  && logs.get(day) !== FROZEN && freezesLeft(logs, day) > 0;
+
+/**
+ * The 21:00 "protect your streak" nudge: daily/counted habits due today, not done yet, with a streak of 2+.
+ * Leads with the longest streak. null = nothing at risk (no notification).
+ */
+export function streakNudge(hs: { name: string; kind: HabitKind; streak: number; done: boolean; due: boolean }[]) {
+  const risk = hs.filter((h) => (h.kind === 'yesno' || h.kind === 'count') && h.due && !h.done && h.streak >= 2).sort((a, b) => b.streak - a.streak);
+  if (!risk.length) return null;
+  const more = risk.length - 1;
+  return {
+    title: `Keep your ${risk[0].streak}-day ${risk[0].name} streak`,
+    body: `3 hours left to do it today.${more ? ` ${more} more streak${more > 1 ? 's' : ''} waiting too.` : ''}`,
+  };
 }
 
 export const STREAK_UNIT: Record<HabitKind, [string, string]> = {

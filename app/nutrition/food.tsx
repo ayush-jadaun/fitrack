@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { type Meal, addCustomFood, getFood, logFood } from '@/database/repositories/nutrition';
 import { Btn, Card, Input, Row, Screen, Segmented, T } from '@/components/ui';
 import { num } from '@/utils/units';
+import { haptic } from '@/components/motion';
 
 export default function CustomFood() {
   const { from, quick, meal, day } = useLocalSearchParams<{ from?: string; quick?: string; meal?: Meal; day?: string }>();
@@ -38,8 +39,9 @@ export default function CustomFood() {
     const vals = isQuick
       ? { kcal: num(f.kcal), protein: num(f.protein) ?? 0, carbs: num(f.carbs) ?? 0, fat: num(f.fat) ?? 0, fibre: num(f.fibre) ?? 0 }
       : { kcal: num(f.kcal), protein: num(f.protein), carbs: num(f.carbs), fat: num(f.fat), fibre: num(f.fibre) ?? 0 };
-    if (isQuick && (vals.kcal == null || vals.kcal <= 0)) return Alert.alert('Enter calories', 'A rough estimate is fine.');
+    if (isQuick && (vals.kcal == null || vals.kcal <= 0)) return haptic.error(), Alert.alert('Enter calories', 'A rough estimate is fine.');
     if (!isQuick && (!f.name.trim() || !sg || sg <= 0 || vals.kcal == null || vals.protein == null || vals.carbs == null || vals.fat == null)) {
+      haptic.error();
       return Alert.alert('Missing values', 'Name, serving grams, kcal, protein, carbs and fat are required.');
     }
     // validated above
@@ -60,12 +62,13 @@ export default function CustomFood() {
       router.dismissTo('/nutrition');
       return;
     }
+    haptic.success();
     if (router.canGoBack()) router.back(); else router.replace('/nutrition');
   }
 
   if (isQuick) {
     return (
-      <Screen>
+      <Screen footer={<View style={{ flex: 1 }}><Btn title={`Log it${num(f.kcal) ? ` · ${Math.round(num(f.kcal)!)} kcal` : ''}`} icon="checkmark" onPress={save} /></View>}>
         <Card>
           <T v="h2">Quick add to {meal}</T>
           <T v="small">A rough estimate beats not logging.</T>
@@ -77,19 +80,18 @@ export default function CustomFood() {
             <Input label="Fat g" keyboardType="decimal-pad" value={f.fat} onChangeText={set('fat')} placeholder="optional" />
           </Row>
         </Card>
-        <Btn title="Log it" icon="checkmark" onPress={save} />
       </Screen>
     );
   }
 
   return (
-    <Screen>
+    <Screen footer={<View style={{ flex: 1 }}><Btn title="Save food" icon="checkmark" onPress={save} /></View>}>
       <Input label="Name" value={f.name} onChangeText={set('name')} placeholder="e.g. Mom's rajma, Amul protein lassi" />
       <Row>
         <Input label="Serving name" value={f.serving_name} onChangeText={set('serving_name')} />
         <Input label="Serving (g or ml)" keyboardType="decimal-pad" value={f.serving_g} onChangeText={set('serving_g')} />
       </Row>
-      <Segmented value={basis} onChange={setBasis} options={[{ key: 'serving', label: 'Values per serving' }, { key: '100g', label: 'Values per 100 g' }]} />
+      <Segmented value={basis} onChange={(k) => { haptic.select(); setBasis(k); }} options={[{ key: 'serving', label: 'Values per serving' }, { key: '100g', label: 'Values per 100 g' }]} />
       <Row>
         <Input label="kcal" keyboardType="decimal-pad" value={f.kcal} onChangeText={set('kcal')} />
         <Input label="Protein g" keyboardType="decimal-pad" value={f.protein} onChangeText={set('protein')} />
@@ -110,7 +112,6 @@ export default function CustomFood() {
         </View>
       )}
       <Input label="Source" value={f.source} onChangeText={set('source')} placeholder="Package label, recipe, IFCT…" />
-      <Btn title="Save food" icon="checkmark" onPress={save} />
     </Screen>
   );
 }

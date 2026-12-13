@@ -6,6 +6,7 @@ import { DEFAULT_CFG, enableSync } from '@/services/sync';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
 import { Btn, Input, T } from '@/components/ui';
+import { haptic } from '@/components/motion';
 
 /** First screen on a fresh install: sign in to pull everything from the cloud, or start setup as a new user. */
 export default function Login() {
@@ -23,8 +24,10 @@ export default function Login() {
       // pullOnly: this device is blank, so its defaults must not overwrite the account's data
       await enableSync(DEFAULT_CFG!, email.trim(), pw, { pullOnly: true });
       await useSettings.getState().load();
+      haptic.success();
       router.replace(useSettings.getState().onboarded ? '/' : '/onboarding');
     } catch (e) {
+      haptic.error();
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
@@ -41,11 +44,12 @@ export default function Login() {
           <T v="muted">Log in to bring your data to this phone.</T>
         </View>
         <Input label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false}
-          keyboardType="email-address" autoComplete="email" textContentType="username" />
-        <Input label="Password" value={pw} onChangeText={setPw} secureTextEntry autoComplete="password" textContentType="password" />
+          keyboardType="email-address" autoComplete="email" textContentType="username" returnKeyType="next" />
+        <Input label="Password" value={pw} onChangeText={setPw} secureTextEntry autoComplete="password" textContentType="password"
+          returnKeyType="go" onSubmitEditing={() => { if (!busy && email.trim() && pw.length >= 6) login(); }} />
         {err ? <T v="small" color={c.danger}>{err}</T> : null}
         <Btn title={busy ? 'Logging in…' : 'Log in'} icon="log-in-outline" onPress={login} disabled={busy || !email.trim() || pw.length < 6} />
-        <Btn title="I'm new, set up" kind="ghost" icon="sparkles-outline" onPress={() => router.replace('/onboarding')} disabled={busy} />
+        <Btn title="I'm new here" kind="ghost" icon="sparkles-outline" onPress={() => router.replace('/onboarding')} disabled={busy} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

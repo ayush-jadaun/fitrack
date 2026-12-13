@@ -17,10 +17,10 @@ export type Workout = { id: string; routine_id: string | null; name: string; sta
 export const e1rm = (w: number, reps: number) => (reps <= 0 || w <= 0 ? 0 : reps === 1 ? w : w * (1 + Math.min(reps, 12) / 30));
 
 // ---------- exercise library ----------
-export const listExercises = (q = '', category = '') =>
+export const listExercises = (q = '', category = '', limit = -1, offset = 0) =>
   db.getAllAsync<Exercise>(
     `SELECT * FROM exercises WHERE (name LIKE ? OR primary_muscles LIKE ? OR secondary_muscles LIKE ?) AND (? = '' OR category = ?)
-     ORDER BY name LIKE ? DESC, name`, `%${q}%`, `%${q}%`, `%${q}%`, category, category, `%${q}%`,
+     ORDER BY name LIKE ? DESC, name LIMIT ? OFFSET ?`, `%${q}%`, `%${q}%`, `%${q}%`, category, category, `%${q}%`, limit, offset,
   );
 export const getExercise = (id: string) => db.getFirstAsync<Exercise>('SELECT * FROM exercises WHERE id = ?', id);
 export async function addCustomExercise(e: { name: string; category: string; equipment: string; primary_muscles?: string }) {
@@ -156,6 +156,29 @@ export const updateSet = (id: string, p: Partial<Pick<WSet, 'weight_kg' | 'reps'
 export async function deleteSet(s: WSet) {
   await db.runAsync('DELETE FROM workout_sets WHERE id = ?', s.id);
   await db.runAsync('UPDATE workout_sets SET set_number = set_number - 1 WHERE workout_exercise_id = ? AND set_number > ?', s.workout_exercise_id, s.set_number);
+}
+/** Undo for deleteSet: put the set back at its old position. */
+export async function restoreSet(s: WSet) {
+  await db.runAsync('UPDATE workout_sets SET set_number = set_number + 1 WHERE workout_exercise_id = ? AND set_number >= ?', s.workout_exercise_id, s.set_number);
+  await db.runAsync(
+    'INSERT INTO workout_sets (id, workout_exercise_id, set_number, weight_kg, reps, set_type, completed) VALUES (?,?,?,?,?,?,?)',
+    s.id, s.workout_exercise_id, s.set_number, s.weight_kg, s.reps, s.set_type, s.completed,
+  );
+}
+/** Undo for removeWorkoutExercise: re-insert the exercise row and its sets with their original ids. */
+export async function restoreWorkoutExercise(workoutId: string, ex: WExercise) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('INSERT INTO workout_exercises (id, workout_id, exercise_id, order_index, rest_s, notes) VALUES (?,?,?,?,?,?)',
+      ex.id, workoutId, ex.exercise_id, ex.order_index, ex.rest_s, ex.notes);
+    for (const s of ex.sets) await restoreSet(s);
+  });
+}
+/** Top of the planned rep range for an exercise (most recently edited routine using it), or null if unplanned. */
+export async function repTarget(exerciseId: string) {
+  const re = await db.getFirstAsync<RoutineEx>(
+    `SELECT re.* FROM routine_exercises re JOIN routines r ON r.id = re.routine_id WHERE re.exercise_id = ? ORDER BY r.updated_at DESC LIMIT 1`, exerciseId,
+  );
+  return re ? Math.max(...routineSets(re).map((x) => x.reps)) : null;
 }
 export const setExerciseRest = (weId: string, s: number) => db.runAsync('UPDATE workout_exercises SET rest_s = ? WHERE id = ?', s, weId);
 export const removeWorkoutExercise = (weId: string) => db.runAsync('DELETE FROM workout_exercises WHERE id = ?', weId);
@@ -328,6 +351,21 @@ export const loggedExercises = () =>
   db.getAllAsync<{ id: string; name: string; sessions: number }>(
     `SELECT e.id, e.name, COUNT(DISTINCT we.workout_id) AS sessions FROM exercises e JOIN workout_exercises we ON we.exercise_id = e.id
      JOIN workouts w ON w.id = we.workout_id WHERE w.status = 'completed' GROUP BY e.id ORDER BY sessions DESC`,
+  );
+
+/** Every trained exercise with sessions, last trained, and heaviest working set now vs in its first session. */
+export type StrengthItem = { id: string; name: string; equipment: string; sessions: number; last: number; best: number; first_top: number | null };
+export const strengthList = () =>
+  db.getAllAsync<StrengthItem>(
+    `WITH s AS (
+       SELECT we.exercise_id AS ex, w.start_time AS t,
+         MAX(CASE WHEN ws.completed = 1 AND ws.set_type != 'warmup' THEN ws.weight_kg END) AS top
+       FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id
+       LEFT JOIN workout_sets ws ON ws.workout_exercise_id = we.id
+       WHERE w.status = 'completed' GROUP BY we.exercise_id, w.id)
+     SELECT e.id, e.name, e.equipment, COUNT(*) AS sessions, MAX(s.t) AS last, COALESCE(MAX(s.top), 0) AS best,
+       (SELECT s2.top FROM s s2 WHERE s2.ex = e.id ORDER BY s2.t LIMIT 1) AS first_top
+     FROM s JOIN exercises e ON e.id = s.ex GROUP BY e.id ORDER BY last DESC`,
   );
 
 /**

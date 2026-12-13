@@ -1,8 +1,10 @@
 import { ReactNode, useEffect } from 'react';
 import {
-  Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, TextStyle, View, ViewStyle,
+  Pressable, PressableProps, ScrollView, StyleSheet, Text, TextInputProps, TextStyle, View, ViewStyle,
 } from 'react-native';
-import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { haptic } from './motion';
+import { GLASS_BAR_SPACE, GlassBar, GlassHeader } from './glass';
 import { SkeletonCard } from './nm/skeleton';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,16 +19,58 @@ export const Icon = ({ name, size = 20, color }: { name: IconName; size?: number
 };
 import { useColors, space } from './theme';
 
-export function Screen({ children, scroll = true, style }: { children: ReactNode; scroll?: boolean; style?: ViewStyle }) {
+export { Glass, GlassBar, GlassHeader, GLASS_BAR_SPACE } from './glass';
+
+const SPRING = { damping: 15, stiffness: 320, mass: 0.6 };
+const APressable = Animated.createAnimatedComponent(Pressable);
+
+/**
+ * Bouncy pressable: springs to `scaleTo` while held and gives a light haptic when the press lands
+ * (on the confirmed press, not press-in, so starting a scroll on top of it never buzzes).
+ */
+export function Press({ onPress, scaleTo = 0.97, haptics = true, style, children, ...rest }: Omit<PressableProps, 'style' | 'children'> & {
+  scaleTo?: number; haptics?: boolean; style?: ViewStyle | ViewStyle[]; children?: ReactNode;
+}) {
+  const s = useSharedValue(1);
+  const anim = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  return (
+    <APressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      {...rest}
+      onPressIn={(e) => { s.set(withSpring(scaleTo, SPRING)); rest.onPressIn?.(e); }}
+      onPressOut={(e) => { s.set(withSpring(1, SPRING)); rest.onPressOut?.(e); }}
+      onPress={onPress ? (e) => { if (haptics) haptic.tap(); onPress(e); } : undefined}
+      style={[style, anim]}
+    >
+      {children}
+    </APressable>
+  );
+}
+
+/**
+ * Page scaffold. `sticky` pins a frosted GlassHeader at the top while content scrolls under it;
+ * `footer` floats a GlassBar (primary CTA) above the safe area and pads the content so nothing hides behind it.
+ */
+export function Screen({ children, scroll = true, style, sticky, footer }: {
+  children: ReactNode; scroll?: boolean; style?: ViewStyle; sticky?: ReactNode; footer?: ReactNode;
+}) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const inner = <Animated.View entering={FadeIn.duration(180)} style={[{ padding: space.lg, gap: space.lg }, style]}>{children}</Animated.View>;
-  return scroll ? (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 48 }}>
-      {inner}
-    </ScrollView>
-  ) : (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>{inner}</View>
+  const pad = insets.bottom + 48 + (footer ? GLASS_BAR_SPACE : 0);
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {scroll ? (
+        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: pad }}
+          stickyHeaderIndices={sticky ? [0] : undefined}>
+          {sticky ? <GlassHeader>{sticky}</GlassHeader> : null}
+          {inner}
+        </ScrollView>
+      ) : (
+        <>{sticky ? <GlassHeader>{sticky}</GlassHeader> : null}{inner}</>
+      )}
+      {footer ? <GlassBar>{footer}</GlassBar> : null}
+    </View>
   );
 }
 
@@ -42,12 +86,15 @@ const sizes: Record<V, TextStyle> = {
   small: { fontSize: 12, letterSpacing: 0.4 },
 };
 
-export function T({ v = 'body', color, style, children, numberOfLines }: {
-  v?: V; color?: string; style?: TextStyle | TextStyle[]; children: ReactNode; numberOfLines?: number;
+export function T({ v = 'body', color, style, children, numberOfLines, onPress }: {
+  v?: V; color?: string; style?: TextStyle | TextStyle[]; children: ReactNode; numberOfLines?: number; onPress?: () => void;
 }) {
   const c = useColors();
   const col = color ?? (v === 'muted' || v === 'small' ? c.muted : c.text);
-  return <Text numberOfLines={numberOfLines} style={[sizes[v], { color: col }, style as TextStyle]}>{children}</Text>;
+  return (
+    <Text numberOfLines={numberOfLines} onPress={onPress} accessibilityRole={onPress ? 'link' : undefined}
+      suppressHighlighting style={[sizes[v], { color: col }, style as TextStyle]}>{children}</Text>
+  );
 }
 
 /** FitOS button API, rendered by native-mate Button (press animation, haptics, theming). */
@@ -109,13 +156,15 @@ export function Item({ title, sub, right, onPress, onLongPress, icon, iconColor 
 }) {
   const c = useColors();
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => ({
-        flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12,
-        borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border, opacity: pressed ? 0.6 : 1,
-      })}
+      disabled={!onPress && !onLongPress}
+      accessibilityLabel={sub ? `${title}, ${sub}` : title}
+      style={{
+        flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12, minHeight: 48,
+        borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border,
+      }}
     >
       {icon ? (
         <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
@@ -127,7 +176,7 @@ export function Item({ title, sub, right, onPress, onLongPress, icon, iconColor 
         {sub ? <T v="muted" numberOfLines={2}>{sub}</T> : null}
       </View>
       {right ?? (onPress ? <Ionicons name="chevron-forward" size={16} color={c.muted} /> : null)}
-    </Pressable>
+    </Press>
   );
 }
 
@@ -138,9 +187,10 @@ export function Segmented<K extends string>({ value, options, onChange }: {
   return (
     <Row gap={4} style={{ backgroundColor: c.surface, borderRadius: 10, padding: 3 }}>
       {options.map((o) => (
-        <Pressable key={o.key} onPress={() => onChange(o.key)} style={{
+        <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: value === o.key }}
+          onPress={() => { if (o.key !== value) haptic.select(); onChange(o.key); }} style={{
           // selected pill: lime tint + border + text so the choice is obvious at a glance
-          flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center',
+          flex: 1, paddingVertical: 8, minHeight: 36, justifyContent: 'center', borderRadius: 8, alignItems: 'center',
           backgroundColor: value === o.key ? `${c.accent}26` : 'transparent',
           borderWidth: 1.5, borderColor: value === o.key ? c.accent : 'transparent',
         }}>
@@ -195,11 +245,7 @@ export function Card({ children, onPress, style, accent }: { children: ReactNode
     borderWidth: accent ? 1.5 : 1, borderColor: accent ? c.accent : c.line,
   };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [base, { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, style]}>
-      {children}
-    </Pressable>
-  );
+  return <Press onPress={onPress} style={[base, style ?? {}]}>{children}</Press>;
 }
 
 /** Settings-style row inside a Card: icon tile, title, optional subtitle and right element. */
@@ -208,10 +254,10 @@ export function RowItem({ icon, title, sub, right, onPress, color, last }: {
 }) {
   const c = useColors();
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => ({
-      flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, opacity: pressed ? 0.6 : 1,
+    <Press onPress={onPress} disabled={!onPress} accessibilityLabel={title} style={{
+      flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 52,
       borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderColor: c.border,
-    })}>
+    }}>
       <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: `${color ?? c.accent}22`, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={icon} size={18} color={color ?? c.accent} />
       </View>
@@ -220,7 +266,7 @@ export function RowItem({ icon, title, sub, right, onPress, color, last }: {
         {sub ? <T v="small" numberOfLines={2}>{sub}</T> : null}
       </View>
       {right ?? (onPress ? <Ionicons name="chevron-forward" size={16} color={c.muted} /> : null)}
-    </Pressable>
+    </Press>
   );
 }
 
@@ -240,5 +286,19 @@ export function CardSection({ title, icon, color, right, children, style }: {
       </Row>
       {children}
     </Card>
+  );
+}
+
+/**
+ * iOS-style grouped section: small caps title above a card, optional one-line footnote below.
+ * Default card is tight for a list of RowItems; `fields` gives normal card padding for inputs and controls.
+ */
+export function Group({ title, footer, fields, children }: { title?: string; footer?: string; fields?: boolean; children: ReactNode }) {
+  return (
+    <View style={{ gap: 6 }}>
+      {title ? <T v="small" style={{ paddingHorizontal: 4 }}>{title.toUpperCase()}</T> : null}
+      <Card style={fields ? { gap: space.md } : { paddingVertical: 2, gap: 0 }}>{children}</Card>
+      {footer ? <T v="small" style={{ paddingHorizontal: 4 }}>{footer}</T> : null}
+    </View>
   );
 }

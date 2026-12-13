@@ -9,7 +9,9 @@ import { Bar, Btn, Card, Input, Loading, Row, Screen, T } from '@/components/ui'
 import { Sheet } from '@/components/nm/sheet';
 import { Tag } from '@/components/nm/tag';
 import { Alert } from '@/components/Dialog';
-import { celebrate } from '@/components/motion';
+import { celebrate, haptic } from '@/components/motion';
+import { toast } from '@/components/undo';
+import { View } from 'react-native';
 
 type Edit = { id?: string; name: string; target: string; months: number | null };
 const SPANS = [null, 3, 6, 12, 24];
@@ -24,15 +26,29 @@ export default function Goals() {
   async function save() {
     if (!edit) return;
     const target = toPaise(edit.target);
-    if (!edit.name.trim() || !target) return Alert.alert('Name and target', 'e.g. Laptop, ₹80,000.');
+    if (!edit.name.trim() || !target) { haptic.error(); return Alert.alert('Name and target', 'e.g. Laptop, ₹80,000.'); }
     await saveGoal({ id: edit.id, name: edit.name.trim(), target_paise: target, deadline: edit.months ? addDays(dayKey(), Math.round(edit.months * 30.4)) : null });
+    haptic.success();
     setEdit(null); reload();
   }
+  const remove = async (id: string, name: string) => {
+    haptic.heavy();
+    const undo = await deleteGoal(id);
+    setEdit(null); reload();
+    toast(`Deleted ${name}`, async () => { await undo(); reload(); });
+  };
+  const saved = data.reduce((a, g) => a + g.saved, 0), target = data.reduce((a, g) => a + g.target_paise, 0);
 
   return (
-    <Screen>
+    <Screen footer={<Btn title="New goal" icon="flag-outline" onPress={() => setEdit({ name: '', target: '', months: 6 })} style={{ flex: 1 }} />}>
       <Stack.Screen options={{ title: 'Savings goals' }} />
-      {data.length === 0 && <T v="muted">Saving for a laptop, a trip, an emergency fund? Add a goal and log what you put aside.</T>}
+      {data.length === 0 ? <T v="muted">Saving for a laptop, a trip, an emergency fund? Add a goal and log what you put aside.</T> : (
+        <View style={{ gap: 2 }}>
+          <T v="small">SAVED SO FAR</T>
+          <T v="big">{fmtINR(saved)}</T>
+          <T v="small">{`of ${fmtINR(target)} across ${data.length} goal${data.length === 1 ? '' : 's'}`}</T>
+        </View>
+      )}
       {data.map((g) => (
         <Card key={g.id} style={{ gap: 8 }} onPress={() => setEdit({ id: g.id, name: g.name, target: String(g.target_paise / 100), months: null })}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -45,12 +61,11 @@ export default function Goals() {
             const p = toPaise(v);
             if (!p) return;
             await contribute(g.id, p);
-            if (g.saved + p >= g.target_paise) celebrate();
+            if (g.saved + p >= g.target_paise) celebrate(); else haptic.success();
             reload();
           })} />
         </Card>
       ))}
-      <Btn kind="secondary" title="New goal" icon="flag-outline" onPress={() => setEdit({ name: '', target: '', months: 6 })} />
 
       <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit goal' : 'New goal'}>
         {edit && (
@@ -60,7 +75,7 @@ export default function Goals() {
             <T v="small">BY WHEN</T>
             <Row gap={6} style={{ flexWrap: 'wrap' }}>{SPANS.map((m) => <Tag key={String(m)} label={m ? `${m} months` : 'No deadline'} selected={edit.months === m} onPress={() => setEdit({ ...edit, months: m })} />)}</Row>
             <Btn title="Save" icon="checkmark" onPress={save} />
-            {edit.id && <Btn kind="ghost" title="Delete goal" icon="trash-outline" onPress={async () => { await deleteGoal(edit.id!); setEdit(null); reload(); }} />}
+            {edit.id && <Btn kind="ghost" title="Delete goal" icon="trash-outline" onPress={() => remove(edit.id!, edit.name)} />}
           </Card>
         )}
       </Sheet>

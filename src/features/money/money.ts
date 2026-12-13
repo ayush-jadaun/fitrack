@@ -115,6 +115,18 @@ export function budgetStatus(budget: number, spent: number, day: string) {
   return { pct: budget > 0 ? spent / budget : 0, left, projected, perDayLeft: left > 0 ? Math.floor(left / daysLeft) : 0, status };
 }
 
+/**
+ * Pace at `day`: spent vs the straight-line share of the budget for the days so far (today included).
+ * Hot = over 15% ahead of that share, once the overshoot is at least 5% of the budget (one early meal isn't a trend).
+ */
+export function budgetPace(budget: number, spent: number, day: string) {
+  const { days } = monthBounds(day);
+  const dom = Number(day.slice(8, 10));
+  const expected = Math.round((budget * dom) / days);
+  const ahead = spent - expected;
+  return { daysLeft: days - dom + 1, expected, ahead, paceAt: dom / days, hot: ahead > expected * 0.15 && ahead >= budget * 0.05 };
+}
+
 // ---------- bills ----------
 export type Bill = { freq: 'weekly' | 'monthly' | 'yearly'; due_day: number; due_month: number | null; last_paid_day: string | null };
 

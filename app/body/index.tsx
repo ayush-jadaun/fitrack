@@ -4,7 +4,7 @@ import { Alert } from '@/components/Dialog';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams } from 'expo-router';
 import {
-  TAPE, type Photo, addMeasurement, addPhoto, deleteMeasurement, deletePhoto, labelOf, latestValue, listPhotos, measurementTypes, photoUri, series,
+  TAPE, type Measurement, type Photo, addMeasurement, addPhoto, deleteMeasurement, deletePhoto, restoreMeasurement, labelOf, latestValue, listPhotos, measurementTypes, photoUri, series,
 } from '@/database/repositories/body';
 import { avgSince, trendChange, trendLine } from '@/features/body/trend';
 import { useQuery } from '@/hooks/useQuery';
@@ -14,6 +14,9 @@ import { Btn, Card, CardSection, Icon, Input, Row, Screen, Segmented, Stat, T, L
 import { Tag } from '@/components/nm/tag';
 import { EmptyState } from '@/components/nm/empty-state';
 import { LineChart } from '@/components/charts';
+import { haptic } from '@/components/motion';
+import { toast } from '@/components/undo';
+import { ReminderBell } from '@/components/ReminderBell';
 import { fmtWeight, lengthIn, lengthOut, num, round, weightIn, weightOut } from '@/utils/units';
 
 type Tab = 'weight' | 'tape' | 'comp' | 'photos';
@@ -46,9 +49,16 @@ export default function Body() {
 
   const save = async (type: string, raw: string, conv: (n: number) => number = (n) => n) => {
     const n = num(raw);
-    if (n == null || n <= 0) return Alert.alert('Enter a valid number');
+    if (n == null || n <= 0) { haptic.error(); return Alert.alert('Enter a valid number'); }
     await addMeasurement(type, conv(n), { notes: note || undefined });
+    haptic.success();
     setVal(''); setNote(''); reload();
+  };
+  // instant delete, Undo in the toast
+  const del = async (m: Measurement) => {
+    haptic.heavy();
+    await deleteMeasurement(m.id); reload();
+    toast(`Deleted ${labelOf(m.type).toLowerCase()} entry`, async () => { await restoreMeasurement(m); reload(); });
   };
 
   const pickPhoto = (pose: Photo['pose']) => Alert.alert(`${pose[0].toUpperCase() + pose.slice(1)} photo`, undefined, [
@@ -67,10 +77,11 @@ export default function Body() {
   const tapeTypes = [...TAPE, ...data.types.filter((t) => t.startsWith('custom:'))];
 
   return (
-    <Screen>
-      <Segmented value={tab} onChange={setTab} options={[
+    <Screen sticky={
+      <Segmented value={tab} onChange={(k) => { haptic.select(); setTab(k); }} options={[
         { key: 'weight', label: 'Weight' }, { key: 'tape', label: 'Tape' }, { key: 'comp', label: 'Comp.' }, { key: 'photos', label: 'Photos' },
       ]} />
+    }>
 
       {tab === 'weight' && (() => {
         const d30 = trendChange(w, 30);
@@ -97,7 +108,7 @@ export default function Body() {
               : <T v="small">Weigh in on a few mornings to see your trend line.</T>}
           </Card>
 
-          <CardSection title="Log weight" icon="scale" color={c.fat} right={<Info title="Weighing tips" text="Weigh in the morning, after the bathroom, before food. Judge progress by the trend line, not single days." />}>
+          <CardSection title="Log weight" icon="scale" color={c.fat} right={<Row gap={10}><Info title="Weighing tips" text="Weigh in the morning, after the bathroom, before food. Judge progress by the trend line, not single days. Weights from a smart scale in Apple Health import automatically." /><ReminderBell kind="weighIn" size={18} /></Row>}>
             <Row>
               <Input placeholder="0.0" suffixText={units.weight} keyboardType="decimal-pad" value={val} onChangeText={setVal} selectTextOnFocus />
               <Btn title="Save" icon="checkmark" onPress={() => save('weight', val, (n) => weightIn(n, units))} />
@@ -108,9 +119,9 @@ export default function Body() {
           {w.length > 0 && (
             <CardSection title="History" icon="time-outline" color={c.muted}>
               {[...w].reverse().slice(0, 30).map((m, i, a) => (
-                <Pressable key={m.id} onLongPress={() => Alert.alert('Delete entry?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteMeasurement(m.id).then(reload) }])}
+                <Pressable key={m.id} onLongPress={() => del(m)}
                   style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderColor: c.border }}>
-                  <T v="muted">{new Date(m.recorded_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}{m.notes ? ` · ${m.notes}` : ''}</T>
+                  <T v="muted" numberOfLines={1} style={{ flex: 1 }}>{new Date(m.recorded_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}{m.notes ? ` · ${m.notes}` : ''}</T>
                   <T v="h3">{fmtWeight(m.value, units)}</T>
                 </Pressable>
               ))}
@@ -122,7 +133,7 @@ export default function Body() {
 
       {tab === 'tape' && (<>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {tapeTypes.map((t) => <Tag key={t} label={labelOf(t)} selected={tapeType === t} onPress={() => setTapeType(t)} />)}
+          {tapeTypes.map((t) => <Tag key={t} label={labelOf(t)} selected={tapeType === t} onPress={() => { haptic.select(); setTapeType(t); }} />)}
         </ScrollView>
         <CardSection title={`Log ${labelOf(tapeType).toLowerCase()}`} icon="resize-outline">
           <Row>
@@ -138,7 +149,7 @@ export default function Body() {
             right={<T v="small">{`${round(lengthOut(data.tape[data.tape.length - 1].value - data.tape[0].value, units), 1)} ${units.length} since ${new Date(data.tape[0].recorded_at).toLocaleDateString([], { day: 'numeric', month: 'short' })}`}</T>}>
             {data.tape.length > 1 && <LineChart points={data.tape.map((p) => ({ x: p.recorded_at, y: lengthOut(p.value, units) }))} />}
             {[...data.tape].reverse().slice(0, 20).map((m, i) => (
-              <Pressable key={m.id} onLongPress={() => Alert.alert('Delete entry?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteMeasurement(m.id).then(reload) }])}
+              <Pressable key={m.id} onLongPress={() => del(m)}
                 style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderColor: c.border }}>
                 <T v="muted">{new Date(m.recorded_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</T>
                 <T v="h3">{`${round(lengthOut(m.value, units), 1)} ${units.length}`}</T>

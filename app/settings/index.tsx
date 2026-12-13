@@ -5,7 +5,8 @@ import { useSettings } from '@/hooks/useSettings';
 import { connectHealth, syncSteps } from '@/services/health';
 import { GOALS } from '@/features/profile/targets';
 import { useColors } from '@/components/theme';
-import { Card, RowItem, Screen, T } from '@/components/ui';
+import { haptic } from '@/components/motion';
+import { Card, Group, Row, RowItem, Screen, T } from '@/components/ui';
 
 export default function SettingsHub() {
   const c = useColors();
@@ -16,32 +17,36 @@ export default function SettingsHub() {
     <Screen>
       <Card onPress={() => router.push('/onboarding')} accent>
         <T v="small">YOUR PLAN</T>
-        <T v="h2">{goalLabel}</T>
-        <T v="muted">{s.goals.kcal.toLocaleString()} kcal · {s.goals.protein} g protein · {s.goals.weeklyGym} gym/week</T>
-        <T v="small" color={c.accent}>Recalculate ›</T>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <T v="h2">{goalLabel}</T>
+          <T v="small" color={c.accent}>Recalculate ›</T>
+        </Row>
+        <T v="muted">{`${s.goals.kcal.toLocaleString()} kcal · ${s.goals.protein} g protein · ${s.goals.weeklyGym} gym/week`}</T>
       </Card>
 
-      <Card style={{ paddingVertical: 4 }}>
-        <RowItem icon="options-outline" title="Targets & profile" sub="Fine-tune calories, macros, water" onPress={() => router.push('/settings/targets')} />
-        <RowItem icon="notifications-outline" color="#FFB74D" title="Notifications" sub={s.notify.enabled ? `On · ${s.notify.tone === 'hard' ? 'Hard' : 'Gentle'} coach` : 'Off'} onPress={() => router.push('/settings/notifications')} />
-        <RowItem icon="footsteps-outline" color="#4FC3F7" title="Steps from Health Connect" last
+      <Group title="Fitness">
+        <RowItem icon="options-outline" title="Targets & profile" sub="Calories, macros, water, steps" onPress={() => router.push('/settings/targets')} />
+        <RowItem icon="footsteps-outline" color="#4FC3F7" title="Steps from Health" last
           right={<Switch value={s.healthEnabled} onValueChange={async (on) => {
             if (!on) return s.update({ healthEnabled: false });
             const r = await connectHealth();
-            if (!r.ok) return Alert.alert('Could not connect', r.reason);
+            if (!r.ok) { haptic.error(); return Alert.alert('Could not connect', r.reason); }
             await s.update({ healthEnabled: true });
+            haptic.success();
             await syncSteps(30);
           }} />} />
-      </Card>
+      </Group>
 
-      <Card style={{ paddingVertical: 4 }}>
-        <RowItem icon="color-palette-outline" color="#F06292" title="Units & appearance" sub={`${s.units.weight} · ${s.units.distance} · ${s.theme}`} onPress={() => router.push('/settings/appearance')} />
-        <RowItem icon="folder-open-outline" color="#FACC15" title="Documents" sub="Academic calendar, timetables, files" onPress={() => router.push('/docs')} />
-        <RowItem icon="archive-outline" color="#4ADE80" title="Data & backup" sub="Backup, restore, export, delete" onPress={() => router.push('/settings/data')} />
+      <Group title="App">
+        <RowItem icon="notifications-outline" color="#FFB74D" title="Notifications" sub={s.notify.enabled ? `On · ${s.notify.tone === 'hard' ? 'Hard' : 'Gentle'} coach` : 'Off'} onPress={() => router.push('/settings/notifications')} />
+        <RowItem icon="color-palette-outline" color="#F06292" title="Units & appearance" sub={`${s.units.weight} · ${s.units.distance} · ${s.theme}`} onPress={() => router.push('/settings/appearance')} last />
+      </Group>
+
+      <Group title="Your data" footer="No account, no ads, no tracking. Your data stays on this phone.">
+        <RowItem icon="folder-open-outline" color="#FACC15" title="Documents" sub="Calendar, timetables, files" onPress={() => router.push('/docs')} />
+        <RowItem icon="archive-outline" color="#4ADE80" title="Data & backup" sub="Backup, restore, export" onPress={() => router.push('/settings/data')} />
         <RowItem icon="cloud-outline" color="#4FC3F7" title="Cloud sync" sub="Optional, your own Supabase" onPress={() => router.push('/settings/sync')} last />
-      </Card>
-
-      <T v="small" style={{ textAlign: 'center' }}>No account · no ads · no tracking. Your data stays on this phone.</T>
+      </Group>
     </Screen>
   );
 }

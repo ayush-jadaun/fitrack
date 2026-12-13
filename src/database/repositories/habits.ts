@@ -1,7 +1,8 @@
 import { db, dayKey, now, uuid } from '@/database/db';
 import {
-  addDays, bestStreak, completionRate, currentStreak, todayState, type HabitKind, type LogMap,
+  FROZEN, addDays, bestStreak, completionRate, currentStreak, daysBetween, streakNudge, todayState, type HabitKind, type LogMap,
 } from '@/features/habits/logic';
+import { restore, snapshot } from './undo';
 
 export type Habit = {
   id: string; name: string; kind: HabitKind; icon: string; color: string; target: number; unit: string | null;
@@ -34,7 +35,12 @@ export async function saveHabit(h: HabitInput) {
 
 export const setArchived = (id: string, archived: boolean) =>
   db.runAsync('UPDATE habit_habits SET archived = ?, updated_at = ? WHERE id = ?', archived ? 1 : 0, now(), id);
-export const deleteHabit = (id: string) => db.runAsync('DELETE FROM habit_habits WHERE id = ?', id);
+/** Deletes the habit and (cascade) its history; resolves to its undo. */
+export async function deleteHabit(id: string) {
+  const [h, logs] = await Promise.all([snapshot('habit_habits', 'id = ?', id), snapshot('habit_logs', 'habit_id = ?', id)]);
+  await db.runAsync('DELETE FROM habit_habits WHERE id = ?', id);
+  return async () => { await restore('habit_habits', h); await restore('habit_logs', logs); };
+}
 
 /** Swap a habit with its neighbour in the visible order (dir -1 = up). */
 export async function moveHabit(id: string, dir: -1 | 1) {
@@ -57,6 +63,16 @@ export async function setLog(habitId: string, day: string, value: number) {
     `INSERT INTO habit_logs (id, habit_id, day, value, created_at, updated_at) VALUES (?,?,?,?,?,?)
      ON CONFLICT(id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
     `${habitId}:${day}`, habitId, day, value, t, t,
+  );
+}
+
+/** Mark a missed day as frozen (see canFreeze): the streak carries over it. Clear it with setLog(…, 0). */
+export async function freezeDay(habitId: string, day: string) {
+  const t = now();
+  await db.runAsync(
+    `INSERT INTO habit_logs (id, habit_id, day, value, created_at, updated_at) VALUES (?,?,?,?,?,?)
+     ON CONFLICT(id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    `${habitId}:${day}`, habitId, day, FROZEN, t, t,
   );
 }
 
@@ -92,12 +108,13 @@ export async function habitsWithStatus(today = dayKey()): Promise<HabitStatus[]>
 }
 
 /**
- * Reminders to schedule on `day` (habits with a reminder time, due that day, not already done today).
- * Plugged into rescheduleNotifications so they survive its cancel-and-rebuild.
+ * Reminders to schedule on `day` (habits with a reminder time, due that day, not already done today), plus the
+ * 21:00 streak-protection nudge. Plugged into rescheduleNotifications so they survive its cancel-and-rebuild.
  */
 export async function habitRemindersFor(day: string) {
   const today = dayKey();
-  const list = (await habitsWithStatus(today)).filter((h) => h.reminder);
+  const all = await habitsWithStatus(today);
+  const list = all.filter((h) => h.reminder);
   const out: { time: string; title: string; body: string }[] = [];
   for (const h of list) {
     if (day === today && h.done && h.kind !== 'quit') continue;
@@ -108,6 +125,15 @@ export async function habitRemindersFor(day: string) {
       : h.kind === 'count' ? `Goal: ${h.target}${h.unit ? ` ${h.unit}` : ''} today.`
       : h.kind === 'weekly' ? `${h.progress}.` : h.streak ? `Keep your ${h.streak}-day streak alive.` : 'Time for it.';
     out.push({ time: h.reminder!, title: h.name, body });
+  }
+  // 21:00 streak protection: today for real; tomorrow assuming today gets done (rebuilt on every open/log anyway)
+  const ahead = daysBetween(today, day);
+  if (ahead <= 1) {
+    const wd = String(new Date(`${day}T12:00:00`).getDay());
+    const nudge = streakNudge(ahead === 0 ? all : all.map((h) => ({
+      ...h, done: false, due: h.days.includes(wd), streak: h.due && !h.done ? h.streak + 1 : h.streak,
+    })));
+    if (nudge) out.push({ time: '21:00', ...nudge });
   }
   return out;
 }

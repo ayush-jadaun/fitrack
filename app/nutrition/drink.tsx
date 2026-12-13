@@ -6,6 +6,7 @@ import { type Food, type Meal, addCustomFood, getFood, logFood, macrosFor, sumMa
 import { MICROS, type MicroKey } from '@/features/nutrition/micros';
 import { useColors } from '@/components/theme';
 import { Btn, Card, Row, Screen, Segmented, T } from '@/components/ui';
+import { haptic } from '@/components/motion';
 
 // Built-in foods this builder combines (USDA values; see migrations v1/v4/v6)
 const BASES = {
@@ -93,12 +94,16 @@ export default function DrinkBuilder() {
   const Pick = <K extends string>({ title, value, onChange, options }: { title: string; value: K; onChange: (k: K) => void; options: { key: K; label: string }[] }) => (
     <View style={{ gap: 6 }}>
       <T v="small">{title}</T>
-      <Segmented value={value} onChange={onChange} options={options} />
+      <Segmented value={value} onChange={(k) => { haptic.select(); onChange(k); }} options={options} />
     </View>
   );
 
   return (
-    <Screen>
+    <Screen footer={meal && day ? (
+      <View style={{ flex: 1 }}>
+        <Btn title={`Log ${cups} cup${cups === '1' ? '' : 's'}${m ? ` · ${Math.round(m.kcal * n)} kcal` : ''}`} icon="cafe" onPress={log} disabled={!m || cupG <= 0} />
+      </View>
+    ) : undefined}>
       <Card>
         <Pick title="DRINK" value={base} onChange={setBase} options={(Object.keys(BASES) as Base[]).map((k) => ({ key: k, label: BASES[k].label }))} />
       </Card>
@@ -129,7 +134,6 @@ export default function DrinkBuilder() {
       )}
 
       <Pick title="HOW MANY CUPS" value={cups} onChange={setCups} options={['1', '2', '3'].map((k) => ({ key: k, label: k }))} />
-      {meal && day && <Btn title={`Log ${cups} cup${cups === '1' ? '' : 's'} to ${meal}`} icon="cafe" onPress={log} disabled={!m || cupG <= 0} />}
     </Screen>
   );
 }

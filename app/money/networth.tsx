@@ -9,6 +9,8 @@ import { Btn, Card, CardSection, Info, Input, Loading, Row, Screen, T } from '@/
 import { Sheet } from '@/components/nm/sheet';
 import { Tag } from '@/components/nm/tag';
 import { Alert } from '@/components/Dialog';
+import { haptic } from '@/components/motion';
+import { toast } from '@/components/undo';
 
 const KINDS: { key: Holding['kind']; label: string }[] = [
   { key: 'sip', label: 'SIP' }, { key: 'mf', label: 'Mutual fund' }, { key: 'stock', label: 'Stocks' }, { key: 'fd', label: 'FD/RD' },
@@ -26,7 +28,7 @@ export default function NetWorth() {
 
   async function save() {
     if (!edit) return;
-    if (!edit.name.trim()) return Alert.alert('Name?', 'e.g. Nifty 50 index fund');
+    if (!edit.name.trim()) { haptic.error(); return Alert.alert('Name?', 'e.g. Nifty 50 index fund'); }
     const invested = toPaise(edit.invested) ?? 0;
     await saveHolding({ id: edit.id, name: edit.name.trim(), kind: edit.kind, invested_paise: invested, value_paise: toPaise(edit.value) ?? invested, monthly_paise: toPaise(edit.monthly) });
     setEdit(null); reload();
@@ -88,7 +90,7 @@ export default function NetWorth() {
             <Input label="Current value (₹)" value={edit.value} onChangeText={(value) => setEdit({ ...edit, value })} keyboardType="decimal-pad" placeholder="Same as invested if unknown" />
             {(edit.kind === 'sip' || edit.kind === 'ppf') && <Input label="Monthly amount (₹)" value={edit.monthly} onChangeText={(monthly) => setEdit({ ...edit, monthly })} keyboardType="decimal-pad" />}
             <Btn title="Save" icon="checkmark" onPress={save} />
-            {edit.id && <Btn kind="ghost" title="Remove" icon="trash-outline" onPress={async () => { await deleteHolding(edit.id!); setEdit(null); reload(); }} />}
+            {edit.id && <Btn kind="ghost" title="Remove" icon="trash-outline" onPress={async () => { haptic.heavy(); const undo = await deleteHolding(edit.id!); setEdit(null); reload(); toast(`Removed ${edit.name}`, async () => { await undo(); reload(); }); }} />}
           </Card>
         )}
       </Sheet>

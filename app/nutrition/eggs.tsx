@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { type Food, type Meal, getFood, logFood, macrosFor } from '@/database/repositories/nutrition';
 import { useColors } from '@/components/theme';
-import { Card, Row, Screen, T } from '@/components/ui';
-import { Button } from '@/components/nm/button';
+import { Btn, Card, Press, Row, Screen, T } from '@/components/ui';
+import { haptic } from '@/components/motion';
 
 // whole egg ~50 g, white of a large egg ~33 g (USDA)
 const KINDS = [
@@ -39,19 +39,23 @@ export default function Eggs() {
   }
 
   return (
-    <Screen>
+    <Screen footer={meal && day ? (
+      <View style={{ flex: 1 }}>
+        <Btn title={`Add ${n.whole + n.white} egg${n.whole + n.white === 1 ? '' : 's'} · ${Math.round(tot.kcal)} kcal`} icon="checkmark" disabled={n.whole + n.white === 0} onPress={log} />
+      </View>
+    ) : undefined}>
       <Card style={{ gap: 14 }}>
         {KINDS.map((k) => (
           <Row key={k.key} style={{ justifyContent: 'space-between' }}>
             <T style={{ flex: 1 }}>{k.label}</T>
             <Row gap={14}>
-              <Pressable hitSlop={8} accessibilityLabel={`Fewer ${k.key}`} onPress={() => setN({ ...n, [k.key]: Math.max(0, n[k.key] - 1) })}>
+              <Press haptics={false} scaleTo={0.85} hitSlop={8} accessibilityLabel={`Fewer ${k.key}`} onPress={() => { haptic.select(); setN({ ...n, [k.key]: Math.max(0, n[k.key] - 1) }); }}>
                 <Ionicons name="remove-circle-outline" size={30} color={c.muted} />
-              </Pressable>
+              </Press>
               <T v="h2" style={{ minWidth: 28, textAlign: 'center' }}>{`${n[k.key]}`}</T>
-              <Pressable hitSlop={8} accessibilityLabel={`More ${k.key}`} onPress={() => setN({ ...n, [k.key]: n[k.key] + 1 })}>
+              <Press haptics={false} scaleTo={0.85} hitSlop={8} accessibilityLabel={`More ${k.key}`} onPress={() => { haptic.select(); setN({ ...n, [k.key]: n[k.key] + 1 }); }}>
                 <Ionicons name="add-circle" size={30} color={c.accent} />
-              </Pressable>
+              </Press>
             </Row>
           </Row>
         ))}
@@ -67,10 +71,6 @@ export default function Eggs() {
           <View><T v="h2" color={c.fat}>{tot.fat.toFixed(1)} g</T><T v="small">{`fat · ${tot.sat.toFixed(1)} sat`}</T></View>
         </Row>
       </Card>
-      {meal && day && (
-        <Button size="lg" fullWidth disabled={n.whole + n.white === 0} onPress={log}
-          iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />}>{`Add to ${meal}`}</Button>
-      )}
     </Screen>
   );
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_TASKS, SYNCED_TASKS } from '../../database/schema/tasks.ts';
 import { syncTriggers } from '../../database/schema/sync.ts';
-import { addDays, advanceRecurrence, compareTasks, dueLabel, firstOccurrence, groupToday, groupUpcoming, nextOccurrence, parseQuickAdd, parseReminds, recurLabel, reminderAt } from './logic.ts';
+import { addDays, advanceRecurrence, boardColumns, compareTasks, dropInto, dueLabel, firstOccurrence, groupToday, groupUpcoming, nextOccurrence, parseQuickAdd, parseReminds, recurLabel, reminderAt } from './logic.ts';
 
 // --- schema smoke test (with sync triggers) ---
 const db = new DatabaseSync(':memory:');
@@ -85,7 +85,6 @@ assert.equal(plain.title, 'Buy milk and eggs');
 assert.equal(plain.due_day, undefined);
 assert.equal(parseQuickAdd('Monthly report review', now).title, 'report review', 'known limitation: keywords are eaten');
 
-console.log('tasks.test: all passed');
 
 // --- several reminders per task ---
 assert.deepEqual(parseReminds('10,60', null), [60, 10]);
@@ -93,3 +92,25 @@ assert.deepEqual(parseReminds('60,60,0', 5), [60, 0]); // list wins over the leg
 assert.deepEqual(parseReminds(null, 10), [10]);
 assert.deepEqual(parseReminds(null, null), []);
 assert.deepEqual(parseReminds('', 0), [0]);
+
+// ---------- board ----------
+{
+  const T0 = '2026-12-10';
+  const mk = (id: string, p: Partial<{ priority: number; due_day: string | null; done_at: number | null; stage: string | null; project_id: string | null }>) =>
+    ({ id, priority: 4, due_day: null, due_time: null, done_at: null, created_at: 1, stage: null, project_id: null, ...p });
+  const ts = [
+    mk('a', { priority: 1, due_day: '2026-12-09' }), mk('b', { stage: 'doing', due_day: T0, project_id: 'pr' }),
+    mk('c', { done_at: 5 }), mk('d', { due_day: '2026-12-12', priority: 2 }),
+  ];
+  const ids = (cs: { key: string; tasks: { id: string }[] }[]) => Object.fromEntries(cs.map((c) => [c.key, c.tasks.map((t) => t.id).join('')]));
+  assert.deepEqual(ids(boardColumns(ts, 'stage', T0)), { todo: 'ad', doing: 'b', done: 'c' });
+  assert.deepEqual(ids(boardColumns(ts, 'priority', T0)), { p1: 'a', p2: 'd', p3: '', p4: 'b' });
+  assert.deepEqual(ids(boardColumns(ts, 'due', T0)), { overdue: 'a', today: 'b', upcoming: 'd', none: '' });
+  assert.deepEqual(ids(boardColumns(ts, 'project', T0, [{ id: 'pr', name: 'College' }])), { inbox: 'ad', pr: 'b' });
+  assert.deepEqual(dropInto('stage', 'done', T0), { complete: true });
+  assert.deepEqual(dropInto('stage', 'todo', T0), { reopen: true, set: { stage: null } });
+  assert.deepEqual(dropInto('due', 'upcoming', T0), { set: { due_day: '2026-12-11' } });
+  assert.equal(dropInto('due', 'overdue', T0), null);
+  assert.deepEqual(dropInto('project', 'inbox', T0), { set: { project_id: null } });
+}
+console.log('tasks.test: all passed');

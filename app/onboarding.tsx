@@ -8,7 +8,8 @@ import { ACTIVITY, GOALS, RUN_GOALS, bmiCategory, carbFloorPerKg, computeTargets
 import { TRAINING_AGES, type TrainingAge } from '@/features/profile/forecast';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Card, Icon, Row, Segmented, T } from '@/components/ui';
+import { Btn, Card, Glass, Icon, Row, Segmented, T } from '@/components/ui';
+import { haptic } from '@/components/motion';
 import { lengthIn, lengthOut, num, round, weightIn, weightOut } from '@/utils/units';
 
 type Step = 'goal' | 'body' | 'activity' | 'gym' | 'trainingAge' | 'runs' | 'runGoal' | 'runKm' | 'results';
@@ -127,6 +128,7 @@ export default function Onboarding() {
       },
       onboarded: true,
     });
+    haptic.success();
     const last = await latestValue('weight');
     if (last == null || Math.abs(last - wKg!) > 0.05) await addMeasurement('weight', wKg!);
     router.replace('/');
@@ -158,12 +160,12 @@ export default function Onboarding() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Row style={{ justifyContent: 'space-between', paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 8 }}>
-        <Pressable onPress={back} hitSlop={12}><Icon name="chevron-back" /></Pressable>
+        <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"><Icon name="chevron-back" /></Pressable>
         <View style={{ flex: 1, height: 4, marginHorizontal: 16, borderRadius: 2, backgroundColor: c.surface2, overflow: 'hidden' }}>
           <View style={{ width: `${((i + 1) / steps.length) * 100}%`, height: 4, backgroundColor: c.accent }} />
         </View>
         {!s.onboarded && step !== 'results'
-          ? <Pressable onPress={async () => { await s.update({ onboarded: true }); router.replace('/'); }} hitSlop={12}><T v="small">Skip</T></Pressable>
+          ? <Pressable onPress={async () => { await s.update({ onboarded: true }); router.replace('/'); }} hitSlop={12} accessibilityRole="button"><T v="small">Skip</T></Pressable>
           : <View style={{ width: 24 }} />}
       </Row>
 
@@ -197,7 +199,7 @@ export default function Onboarding() {
           <Q title="Gym sessions per week" sub="What you can realistically keep up." />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', paddingVertical: 12 }}>
             {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
-              <Pressable key={n} onPress={pick(() => setGym(n))} style={{
+              <Pressable key={n} onPress={pick(() => { haptic.select(); setGym(n); })} accessibilityRole="button" accessibilityState={{ selected: gym === n }} accessibilityLabel={`${n} per week`} style={{
                 width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center',
                 backgroundColor: gym === n ? c.accent : c.surface,
               }}>
@@ -287,7 +289,8 @@ export default function Onboarding() {
       </ScrollView>
 
       {/* footer pinned to the bottom: same place on every step, content scrolls above it */}
-      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 12, gap: 4, borderTopWidth: 1, borderColor: c.surface, backgroundColor: c.bg }}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 12, gap: 4, borderTopWidth: 1, borderColor: c.line, overflow: 'hidden' }}>
+        <Glass />
         {step !== 'results' ? (<>
           <Btn title="Continue" icon="chevron-forward" disabled={valid[step] === false} onPress={next} />
           {(['trainingAge', 'runs', 'runGoal', 'runKm'] as Step[]).includes(step) && (

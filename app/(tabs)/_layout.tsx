@@ -41,6 +41,7 @@ export default function TabsLayout() {
         tabBarBackground: () => <TabBarGlass />,
         tabBarActiveTintColor: c.accent,
         tabBarInactiveTintColor: c.muted,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         sceneStyle: { backgroundColor: c.bg },
       }}
     >
@@ -50,13 +51,17 @@ export default function TabsLayout() {
           title: 'Today',
           ...tab('today'),
           headerRight: () => (
-            <View style={{ flexDirection: 'row', gap: 20, marginRight: 16 }}>
-              <Pressable onPress={() => router.push('/chat')} hitSlop={12} accessibilityLabel="Incognito chat">
-                <Ionicons name="chatbubble-ellipses-outline" size={22} color={c.text} />
-              </Pressable>
-              <Pressable onPress={() => router.push('/settings')} hitSlop={12} accessibilityLabel="Settings">
-                <Ionicons name="settings-outline" size={22} color={c.text} />
-              </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8, marginRight: 8 }}>
+              {([
+                ['search', '/search', 'Search everything'],
+                ['chatbubble-ellipses-outline', '/chat', 'Incognito chat'],
+                ['settings-outline', '/settings', 'Settings'],
+              ] as const).map(([icon, href, label]) => (
+                <Pressable key={href} onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push(href); }} accessibilityRole="button" accessibilityLabel={label}
+                  style={({ pressed }) => ({ width: 40, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+                  <Ionicons name={icon} size={22} color={c.text} />
+                </Pressable>
+              ))}
             </View>
           ),
         }}

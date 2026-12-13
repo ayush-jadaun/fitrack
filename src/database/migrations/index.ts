@@ -225,6 +225,10 @@ const MIGRATIONS: (() => Promise<void>)[] = [
       pinned INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
     );`);
   },
+  // v24: task board column. NULL = To do, 'doing' = Doing; Done is still done_at. Synced as part of the row.
+  async () => {
+    await db.execAsync('ALTER TABLE task_items ADD COLUMN stage TEXT;');
+  },
 ];
 
 export async function migrate() {
