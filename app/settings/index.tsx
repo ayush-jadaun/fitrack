@@ -1,6 +1,8 @@
 import { Alert } from '@/components/Dialog';
 import { Switch } from '@/components/nm/switch';
 import { router } from 'expo-router';
+import * as Updates from 'expo-updates';
+import { checkForUpdate } from '@/components/UpdatePrompt';
 import { useSettings } from '@/hooks/useSettings';
 import { connectHealth, syncSteps } from '@/services/health';
 import { GOALS } from '@/features/profile/targets';
@@ -46,6 +48,15 @@ export default function SettingsHub() {
         <RowItem icon="folder-open-outline" color="#FACC15" title="Documents" sub="Calendar, timetables, files" onPress={() => router.push('/docs')} />
         <RowItem icon="archive-outline" color="#4ADE80" title="Data & backup" sub="Backup, restore, export" onPress={() => router.push('/settings/data')} />
         <RowItem icon="cloud-outline" color="#4FC3F7" title="Cloud sync" sub="Optional, your own Supabase" onPress={() => router.push('/settings/sync')} last />
+      </Group>
+
+      <Group title="App">
+        <RowItem icon="refresh-outline" color="#A78BFA" title="Check for updates"
+          sub={`Running ${Updates.createdAt ? Updates.createdAt.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'built-in'} version`}
+          onPress={async () => {
+            haptic.tap();
+            if (!(await checkForUpdate())) Alert.alert('You’re up to date', 'This is the latest version of Kaizen.');
+          }} last />
       </Group>
     </Screen>
   );

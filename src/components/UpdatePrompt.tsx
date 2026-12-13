@@ -1,14 +1,27 @@
 import { useEffect, useState } from 'react';
-import { AppState, Modal, Pressable, View } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import * as Updates from 'expo-updates';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from './theme';
 import { haptic } from './motion';
+import { TopLayer } from './glass';
 import { T } from './ui';
 
+/** Check the server and download a new bundle if there is one. Returns true when an update is ready to apply. */
+export async function checkForUpdate(): Promise<boolean> {
+  if (__DEV__ || !Updates.isEnabled) return false;
+  try {
+    const r = await Updates.checkForUpdateAsync();
+    if (!r.isAvailable) return false;
+    await Updates.fetchUpdateAsync();
+    return true;
+  } catch { return false; } // offline or server hiccup: try again next time
+}
+
 /**
- * "Update ready" modal. expo-updates already downloads on launch (checkAutomatically ON_LOAD); this also checks when
- * the app comes back to the foreground, and once a new bundle is downloaded offers to restart into it right away.
+ * "Update ready" card. Checks on launch and every time the app comes to the foreground; once a new bundle is
+ * downloaded it offers a one-tap restart into it. Drawn in TopLayer (not RN Modal), so it also shows over sheets.
  */
 export function UpdatePrompt() {
   const c = useColors();
@@ -16,21 +29,16 @@ export function UpdatePrompt() {
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    if (__DEV__ || !Updates.isEnabled) return;
-    const check = async () => {
-      try {
-        const r = await Updates.checkForUpdateAsync();
-        if (r.isAvailable) await Updates.fetchUpdateAsync();
-      } catch { /* offline or server hiccup: try again next foreground */ }
-    };
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') check(); });
+    checkForUpdate();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') checkForUpdate(); });
     return () => sub.remove();
   }, []);
 
-  const open = isUpdatePending && !dismissed;
+  if (!isUpdatePending || dismissed) return null;
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={() => setDismissed(true)}>
-      <View style={{ flex: 1, backgroundColor: '#0009', alignItems: 'center', justifyContent: 'center', padding: 28 }}>
+    <TopLayer>
+      <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(150)}
+        style={{ flex: 1, backgroundColor: '#0009', alignItems: 'center', justifyContent: 'center', padding: 28 }}>
         <View style={{ width: '100%', maxWidth: 360, backgroundColor: c.surface, borderRadius: 22, padding: 22, gap: 14, borderWidth: 1, borderColor: c.border }}>
           <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.accent + '22', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="sparkles" size={24} color={c.accent} />
@@ -45,7 +53,7 @@ export function UpdatePrompt() {
             <T v="muted">Later</T>
           </Pressable>
         </View>
-      </View>
-    </Modal>
+      </Animated.View>
+    </TopLayer>
   );
 }
