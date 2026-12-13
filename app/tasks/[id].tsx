@@ -6,7 +6,7 @@ import { dayKey } from '@/database/db';
 import {
   addSubtask, addTask, deleteSubtask, getTask, listProjects, parseRecur, subtasks, toggleSubtask, uncompleteTask, updateTask,
 } from '@/database/repositories/tasks';
-import { addDays, firstOccurrence, fromDay, parseQuickAdd, parseReminds, recurLabel, type Priority, type Recur } from '@/features/tasks/logic';
+import { addDays, firstOccurrence, fromDay, parseQuickAdd, parseReminds, recurLabel, validTitle, type Priority, type Recur } from '@/features/tasks/logic';
 import { requestNotificationPermission } from '@/services/notifications';
 import { reloadAllQueries, useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
@@ -72,7 +72,7 @@ export default function TaskDetail() {
   };
 
   const save = async () => {
-    if (!f.title.trim()) { haptic.error(); return Alert.alert('Add a title'); }
+    if (!validTitle(f.title)) { haptic.error(); return Alert.alert('Add a title', 'The task needs a name with at least one letter or number.'); }
     if (f.due_time && !validTime(f.due_time)) { haptic.error(); return Alert.alert('Use 24h time, e.g. 18:30'); }
     if (f.reminds.length && f.due_day && !(await requestNotificationPermission())) {
       Alert.alert('Notifications are off', 'Allow notifications for Kaizen in Settings to get reminders.');

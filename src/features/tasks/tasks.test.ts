@@ -119,3 +119,15 @@ assert.deepEqual(parseReminds('', 0), [0]);
   assert.deepEqual(dropInto('project', 'inbox', T0), { set: { project_id: null } });
 }
 console.log('tasks.test: all passed');
+
+// validTitle: a name needs a letter or digit
+{
+  const { validTitle } = await import('./logic.ts');
+  assert.equal(validTitle(''), false);
+  assert.equal(validTitle('   '), false);
+  assert.equal(validTitle('.'), false);
+  assert.equal(validTitle('-!'), false);
+  assert.equal(validTitle('Call Tom'), true);
+  assert.equal(validTitle('पढ़ाई'), true);
+  assert.equal(validTitle('5k run'), true);
+}

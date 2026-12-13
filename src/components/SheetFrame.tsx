@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, SlideInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,7 +13,8 @@ export const SHEET_ROUTES = new Set(['search', 'nutrition/add', 'nutrition/food'
  * Our own ¾-height sheet. Native formSheet detents kept jumping to full screen when a search field focused,
  * so the height here is fixed: 75% of the window. Tap the backdrop, the ×, or drag the grabber down to close.
  */
-export function SheetFrame({ title, onClose, children }: { title?: string; onClose: () => void; children: ReactNode }) {
+export function SheetFrame({ title, onClose: close, children }: { title?: string; onClose: () => void; children: ReactNode }) {
+  const onClose = () => { Keyboard.dismiss(); close(); };
   const c = useColors();
   const { height } = useWindowDimensions();
   const y = useSharedValue(0);
@@ -42,7 +43,7 @@ export function SheetFrame({ title, onClose, children }: { title?: string; onClo
             </View>
           </View>
         </GestureDetector>
-        <View style={{ flex: 1 }}>{children}</View>
+        <View style={{ flex: 1 }} onStartShouldSetResponder={() => true} onResponderRelease={() => Keyboard.dismiss()}>{children}</View>
       </Animated.View>
     </View>
   );

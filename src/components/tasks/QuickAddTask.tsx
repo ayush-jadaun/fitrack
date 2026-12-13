@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { addTask, deleteTask, ensureProject } from '@/database/repositories/tasks';
-import { parseQuickAdd } from '@/features/tasks/logic';
+import { parseQuickAdd, validTitle } from '@/features/tasks/logic';
 import { toast } from '../undo';
 import { useColors } from '../theme';
 import { haptic } from '../motion';
@@ -22,7 +22,11 @@ export function QuickAddTask({ onAdded, defaultDay, projectId, placeholder, auto
   const parsed = text.trim() ? parseQuickAdd(text, new Date()) : null;
 
   const submit = async () => {
-    if (!parsed?.title) return;
+    if (!parsed || !validTitle(parsed.title)) {
+      Keyboard.dismiss();
+      if (text.trim()) { haptic.error(); toast('Add a name for the task, e.g. "assignment 6pm p1"'); }
+      return;
+    }
     const project_id = parsed.project ? await ensureProject(parsed.project) : projectId ?? null;
     const due_day = parsed.due_day ?? defaultDay ?? null;
     const id = await addTask({

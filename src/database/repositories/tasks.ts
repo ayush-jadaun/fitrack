@@ -1,5 +1,5 @@
 import { db, dayKey, now, uuid } from '../db';
-import { addDays, advanceRecurrence, type Drop, nextOccurrence, parseReminds, reminderAt, type Priority, type Recur } from '@/features/tasks/logic';
+import { addDays, advanceRecurrence, type Drop, nextOccurrence, parseReminds, reminderAt, validTitle, type Priority, type Recur } from '@/features/tasks/logic';
 import { rescheduleNotifications } from '@/services/notifications';
 import { restore, snapshot } from './undo';
 
@@ -72,6 +72,7 @@ export const getTask = (id: string) => db.getFirstAsync<Task>(`${SELECT} WHERE t
 export const subtasks = (taskId: string) => db.getAllAsync<Subtask>('SELECT * FROM task_subtasks WHERE task_id = ? ORDER BY order_index, created_at', taskId);
 
 export async function addTask(input: TaskInput) {
+  if (!validTitle(input.title)) throw new Error('Task needs a name');
   const id = uuid(), t = now();
   await db.runAsync(
     `INSERT INTO task_items (id, project_id, title, notes, priority, due_day, due_time, remind_min, remind_mins, recur, stage, created_at, updated_at)
@@ -84,6 +85,7 @@ export async function addTask(input: TaskInput) {
 }
 
 export async function updateTask(id: string, patch: TaskInput) {
+  if (!validTitle(patch.title)) throw new Error('Task needs a name');
   await db.runAsync(
     `UPDATE task_items SET title = ?, notes = ?, priority = ?, project_id = ?, due_day = ?, due_time = ?, remind_min = ?, remind_mins = ?, recur = ?, updated_at = ? WHERE id = ?`,
     patch.title.trim(), patch.notes ?? null, patch.priority ?? 4, patch.project_id ?? null, patch.due_day ?? null,
@@ -143,6 +145,7 @@ export async function deleteTask(id: string) {
 }
 
 export async function addSubtask(taskId: string, title: string) {
+  if (!validTitle(title)) return;
   const t = now();
   await db.runAsync(
     `INSERT INTO task_subtasks (id, task_id, title, order_index, created_at, updated_at)

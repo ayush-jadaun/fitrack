@@ -108,7 +108,7 @@ export function Screen({ children, scroll = true, style, sticky, footer, onScrol
     </Animated.View>
   );
   return (
-    <View ref={root} style={{ flex: 1, backgroundColor: c.bg }}>
+    <View ref={root} style={{ flex: 1, backgroundColor: c.bg }} onStartShouldSetResponder={() => true} onResponderRelease={() => Keyboard.dismiss()}>
       {scroll ? (
         <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: pad }}
           automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} keyboardDismissMode="interactive"
@@ -152,7 +152,7 @@ export function Btn({ title, onPress, kind = 'primary', disabled, style, small, 
   const variant = ({ primary: 'default', secondary: 'outline', danger: 'destructive', ghost: 'ghost' } as const)[kind];
   const fg = { primary: c.accentText, secondary: c.text, danger: '#fff', ghost: c.accent }[kind];
   return (
-    <NmButton variant={variant} size={small ? 'sm' : 'lg'} disabled={disabled} onPress={onPress} style={style}
+    <NmButton variant={variant} size={small ? 'sm' : 'lg'} disabled={disabled} onPress={() => { Keyboard.dismiss(); onPress(); }} style={style}
       color={kind === 'ghost' ? c.accent : undefined}
       iconLeft={icon ? <Ionicons name={icon} size={small ? 16 : 18} color={fg} /> : undefined}
       accessibilityLabel={title || undefined}>
@@ -166,7 +166,7 @@ export function Input(props: TextInputProps & { label?: string; suffixText?: str
   const { label, style, ...rest } = props;
   return (
     <View style={[{ flexGrow: 1, flexBasis: 0 }, style as ViewStyle]}>
-      <NmInput label={label} {...rest} />
+      <NmInput label={label} returnKeyType={rest.multiline ? undefined : 'done'} {...rest} />
     </View>
   );
 }

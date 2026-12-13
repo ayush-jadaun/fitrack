@@ -1,10 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { FlatList, Keyboard, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { dayKey } from '@/database/db';
 import { addTask, applyDrop, deleteTask, ensureProject, getTaskPref, setTaskPref, type Project, type Task } from '@/database/repositories/tasks';
-import { boardColumns, dropInto, dueLabel, parseQuickAdd, type Column, type GroupBy } from '@/features/tasks/logic';
+import { boardColumns, dropInto, dueLabel, parseQuickAdd, validTitle, type Column, type GroupBy } from '@/features/tasks/logic';
 import { useColors } from '../theme';
 import { haptic } from '../motion';
 import { toast } from '../undo';
@@ -106,7 +106,11 @@ const BoardColumn = memo(function BoardColumn({ col, width, height, by, projectI
 
   const add = async () => {
     const q = text.trim() ? parseQuickAdd(text, new Date()) : null;
-    if (!q?.title) return;
+    if (!q || !validTitle(q.title)) {
+      Keyboard.dismiss();
+      if (text.trim()) { haptic.error(); toast('Add a name for the task'); }
+      return;
+    }
     const drop = dropInto(by, col.key, today);
     const set = drop && !('complete' in drop) ? drop.set : {};
     const due_day = set.due_day !== undefined ? set.due_day : q.due_day ?? null;

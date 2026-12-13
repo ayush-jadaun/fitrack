@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, View } from 'react-native';
+import { ActivityIndicator, AppState, Keyboard, View } from 'react-native';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { ThemeProvider as MateTheme } from '@native-mate/core';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -76,6 +76,7 @@ export default function RootLayout() {
       <DialogHost />
       <Stack screenLayout={({ route, navigation, options, children }) => SHEET_ROUTES.has(route.name)
         ? <SheetFrame title={options.title} onClose={() => navigation.goBack()}>{children}</SheetFrame> : children}
+        screenListeners={{ transitionStart: () => Keyboard.dismiss() }}
         screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />

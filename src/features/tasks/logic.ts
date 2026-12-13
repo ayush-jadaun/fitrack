@@ -269,3 +269,6 @@ export function dropInto(by: GroupBy, key: string, today: string): Drop {
   if (by === 'due') return key === 'today' ? { set: { due_day: today } } : key === 'upcoming' ? { set: { due_day: addDays(today, 1) } } : key === 'none' ? { set: { due_day: null } } : null;
   return { set: { project_id: key === 'inbox' ? null : key } };
 }
+
+/** A task/checklist title needs at least one letter or digit ("6pm p1" alone parses to an empty title). */
+export const validTitle = (t: string | null | undefined) => !!t && /[\p{L}\p{N}]/u.test(t);
