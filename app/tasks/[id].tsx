@@ -39,6 +39,7 @@ export default function TaskDetail() {
   const { data, reload } = useQuery(async () => ({ task: await getTask(id), subs: await subtasks(id), projects: await listProjects() }), [id]);
   const [f, setF] = useState<Form | null>(null);
   const [newSub, setNewSub] = useState('');
+  const [draft, setDraft] = useState<string[]>([]); // subtasks typed before the task exists, saved on Create
   const [more, setMore] = useState(!isNew);
   const task = data?.task;
 
@@ -80,6 +81,13 @@ export default function TaskDetail() {
   if (!f) return <Loading />;
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   const today = dayKey();
+  const addSub = async () => {
+    const t = newSub.trim();
+    if (!validTitle(t)) return;
+    haptic.tap();
+    setNewSub('');
+    if (task) { await addSubtask(task.id, t); reload(); } else setDraft([...draft, t]);
+  };
 
   const setRecur = (r: Recur | null) => set({ recur: r, due_day: r && !f.due_day ? firstOccurrence(r, today) : f.due_day });
   const anchor = fromDay(f.due_day ?? today);
@@ -97,7 +105,7 @@ export default function TaskDetail() {
     }
     const input = toInput(f);
     if (task) await updateTask(task.id, input);
-    else await addTask(input);
+    else { const nid = await addTask(input); for (const t of draft) await addSubtask(nid, t); }
     haptic.success();
     router.back();
   };
@@ -194,8 +202,16 @@ export default function TaskDetail() {
         {f.recur && <T v="small" color={c.accent}>{recurLabel(f.recur)}</T>}
       </Card>
 
-      {task && <Card style={{ gap: 6 }}>
-        <T v="small">{`CHECKLIST${data.subs.length ? ` · ${data.subs.filter((s) => s.done).length}/${data.subs.length}` : ''}`}</T>
+      <Card style={{ gap: 6 }}>
+        <T v="small">{`SUBTASKS${data.subs.length ? ` · ${data.subs.filter((s) => s.done).length}/${data.subs.length}` : ''}`}</T>
+        {!task && draft.map((t, i) => (
+          <Pressable key={`${i}-${t}`} onLongPress={() => { haptic.heavy(); setDraft(draft.filter((_, j) => j !== i)); }}>
+            <Row gap={10} style={{ paddingVertical: 4 }}>
+              <Ionicons name="square-outline" size={20} color={c.muted} />
+              <T style={{ flex: 1 }}>{t}</T>
+            </Row>
+          </Pressable>
+        ))}
         {data.subs.map((s) => (
           <Pressable key={s.id} onPress={async () => { haptic.tap(); await toggleSubtask(s); reload(); }}
             onLongPress={async () => { haptic.heavy(); const undo = await deleteSubtask(s.id); reload(); toast(`Removed "${s.title}"`, async () => { await undo(); reload(); }); }}>
@@ -206,11 +222,12 @@ export default function TaskDetail() {
           </Pressable>
         ))}
         <Row gap={8}>
-          <TextInput value={newSub} onChangeText={setNewSub} placeholder="Add an item" placeholderTextColor={c.muted} returnKeyType="done" blurOnSubmit={false}
-            onSubmitEditing={async () => { if (newSub.trim()) { await addSubtask(task.id, newSub); setNewSub(''); reload(); } }}
+          <TextInput value={newSub} onChangeText={setNewSub} placeholder="Add a subtask" placeholderTextColor={c.muted} returnKeyType="done" blurOnSubmit={false}
+            onSubmitEditing={addSub}
             style={{ flex: 1, color: c.text, paddingVertical: 8, borderBottomWidth: 1, borderColor: c.line }} />
+          <Pressable onPress={addSub} hitSlop={12} accessibilityLabel="Add subtask"><Ionicons name="add-circle" size={26} color={newSub.trim() ? c.accent : c.muted} /></Pressable>
         </Row>
-      </Card>}
+      </Card>
 
       {(more || !!f.notes) && <Textarea label="Notes" value={f.notes} onChangeText={(v) => set({ notes: v })} minRows={3} maxRows={10} placeholder="Links, details…" />}
 
