@@ -218,6 +218,13 @@ const MIGRATIONS: (() => Promise<void>)[] = [
     await db.execAsync(`ALTER TABLE task_items ADD COLUMN remind_mins TEXT;
       UPDATE task_items SET remind_mins = CAST(remind_min AS TEXT) WHERE remind_min IS NOT NULL;`);
   },
+  // v23: documents (academic calendar, timetables…): files live in the app's docs folder, rows here
+  async () => {
+    await db.execAsync(`CREATE TABLE IF NOT EXISTS docs (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, file TEXT NOT NULL, kind TEXT NOT NULL,
+      pinned INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+    );`);
+  },
 ];
 
 export async function migrate() {

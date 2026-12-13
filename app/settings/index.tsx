@@ -36,6 +36,7 @@ export default function SettingsHub() {
 
       <Card style={{ paddingVertical: 4 }}>
         <RowItem icon="color-palette-outline" color="#F06292" title="Units & appearance" sub={`${s.units.weight} · ${s.units.distance} · ${s.theme}`} onPress={() => router.push('/settings/appearance')} />
+        <RowItem icon="folder-open-outline" color="#FACC15" title="Documents" sub="Academic calendar, timetables, files" onPress={() => router.push('/docs')} />
         <RowItem icon="archive-outline" color="#4ADE80" title="Data & backup" sub="Backup, restore, export, delete" onPress={() => router.push('/settings/data')} />
         <RowItem icon="cloud-outline" color="#4FC3F7" title="Cloud sync" sub="Optional, your own Supabase" onPress={() => router.push('/settings/sync')} last />
       </Card>

@@ -74,6 +74,8 @@ export default function RootLayout() {
         <Stack.Screen name="progress/index" options={{ title: 'Progress' }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="chat" options={{ title: 'Incognito chat' }} />
+        <Stack.Screen name="docs/index" options={{ title: 'Documents' }} />
+        <Stack.Screen name="docs/[id]" options={{ title: 'Document' }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="settings/targets" options={{ title: 'Targets & profile' }} />
         <Stack.Screen name="settings/notifications" options={{ title: 'Notifications' }} />

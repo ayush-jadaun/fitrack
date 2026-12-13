@@ -29,6 +29,7 @@ export default function AttendanceTab() {
         <EmptyState icon={<Ionicons name="school-outline" size={36} color={c.accent} />} title="Track your attendance"
           description="Add your subjects (labs as their own subjects), your weekly timetable and semester dates. Then mark each class with one tap."
           action={{ label: 'Set up', onPress: () => router.push('/attendance/setup') }} />
+        <Btn title="Documents (academic calendar…)" kind="ghost" icon="folder-open-outline" onPress={() => router.push('/docs')} />
       </Screen>
     );
   }
@@ -42,6 +43,7 @@ export default function AttendanceTab() {
         </View>
         <Row gap={16}>
           <Info title="How it's counted" text={'Each subject needs its own minimum (75% unless you change it). Overall is just for information.\n\nCancelled classes don\'t count. "Can skip" is how many you could miss right now and stay at the minimum; "left this sem" also counts the classes still to come before the semester ends.'} />
+          <Pressable onPress={() => router.push('/docs')} hitSlop={8} accessibilityLabel="Documents"><Ionicons name="folder-open-outline" size={22} color={c.text} /></Pressable>
           <Pressable onPress={() => router.push('/attendance/timetable')} hitSlop={8} accessibilityLabel="Timetable"><Ionicons name="calendar-outline" size={22} color={c.text} /></Pressable>
           <Pressable onPress={() => router.push('/attendance/setup')} hitSlop={8} accessibilityLabel="Attendance settings"><Ionicons name="options-outline" size={22} color={c.text} /></Pressable>
         </Row>
