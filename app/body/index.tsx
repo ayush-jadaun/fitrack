@@ -118,7 +118,7 @@ export default function Body() {
 
           {w.length > 0 && (
             <CardSection title="History" icon="time-outline" color={c.muted}>
-              {[...w].reverse().slice(0, 30).map((m, i, a) => (
+              {[...w].reverse().slice(0, 30).map((m, i) => (
                 <Pressable key={m.id} onLongPress={() => del(m)}
                   style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderColor: c.border }}>
                   <T v="muted" numberOfLines={1} style={{ flex: 1 }}>{new Date(m.recorded_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}{m.notes ? ` · ${m.notes}` : ''}</T>

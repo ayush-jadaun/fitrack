@@ -90,7 +90,7 @@ export default function Onboarding() {
   const { units, profile } = s;
   const [goal, setGoal] = useState<Goal>(profile.goal);
   const [sex, setSex] = useState(profile.sex);
-  const [age, setAge] = useState(profile.birthYear ? `${new Date().getFullYear() - profile.birthYear}` : '');
+  const [age, setAge] = useState(() => (profile.birthYear ? `${new Date().getFullYear() - profile.birthYear}` : ''));
   const [height, setHeight] = useState(profile.heightCm ? `${round(lengthOut(profile.heightCm, units), 1)}` : '');
   const [weight, setWeight] = useState('');
   const [activity, setActivity] = useState<Activity>(profile.activity);

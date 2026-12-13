@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "react",
+    "typescript",
+    "import",
+    "oxc"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "warn",
+    "react/purity": "warn",
+    "react/set-state-in-effect": "warn",
+    "react/use-memo": "warn"
+  },
+  "ignorePatterns": [
+    "node_modules",
+    "ios",
+    "android",
+    "dist",
+    "targets",
+    "modules/*/build",
+    "src/components/nm",
+    "supabase/functions"
+  ]
+}

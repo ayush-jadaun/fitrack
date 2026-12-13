@@ -25,7 +25,7 @@ export function PlanDayEditor({ dow, selected, onClose }: { dow: number | null; 
   return (
     <Sheet visible onClose={() => onClose(false)} title={DAY_NAMES[dow]} height={Math.round(Dimensions.get('window').height * 0.75)}>
       <View style={{ flex: 1, gap: 12 }}>
-        <T v="muted">Pick one or more routines; they're combined into one workout in the order you tap them. None = rest day.</T>
+        <T v="muted">Pick one or more routines; they&apos;re combined into one workout in the order you tap them. None = rest day.</T>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 8 }}>
           {routines.map((r) => {
             const i = sel.indexOf(r.id);
