@@ -171,7 +171,7 @@ export default function AddFood() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {/* search stays put (never scrolls away), so it keeps focus while results page in below */}
       <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.sm }}>
-        <Input placeholder="Search foods (dal, paneer, eggs…)" value={q} onChangeText={setQ} autoFocus clearButtonMode="while-editing" />
+        <Input style={{ flexGrow: 0, flexBasis: "auto" }} placeholder="Search foods (dal, paneer, eggs…)" value={q} onChangeText={setQ} autoFocus clearButtonMode="while-editing" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
           {builders.map(([icon, label, go]) => (
             <Press key={label} onPress={go} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>

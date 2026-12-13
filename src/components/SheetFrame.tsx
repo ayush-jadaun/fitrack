@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, SlideInDown, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, SlideInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from './theme';
 import { T } from './ui';
@@ -21,13 +21,13 @@ export function SheetFrame({ title, onClose, children }: { title?: string; onClo
     .onUpdate((e) => { y.value = Math.max(0, e.translationY); })
     .onEnd((e) => {
       if (e.translationY > 120 || e.velocityY > 900) runOnJS(onClose)();
-      else y.value = withSpring(0, { damping: 20 });
+      else y.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) });
     });
   const anim = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   return (
     <View style={StyleSheet.absoluteFill}>
       <Pressable accessibilityLabel="Close" style={[StyleSheet.absoluteFill, { backgroundColor: '#0008' }]} onPress={onClose} />
-      <Animated.View entering={SlideInDown.springify().damping(22)}
+      <Animated.View entering={SlideInDown.duration(260).easing(Easing.out(Easing.cubic))}
         style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: Math.round(height * 0.75), backgroundColor: c.bg,
           borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden' }, anim]}>
         <GestureDetector gesture={drag}>
