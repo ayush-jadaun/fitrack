@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,13 +28,16 @@ const REMIND: { label: string; dateOnly: string; min: number | null }[] = [
 const TIMES = ['09:00', '13:00', '18:00', '21:00'];
 const validTime = (t: string) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t);
 
+type Form = { title: string; notes: string; priority: Priority; project_id: string | null; due_day: string | null; due_time: string; reminds: number[]; recur: Recur | null };
+const toInput = (f: Form) => ({ ...f, notes: f.notes.trim() || null, due_time: f.due_time ? f.due_time.padStart(5, '0') : null, reminds: f.due_day ? f.reminds : [] });
+
 /** Create (id = 'new', defaults pre-picked: type a title, tap Create) or edit a task: priority, list, due, reminders, repeat, checklist. */
 export default function TaskDetail() {
   const c = useColors();
   const { id, day, project, title } = useLocalSearchParams<{ id: string; day?: string; project?: string; title?: string }>();
   const isNew = id === 'new';
   const { data, reload } = useQuery(async () => ({ task: await getTask(id), subs: await subtasks(id), projects: await listProjects() }), [id]);
-  const [f, setF] = useState<{ title: string; notes: string; priority: Priority; project_id: string | null; due_day: string | null; due_time: string; reminds: number[]; recur: Recur | null } | null>(null);
+  const [f, setF] = useState<Form | null>(null);
   const [newSub, setNewSub] = useState('');
   const [more, setMore] = useState(!isNew);
   const task = data?.task;
@@ -57,6 +60,21 @@ export default function TaskDetail() {
     }
   }, [task, isNew]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Existing tasks save themselves: every change is written ~0.4 s later (and on leaving the screen). No Save button.
+  const saved = useRef<string | null>(null);
+  const pending = useRef<null | (() => void)>(null);
+  useEffect(() => {
+    if (!task || !f) return;
+    const key = JSON.stringify(f);
+    if (saved.current === null) { saved.current = key; return; } // the initial fill from the database
+    if (key === saved.current || !validTitle(f.title) || (f.due_time && !validTime(f.due_time))) { pending.current = null; return; }
+    const run = () => { pending.current = null; saved.current = key; updateTask(task.id, toInput(f)).catch(() => {}); };
+    pending.current = run;
+    const h = setTimeout(run, 400);
+    return () => clearTimeout(h);
+  }, [f, task]);
+  useEffect(() => () => pending.current?.(), []);
+
   if (!data) return <Loading />;
   if (!task && !isNew) return <Screen><T v="muted">Task not found.</T></Screen>;
   if (!f) return <Loading />;
@@ -77,7 +95,7 @@ export default function TaskDetail() {
     if (f.reminds.length && f.due_day && !(await requestNotificationPermission())) {
       Alert.alert('Notifications are off', 'Allow notifications for Kaizen in Settings to get reminders.');
     }
-    const input = { ...f, notes: f.notes.trim() || null, due_time: f.due_time ? f.due_time.padStart(5, '0') : null, reminds: f.due_day ? f.reminds : [] };
+    const input = toInput(f);
     if (task) await updateTask(task.id, input);
     else await addTask(input);
     haptic.success();
@@ -90,7 +108,7 @@ export default function TaskDetail() {
   ];
 
   return (
-    <Screen footer={<Btn title={task ? 'Save' : 'Create'} icon="checkmark" onPress={save} style={{ flex: 1 }} />}>
+    <Screen footer={task ? <T v="small" style={{ textAlign: 'center' }}>Changes save automatically</T> : <Btn title="Create" icon="checkmark" onPress={save} style={{ flex: 1 }} />}>
       <Stack.Screen options={{ title: !task ? 'New task' : task.done_at ? 'Completed task' : 'Task' }} />
       <TextInput autoFocus={isNew} value={f.title} onChangeText={(v) => set({ title: v })} multiline placeholder="Task" placeholderTextColor={c.muted}
         style={{ color: c.text, fontSize: 22, fontWeight: '700' }} />
