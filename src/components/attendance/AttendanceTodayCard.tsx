@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { Illustration } from '@/components/art/Illustration';
+import { Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { dayKey } from '@/database/db';
 import { dayClasses, subjectStats } from '@/database/repositories/attendance';
@@ -9,7 +8,7 @@ import { useColors } from '@/components/theme';
 import { Card, Icon, Row, T } from '@/components/ui';
 import { DayClasses } from './DayClasses';
 
-/** Today screen: today's classes with one-tap marking, plus subjects below their minimum. */
+/** Today screen: today's classes with one-tap marking, plus subjects below their minimum. Hidden when there's nothing to show. */
 export function AttendanceTodayCard() {
   const c = useColors();
   const [day] = useState(() => dayKey());
@@ -17,21 +16,11 @@ export function AttendanceTodayCard() {
   if (!data) return null;
   const { view, s } = data;
 
-  if (!s.stats.length) {
-    return (
-      <Card onPress={() => router.push('/attendance/setup')} style={{ gap: 6 }}>
-        <View style={{ alignItems: 'center' }}><Illustration name="attendance" size={120} /></View>
-        <Row gap={8}>
-          <Icon name="school-outline" size={18} color={c.accent} />
-          <T v="h3" style={{ flex: 1 }}>Set up attendance</T>
-          <Icon name="chevron-forward" size={16} color={c.muted} />
-        </Row>
-        <T v="small">Add your subjects and timetable to track the 75% rule.</T>
-      </Card>
-    );
-  }
-
+  // Stays off Today until attendance is set up (start from the Attendance tab), and on days with nothing to do
+  // (holidays, weekends) unless a subject is below its minimum.
+  if (!s.stats.length) return null;
   const risk = s.atRisk.filter((x) => x.standing === 'risk');
+  if (!view.classes.length && !risk.length) return null;
   return (
     <Card style={{ gap: 10 }}>
       <Row style={{ justifyContent: 'space-between' }}>
