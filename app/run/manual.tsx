@@ -6,8 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { addManualRun, type RunMode } from '@/features/running/tracker';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Card, Row, Segmented, T } from '@/components/ui';
-import { FormScreen } from '@/features/fitness/FormScreen';
+import { Card, Row, T, Screen } from '@/components/ui';
 import { haptic } from '@/components/motion';
 import { Input } from '@/components/nm/input';
 import { Textarea } from '@/components/nm/textarea';
@@ -38,7 +37,7 @@ export default function ManualRun() {
   }
 
   return (
-    <FormScreen footer={
+    <Screen footer={
       <View style={{ flex: 1 }}>
         <Button size="lg" fullWidth disabled={d <= 0 || dur <= 0} onPress={save} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />}>
           {d > 0 && dur > 0 ? `Save · ${num(dist)} ${units.distance} in ${fmtDuration(dur)}` : 'Save'}
@@ -71,6 +70,6 @@ export default function ManualRun() {
         </Row>
         <Textarea label="Notes" value={notes} onChangeText={setNotes} placeholder="Optional: incline, how it felt…" minRows={2} maxRows={5} />
       </Card>
-    </FormScreen>
+    </Screen>
   );
 }

@@ -14,8 +14,7 @@ import Animated, { ZoomIn } from 'react-native-reanimated';
 import { latestValue } from '@/database/repositories/body';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Bar, Card, Icon, Press, Row, T, Loading, Info } from '@/components/ui';
-import { FormScreen } from '@/features/fitness/FormScreen';
+import { Bar, Card, Icon, Press, Row, T, Loading, Info, Screen } from '@/components/ui';
 import { Button } from '@/components/nm/button';
 import { Input } from '@/components/nm/input';
 import { Textarea } from '@/components/nm/textarea';
@@ -279,7 +278,7 @@ export default function ActiveWorkout() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <FormScreen footer={footer} sticky={
+      <Screen footer={footer} sticky={
         <Row style={{ justifyContent: 'space-between' }}>
           {past ? (
             <View style={{ flex: 1 }}>
@@ -308,7 +307,7 @@ export default function ActiveWorkout() {
         )}
         <Textarea label="Notes" placeholder="How did it feel? Anything to change next time?" minRows={2} maxRows={6}
           value={w.notes ?? ''} onChangeText={(notes) => setW({ ...w, notes })} onEndEditing={() => setWorkoutMeta(w.id, { notes: w.notes ?? '' })} />
-      </FormScreen>
+      </Screen>
 
       <ActionSheet isOpen={menu} onClose={() => setMenu(false)} title={w.name} actions={[
         { label: 'Add exercise', icon: <Icon name="add-circle-outline" size={18} />, onPress: () => { setMenu(false); setPicker(true); } },

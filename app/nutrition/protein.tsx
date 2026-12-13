@@ -5,8 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { db } from '@/database/db';
 import { type Food, type Meal, addCustomFood, getFood, logFood, macrosFor } from '@/database/repositories/nutrition';
 import { useColors } from '@/components/theme';
-import { Btn, Card, Row, Segmented, T } from '@/components/ui';
-import { FormScreen } from '@/features/fitness/FormScreen';
+import { Btn, Card, Row, Segmented, T, Screen } from '@/components/ui';
 import { haptic } from '@/components/motion';
 import { Input } from '@/components/nm/input';
 import { Tag } from '@/components/nm/tag';
@@ -84,7 +83,7 @@ export default function ProteinShake() {
   }
 
   return (
-    <FormScreen footer={meal && day ? (
+    <Screen footer={meal && day ? (
       <View style={{ flex: 1 }}><Btn title={`Log shake · ${Math.round(tot.protein)} g protein`} icon="checkmark" onPress={log} /></View>
     ) : undefined}>
       <Card>
@@ -94,7 +93,7 @@ export default function ProteinShake() {
         </Row>
       </Card>
       <Card>
-        <T v="small">FROM YOUR TUB'S LABEL · PER SCOOP</T>
+        <T v="small">{"FROM YOUR TUB'S LABEL · PER SCOOP"}</T>
         <Row gap={8}>
           <View style={{ flex: 1 }}><Input label="Scoop size" suffixText="g" keyboardType="decimal-pad" value={scoopG} onChangeText={setScoopG} selectTextOnFocus /></View>
           <View style={{ flex: 1 }}><Input label="Protein" suffixText="g" keyboardType="decimal-pad" value={p} onChangeText={setP} selectTextOnFocus /></View>
@@ -118,7 +117,7 @@ export default function ProteinShake() {
             {['150', '200', '250', '300', '400'].map((m) => <Tag key={m} label={`${m} ml`} selected={milkMl === m} onPress={() => { haptic.select(); setMilkMl(m); }} />)}
           </Row>
         )}
-        {milk === 'none' && <T v="small">Water adds nothing, so it isn't counted.</T>}
+        {milk === 'none' && <T v="small">{"Water adds nothing, so it isn't counted."}</T>}
       </Card>
 
       <Card accent>
@@ -131,7 +130,7 @@ export default function ProteinShake() {
         </Row>
         {mMl > 0 && <T v="small">{`Milk adds ${Math.round(mm.protein)} g protein and ${Math.round(mm.kcal)} kcal.`}</T>}
       </Card>
-      <T v="small">Saved to My foods, so next time it's one tap from Recent.</T>
-    </FormScreen>
+      <T v="small">{"Saved to My foods, so next time it's one tap from Recent."}</T>
+    </Screen>
   );
 }

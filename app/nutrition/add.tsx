@@ -8,8 +8,7 @@ import {
 } from '@/database/repositories/nutrition';
 import { useColors, space } from '@/components/theme';
 import { haptic } from '@/components/motion';
-import { Btn, GLASS_BAR_SPACE, GlassBar, Icon, type IconName, Input, Item, Press, Row, Section, Segmented, T } from '@/components/ui';
-import { FormScreen } from '@/features/fitness/FormScreen';
+import { Btn, GLASS_BAR_SPACE, GlassBar, Icon, type IconName, Input, Item, Press, Row, Section, Segmented, T, Screen } from '@/components/ui';
 import { Tag } from '@/components/nm/tag';
 import { num, round } from '@/utils/units';
 import { MICROS } from '@/features/nutrition/micros';
@@ -220,7 +219,7 @@ function FoodDetail({ food, grams: initial, meal, inPlate, onDone, onFavorite }:
   const grams = by === 'serving' ? (num(amount) ?? 0) * food.serving_g : num(amount) ?? 0;
   const m = macrosFor(food, grams);
   return (
-    <FormScreen footer={<View style={{ flex: 1 }}><Btn title={inPlate ? 'Update plate' : `Put on ${meal} plate`} icon="checkmark" disabled={grams <= 0} onPress={() => onDone(grams)} /></View>}>
+    <Screen footer={<View style={{ flex: 1 }}><Btn title={inPlate ? 'Update plate' : `Put on ${meal} plate`} icon="checkmark" disabled={grams <= 0} onPress={() => onDone(grams)} /></View>}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
           <T v="h2">{food.name}</T>
@@ -253,6 +252,6 @@ function FoodDetail({ food, grams: initial, meal, inPlate, onDone, onFavorite }:
       <Btn small kind="secondary" icon="create-outline" title="Customize (your label, more macros)"
         onPress={() => router.push({ pathname: '/nutrition/food', params: { from: food.id } })} />
       <Btn title="Back to search" kind="ghost" onPress={() => onDone(null)} />
-    </FormScreen>
+    </Screen>
   );
 }

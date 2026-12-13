@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import { router } from 'expo-router';
 import { buildForecast } from '@/features/profile/energy';
 import { useQuery } from '@/hooks/useQuery';
@@ -8,6 +7,16 @@ import { useColors } from '@/components/theme';
 import { Btn, Card, Icon, Row, Screen, Segmented, T, Loading } from '@/components/ui';
 import { round, weightOut } from '@/utils/units';
 import { haptic } from '@/components/motion';
+
+function Big({ label, value, color, icon }: { label: string; value: string; color: string; icon: 'flame' | 'barbell' | 'scale' }) {
+  return (
+    <Card style={{ flex: 1, alignItems: 'center', paddingVertical: 18 }}>
+      <Icon name={icon} color={color} size={22} />
+      <T v="h1" color={color}>{value}</T>
+      <T v="small">{label}</T>
+    </Card>
+  );
+}
 
 export default function Forecast() {
   const c = useColors();
@@ -30,14 +39,6 @@ export default function Forecast() {
   const sc = scenario === 'now' && enough ? data.current! : data.plan;
   const f = sc[h];
   const kg = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(round(weightOut(x, units), 1))} ${units.weight}`;
-
-  const Big = ({ label, value, color, icon }: { label: string; value: string; color: string; icon: 'flame' | 'barbell' | 'scale' }) => (
-    <Card style={{ flex: 1, alignItems: 'center', paddingVertical: 18 }}>
-      <Icon name={icon} color={color} size={22} />
-      <T v="h1" color={color}>{value}</T>
-      <T v="small">{label}</T>
-    </Card>
-  );
 
   return (
     <Screen>

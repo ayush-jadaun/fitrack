@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { db } from '@/database/db';
+import { db, now } from '@/database/db';
 import { type Food, type Meal, addCustomFood, getFood, logFood, macrosFor, sumMacros } from '@/database/repositories/nutrition';
 import { MICROS, type MicroKey } from '@/features/nutrition/micros';
 import { useColors } from '@/components/theme';
-import { Btn, Card, Row, Segmented, T } from '@/components/ui';
-import { FormScreen } from '@/features/fitness/FormScreen';
+import { Btn, Card, Row, Segmented, T, Screen } from '@/components/ui';
 import { haptic } from '@/components/motion';
 
 // Built-in foods this builder combines (USDA values; see migrations v1/v4/v6)
@@ -28,6 +27,16 @@ const INSTANT_POWDER_G = 2; // per cup
 
 type Base = keyof typeof BASES;
 type Milk = keyof typeof MILKS;
+
+/** Labelled segmented picker (module level, so it isn't re-created on every render). */
+function Pick<K extends string>({ title, value, onChange, options }: { title: string; value: K; onChange: (k: K) => void; options: { key: K; label: string }[] }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <T v="small">{title}</T>
+      <Segmented value={value} onChange={(k) => { haptic.select(); onChange(k); }} options={options} />
+    </View>
+  );
+}
 
 export default function DrinkBuilder() {
   const c = useColors();
@@ -79,7 +88,7 @@ export default function DrinkBuilder() {
       // refresh a reused drink so it picks up nutrients added after it was first saved
       await db.runAsync(
         `UPDATE foods SET ${MICROS.map((x) => `${x.k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
-        ...MICROS.map((x) => micro[x.k] ?? null), Date.now(), id,
+        ...MICROS.map((x) => micro[x.k] ?? null), now(), id,
       );
     } else {
       id = await addCustomFood({
@@ -93,15 +102,8 @@ export default function DrinkBuilder() {
     router.dismissTo('/nutrition');
   }
 
-  const Pick = <K extends string>({ title, value, onChange, options }: { title: string; value: K; onChange: (k: K) => void; options: { key: K; label: string }[] }) => (
-    <View style={{ gap: 6 }}>
-      <T v="small">{title}</T>
-      <Segmented value={value} onChange={(k) => { haptic.select(); onChange(k); }} options={options} />
-    </View>
-  );
-
   return (
-    <FormScreen footer={meal && day ? (
+    <Screen footer={meal && day ? (
       <View style={{ flex: 1 }}>
         <Btn title={`Log ${cups} cup${cups === '1' ? '' : 's'}${m ? ` · ${Math.round(m.kcal * n)} kcal` : ''}`} icon="cafe" onPress={log} disabled={!m || cupG <= 0} />
       </View>
@@ -136,6 +138,6 @@ export default function DrinkBuilder() {
       )}
 
       <Pick title="HOW MANY CUPS" value={cups} onChange={setCups} options={['1', '2', '3'].map((k) => ({ key: k, label: k }))} />
-    </FormScreen>
+    </Screen>
   );
 }

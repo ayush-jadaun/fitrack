@@ -11,9 +11,8 @@ import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
 import { Btn, Card, Icon, Input, Row, Screen, Section, Stat, T, Loading } from '@/components/ui';
-import { FormScreen } from '@/features/fitness/FormScreen';
 import { haptic } from '@/components/motion';
-import { distUnitM, fmtDist, fmtDuration, fmtPace } from '@/utils/units';
+import { distUnitM, fmtDuration, fmtPace } from '@/utils/units';
 
 const MODE: Record<string, string> = { run: 'Run', walk: 'Walk', treadmill: 'Treadmill run', indoor_walk: 'Indoor walk' };
 
@@ -43,7 +42,7 @@ export default function RunDetail() {
 
   const prs = data.prs;
   return (
-    <FormScreen footer={
+    <Screen footer={
       <View style={{ flex: 1 }}>
         <Btn title="Share run" icon="share-social" onPress={() => router.push({ pathname: '/run/card', params: { id: run.id } })} />
       </View>
@@ -116,6 +115,6 @@ export default function RunDetail() {
           { text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { haptic.heavy(); await deleteRun(run.id); router.back(); } },
         ])} />
       </Row>
-    </FormScreen>
+    </Screen>
   );
 }

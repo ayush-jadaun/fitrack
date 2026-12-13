@@ -7,8 +7,7 @@ import { deleteRoutine, getActiveWorkout, getRoutine, routineExercises, routineS
 import { useSettings } from '@/hooks/useSettings';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { useColors } from '@/components/theme';
-import { Info, Row, T } from '@/components/ui';
-import { FormScreen } from '@/features/fitness/FormScreen';
+import { Info, Row, T, Screen } from '@/components/ui';
 import { haptic } from '@/components/motion';
 import { Button } from '@/components/nm/button';
 import { Card, CardContent, CardHeader } from '@/components/nm/card';
@@ -73,7 +72,7 @@ export default function RoutineEditor() {
   const icon = (n: keyof typeof Ionicons.glyphMap, color = c.muted) => <Ionicons name={n} size={18} color={color} />;
 
   return (
-    <FormScreen footer={
+    <Screen footer={
       <View style={{ flex: 1 }}>
         <Button size="lg" fullWidth loading={saving} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />} onPress={() => save()}>
           {items.length ? `Save routine · ${items.length} exercise${items.length === 1 ? '' : 's'}` : 'Save routine'}
@@ -155,6 +154,6 @@ export default function RoutineEditor() {
         setPicker(false);
         setItems([...items, { exercise_id: e.id, name: e.name, category: e.category, rest_s: '90', sets: [{ w: '', r: '10' }, { w: '', r: '10' }, { w: '', r: '10' }] }]);
       }} />
-    </FormScreen>
+    </Screen>
   );
 }

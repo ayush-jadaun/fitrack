@@ -5,8 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { type Food, type Meal, addCustomFood, logFood, macrosFor, searchFoods, sumMacros } from '@/database/repositories/nutrition';
 import { MICROS, type MicroKey } from '@/features/nutrition/micros';
 import { useColors } from '@/components/theme';
-import { Btn, Card, CardSection, Icon, Input, Row, T, Info } from '@/components/ui';
-import { FormScreen } from '@/features/fitness/FormScreen';
+import { Btn, Card, CardSection, Icon, Input, Row, T, Info, Screen } from '@/components/ui';
 import { num } from '@/utils/units';
 import { haptic } from '@/components/motion';
 
@@ -62,7 +61,7 @@ export default function RecipeBuilder() {
   }
 
   return (
-    <FormScreen footer={
+    <Screen footer={
       <View style={{ flex: 1 }}>
         {meal && day
           ? <Btn title={`Save & log 1 serving${items.length ? ` · ${Math.round(per.kcal)} kcal` : ''}`} icon="checkmark" onPress={() => save(true)} />
@@ -115,6 +114,6 @@ export default function RecipeBuilder() {
       )}
 
       {meal && day && <Btn title="Save recipe only" icon="bookmark-outline" kind="secondary" onPress={() => save(false)} />}
-    </FormScreen>
+    </Screen>
   );
 }

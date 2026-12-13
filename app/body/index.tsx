@@ -10,8 +10,7 @@ import { avgSince, trendChange, trendLine } from '@/features/body/trend';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Card, CardSection, Icon, Input, Row, Segmented, Stat, T, Loading, Info } from '@/components/ui';
-import { FormScreen } from '@/features/fitness/FormScreen';
+import { Btn, Card, CardSection, Icon, Input, Row, Segmented, Stat, T, Loading, Info, Screen } from '@/components/ui';
 import { Tag } from '@/components/nm/tag';
 import { EmptyState } from '@/components/nm/empty-state';
 import { LineChart } from '@/components/charts';
@@ -78,7 +77,7 @@ export default function Body() {
   const tapeTypes = [...TAPE, ...data.types.filter((t) => t.startsWith('custom:'))];
 
   return (
-    <FormScreen sticky={
+    <Screen sticky={
       <Segmented value={tab} onChange={(k) => { haptic.select(); setTab(k); }} options={[
         { key: 'weight', label: 'Weight' }, { key: 'tape', label: 'Tape' }, { key: 'comp', label: 'Comp.' }, { key: 'photos', label: 'Photos' },
       ]} />
@@ -219,7 +218,7 @@ export default function Body() {
           })}
         </View>
       </>)}
-    </FormScreen>
+    </Screen>
   );
 }
 

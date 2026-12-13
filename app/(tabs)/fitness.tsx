@@ -9,7 +9,6 @@ import { latestValue, series } from '@/database/repositories/body';
 import { WeightGoalCard } from '@/components/WeightGoalCard';
 import { RecoveryCard } from '@/components/RecoveryCard';
 import { ModuleIcon } from '@/components/art/ModuleIcon';
-import { weekStart } from '@/features/analytics/summary';
 import { trendLine } from '@/features/body/trend';
 import { todayEnergy } from '@/features/profile/energy';
 import { stepsOn } from '@/services/health';
@@ -20,8 +19,8 @@ import { Bar, Btn, Card, Icon, Press, Row, Screen, T, Loading, Info } from '@/co
 import { LineChart, Ring } from '@/components/charts';
 import { celebrate, useCountUp } from '@/components/motion';
 import { QuickAdd } from '@/components/QuickAdd';
-import { distOut, fmtDist, fmtWeight, round, weightOut } from '@/utils/units';
-import { kcalMet, macroMet, proteinMet, waterMet } from '@/features/analytics/summary';
+import { distOut, fmtWeight, round, weightOut } from '@/utils/units';
+import { kcalMet, macroMet, proteinMet, waterMet, weekStart } from '@/features/analytics/summary';
 
 async function loadToday() {
   const today = dayKey(), t0 = startOfDay(), ws = weekStart();
@@ -117,7 +116,7 @@ export default function FitnessTab() {
         <Row style={{ justifyContent: 'space-between' }}>
           {d.days.map((x) => {
             const isToday = dayKey(x.t) === today;
-            const future = x.t > Date.now();
+            const future = x.t > startOfDay();
             return (
               <Pressable key={x.t} disabled={future} onPress={() => router.push('/nutrition')} style={{ alignItems: 'center', gap: 4, opacity: future ? 0.35 : 1 }}>
                 <T v="small" color={isToday ? c.accent : c.muted}>{new Date(x.t).toLocaleDateString([], { weekday: 'short' }).slice(0, 3)}</T>
