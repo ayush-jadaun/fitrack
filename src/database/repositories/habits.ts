@@ -115,7 +115,7 @@ export async function habitRemindersFor(day: string) {
   const today = dayKey();
   const all = await habitsWithStatus(today);
   const list = all.filter((h) => h.reminder);
-  const out: { time: string; title: string; body: string }[] = [];
+  const out: { time: string; title: string; body: string; url: string }[] = [];
   for (const h of list) {
     if (day === today && h.done && h.kind !== 'quit') continue;
     const due = h.kind === 'quit' || h.kind === 'weekly' || h.days.includes(String(new Date(`${day}T12:00:00`).getDay()));
@@ -124,7 +124,7 @@ export async function habitRemindersFor(day: string) {
       ? `${h.streak} clean day${h.streak === 1 ? '' : 's'}. Keep it going.`
       : h.kind === 'count' ? `Goal: ${h.target}${h.unit ? ` ${h.unit}` : ''} today.`
       : h.kind === 'weekly' ? `${h.progress}.` : h.streak ? `Keep your ${h.streak}-day streak alive.` : 'Time for it.';
-    out.push({ time: h.reminder!, title: h.name, body });
+    out.push({ time: h.reminder!, title: h.name, body, url: `/habits/${h.id}` });
   }
   // 21:00 streak protection: today for real; tomorrow assuming today gets done (rebuilt on every open/log anyway)
   const ahead = daysBetween(today, day);
@@ -133,7 +133,7 @@ export async function habitRemindersFor(day: string) {
     const nudge = streakNudge(ahead === 0 ? all : all.map((h) => ({
       ...h, done: false, due: h.days.includes(wd), streak: h.due && !h.done ? h.streak + 1 : h.streak,
     })));
-    if (nudge) out.push({ time: '21:00', ...nudge });
+    if (nudge) out.push({ time: '21:00', ...nudge, url: '/habits' });
   }
   return out;
 }

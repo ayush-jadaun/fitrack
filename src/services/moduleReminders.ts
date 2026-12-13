@@ -1,7 +1,7 @@
 import type { Sound } from './notifications';
 
-export type ModuleReminder = { time: string; title: string; body: string; sound?: Sound }; // time = HH:MM local
-export type TimedReminder = { when: number; title: string; body: string; sound?: Sound }; // when = epoch ms
+export type ModuleReminder = { time: string; title: string; body: string; sound?: Sound; url?: string }; // time = HH:MM local
+export type TimedReminder = { when: number; title: string; body: string; sound?: Sound; url?: string }; // url = where a tap opens // when = epoch ms
 const tag = <T extends object>(sound: Sound) => (xs: T[]) => xs.map((x) => ({ ...x, sound }));
 
 // Module repositories call rescheduleNotifications(), which calls back into here: load them lazily so the

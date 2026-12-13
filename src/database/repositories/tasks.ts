@@ -184,12 +184,12 @@ export async function moveTask(id: string, day: string) {
  * Reminders for open tasks firing in the next `days` days (future times only), including the upcoming
  * occurrences of recurring tasks. Scheduled centrally by rescheduleNotifications() via moduleReminders.
  */
-export async function taskReminders(days = 3): Promise<{ when: number; title: string; body: string }[]> {
-  const rows = await db.getAllAsync<Pick<Task, 'title' | 'due_day' | 'due_time' | 'remind_min' | 'remind_mins' | 'priority' | 'recur'>>(
-    'SELECT title, due_day, due_time, remind_min, remind_mins, priority, recur FROM task_items WHERE done_at IS NULL AND remind_min IS NOT NULL AND due_day IS NOT NULL',
+export async function taskReminders(days = 3): Promise<{ when: number; title: string; body: string; url: string }[]> {
+  const rows = await db.getAllAsync<Pick<Task, 'id' | 'title' | 'due_day' | 'due_time' | 'remind_min' | 'remind_mins' | 'priority' | 'recur'>>(
+    'SELECT id, title, due_day, due_time, remind_min, remind_mins, priority, recur FROM task_items WHERE done_at IS NULL AND remind_min IS NOT NULL AND due_day IS NOT NULL',
   );
   const t = now(), end = t + days * 86_400_000, lastDay = addDays(dayKey(), days + 1);
-  const out: { when: number; title: string; body: string }[] = [];
+  const out: { when: number; title: string; body: string; url: string }[] = [];
   for (const r of rows) {
     const rule = parseRecur(r.recur);
     for (let day: string | null = r.due_day; day && day <= lastDay; day = rule ? nextOccurrence(rule, day) : null) {
@@ -197,7 +197,7 @@ export async function taskReminders(days = 3): Promise<{ when: number; title: st
         const when = reminderAt(day, r.due_time, min);
         if (when != null && when > t && when <= end) {
           const lead = min === 0 ? '' : min < 60 ? ` · in ${min} min` : min < 1440 ? ` · in ${min / 60} h` : ' · tomorrow';
-          out.push({ when, title: r.priority <= 2 ? `P${r.priority} task` : 'Task', body: (r.due_time ? `${r.title} · ${r.due_time}` : r.title) + lead });
+          out.push({ when, title: r.priority <= 2 ? `P${r.priority} task` : 'Task', body: (r.due_time ? `${r.title} · ${r.due_time}` : r.title) + lead, url: `/tasks/${r.id}` });
         }
       }
     }

@@ -271,8 +271,8 @@ export async function trackSubscription(c: SubCandidate) {
  * before and on the due day at 09:00, within the next `days` days. Paid bills have already moved to their
  * next due date, so they don't remind.
  */
-export async function moneyReminders(days = 3): Promise<{ when: number; title: string; body: string }[]> {
-  const out: { when: number; title: string; body: string }[] = [];
+export async function moneyReminders(days = 3): Promise<{ when: number; title: string; body: string; url: string }[]> {
+  const out: { when: number; title: string; body: string; url: string }[] = [];
   const nowMs = Date.now(), until = nowMs + days * 86_400_000;
   for (const b of await listBills()) {
     const plan: [number, string][] = [[0, `${b.name} due today`]];
@@ -280,7 +280,7 @@ export async function moneyReminders(days = 3): Promise<{ when: number; title: s
     for (const [offset, title] of plan) {
       const when = new Date(`${addDays(b.due, -offset)}T09:00:00`).getTime();
       if (when <= nowMs + 60_000 || when > until) continue;
-      out.push({ when, title, body: `${fmtINR(b.amount_paise)} · Money → Bills to mark it paid` });
+      out.push({ when, title, body: `${fmtINR(b.amount_paise)} · tap to mark it paid`, url: '/money/bills' });
     }
   }
   return out;

@@ -205,20 +205,20 @@ const at = (dayStart: number, hhmm: string) => {
 };
 
 /** "Mark today's classes" on class days for the next `days` days, naming subjects at risk. Skips today if all marked. */
-export async function attendanceReminders(days = 3): Promise<{ when: number; title: string; body: string }[]> {
+export async function attendanceReminders(days = 3): Promise<{ when: number; title: string; body: string; url: string }[]> {
   const sem = await getSemester();
   if (!sem.remind_on) return [];
   const [slots, holidays, { atRisk }, todayView] = await Promise.all([listSlots(), listHolidays(), subjectStats(), dayClasses(dayKey())]);
   const dows = slots.map((s) => s.dow);
   const risk = atRisk.filter((s) => s.standing === 'risk').map((s) => `${s.name} ${Math.round(s.pct ?? 0)}%`);
-  const out: { when: number; title: string; body: string }[] = [];
+  const out: { when: number; title: string; body: string; url: string }[] = [];
   for (let i = 0; i < days; i++) {
     const ds = startOfDay() + i * DAY_MS;
     const day = dayKey(ds);
     if (!isClassDay(day, dows, holidays, sem)) continue;
     if (i === 0 && todayView.classes.length && todayView.classes.every((c) => c.status)) continue;
     out.push({
-      when: at(ds, sem.remind_at), title: 'Attendance',
+      when: at(ds, sem.remind_at), title: 'Attendance', url: '/(tabs)/attendance',
       body: risk.length ? `Mark today's classes. Below minimum: ${risk.join(', ')}` : "Mark today's classes (one tap each).",
     });
   }

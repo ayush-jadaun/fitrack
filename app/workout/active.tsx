@@ -218,7 +218,7 @@ export default function ActiveWorkout() {
     try {
       if ((await Notifications.getPermissionsAsync()).granted) {
         restNotif.current = await Notifications.scheduleNotificationAsync({
-          content: { title: 'Rest over', body: 'Next set. Go.' },
+          content: { title: 'Rest over', body: 'Next set. Go.', data: { url: '/workout/active' } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: s },
         });
       }

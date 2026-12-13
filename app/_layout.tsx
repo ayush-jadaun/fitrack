@@ -16,6 +16,7 @@ import { T } from '@/components/ui';
 import { DialogHost } from '@/components/Dialog';
 import { ToastHost } from '@/components/undo';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
+import { NotificationRouter } from '@/components/NotificationRouter';
 import { SheetFrame, SHEET_ROUTES } from '@/components/SheetFrame';
 import { ConfettiHost } from '@/components/motion';
 
@@ -124,6 +125,7 @@ export default function RootLayout() {
       </Stack>
       <ToastHost />
       <UpdatePrompt />
+      <NotificationRouter />
       <ConfettiHost />
     </ThemeProvider>
     </MateTheme>

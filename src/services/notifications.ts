@@ -82,11 +82,11 @@ const at = (dayStart: number, hhmm: string) => {
   return d.getTime();
 };
 
-async function schedule(when: number, title: string, body: string, sound: Sound = 'chime') {
+async function schedule(when: number, title: string, body: string, sound: Sound = 'chime', url = '/') {
   if (when <= now() + 60_000) return; // past or too close
   const send = (custom: boolean) =>
     Notifications.scheduleNotificationAsync({
-      content: { title, body, sound: custom ? `${sound}.wav` : 'default' },
+      content: { title, body, sound: custom ? `${sound}.wav` : 'default', data: { url } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: custom ? `kz-${sound}` : 'coach' },
     });
   try {
@@ -125,21 +125,21 @@ export async function rescheduleNotifications() {
       const isToday = i === 0;
       const dow = new Date(ds).getDay();
 
-      if (n.weighIn && !(isToday && weighedToday)) await schedule(at(ds, n.weighIn), 'Weigh-in', say('weigh', tone), 'chime');
+      if (n.weighIn && !(isToday && weighedToday)) await schedule(at(ds, n.weighIn), 'Weigh-in', say('weigh', tone), 'chime', '/body');
       if (n.waterEveryH > 0 && !(isToday && water >= goals.waterMl)) {
         for (let t = at(ds, n.waterFrom); t <= at(ds, n.waterTo); t += n.waterEveryH * 3_600_000) {
-          await schedule(t, 'Water', isToday ? `${say('water', tone)} (${Math.round(water)}/${goals.waterMl} ml)` : say('water', tone), 'drop');
+          await schedule(t, 'Water', isToday ? `${say('water', tone)} (${Math.round(water)}/${goals.waterMl} ml)` : say('water', tone), 'drop', '/nutrition');
         }
       }
       for (const c of n.custom) if (c.days.includes(dow)) await schedule(at(ds, c.time), 'Reminder', c.label, 'chime');
       // Kaizen modules (habits, tasks, attendance, money): each supplies its own reminders for the day
-      for (const r of await moduleRemindersFor(dayKey(ds))) await schedule(at(ds, r.time), r.title, r.body, r.sound);
-      if (n.meals && !(isToday && lunchLogged)) await schedule(at(ds, '14:00'), 'Food log', say('meal', tone), 'koto');
+      for (const r of await moduleRemindersFor(dayKey(ds))) await schedule(at(ds, r.time), r.title, r.body, r.sound, r.url);
+      if (n.meals && !(isToday && lunchLogged)) await schedule(at(ds, '14:00'), 'Food log', say('meal', tone), 'koto', '/nutrition');
       // the weekly plan, when set, decides training days and names the session
       const planned = plan.filter((p) => p.dow === dow).map((p) => p.name);
       const trainingDay = plan.length ? planned.length > 0 : n.workoutDays.includes(dow);
       if (trainingDay && !(isToday && gymToday)) {
-        await schedule(at(ds, n.workoutTime), planned.length ? `Today: ${planned.join(' + ')}` : 'Training', say('workout', tone), 'taiko');
+        await schedule(at(ds, n.workoutTime), planned.length ? `Today: ${planned.join(' + ')}` : 'Training', say('workout', tone), 'taiko', '/workout');
       }
 
       if (n.eveningCheck) {
@@ -154,12 +154,12 @@ export async function rescheduleNotifications() {
       }
     }
     // modules that compute exact times themselves (attendance after-college reminder, bills, tasks)
-    for (const r of await moduleTimedReminders(3)) await schedule(r.when, r.title, r.body, r.sound);
+    for (const r of await moduleTimedReminders(3)) await schedule(r.when, r.title, r.body, r.sound, r.url);
 
     // lapsed-training nudge: next morning at 9 if it has been 2+ days
     if (lastGym?.t) {
       const days = Math.floor((todayStart - startOfDay(lastGym.t)) / DAY_MS) + 1;
-      if (days >= 2) await schedule(at(todayStart + DAY_MS, '09:00'), 'No training lately', say('lapsed', tone, { n: days }), 'taiko');
+      if (days >= 2) await schedule(at(todayStart + DAY_MS, '09:00'), 'No training lately', say('lapsed', tone, { n: days }), 'taiko', '/workout');
     }
   } catch (e) {
     console.warn('notification schedule failed', e);
