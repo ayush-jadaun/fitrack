@@ -47,6 +47,7 @@ export default function TaskDetail() {
   const [mood, setMood] = useState<number | null>(null);
   const [summary, setSummary] = useState('');
   const [more, setMore] = useState(!isNew);
+  const [editDone, setEditDone] = useState(false); // a completed task opens as a record; Edit shows the full form
   const task = data?.task;
 
   useEffect(() => {
@@ -85,7 +86,7 @@ export default function TaskDetail() {
   if (!data) return <Loading />;
   if (!task && !isNew) return <Screen><T v="muted">Task not found.</T></Screen>;
   if (!f) return <Loading />;
-  if (task?.done_at) return <CompletedTask task={task} subs={data.subs} summaries={data.summaries} reload={reload} />;
+  if (task?.done_at && !editDone) return <CompletedTask task={task} subs={data.subs} summaries={data.summaries} reload={reload} onEdit={() => setEditDone(true)} />;
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   const today = dayKey();
   const addSub = async () => {
@@ -349,11 +350,11 @@ function timing(due: string | null, doneAt: number) {
  * A finished task is a record, not a form: what it was, when it got done, how it went. No due/time/reminder/repeat
  * editors and no "add subtask" box. Actions: add a summary afterwards, do it again, reopen, delete.
  */
-function CompletedTask({ task, subs, summaries, reload }: {
+function CompletedTask({ task, subs, summaries, reload, onEdit }: {
   task: NonNullable<Awaited<ReturnType<typeof getTask>>>;
   subs: Awaited<ReturnType<typeof subtasks>>;
   summaries: Awaited<ReturnType<typeof notesForTask>>;
-  reload: () => void;
+  reload: () => void; onEdit: () => void;
 }) {
   const c = useColors();
   const [adding, setAdding] = useState(false);
@@ -382,7 +383,14 @@ function CompletedTask({ task, subs, summaries, reload }: {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: 'Completed' }} />
+      <Stack.Screen options={{
+        title: 'Completed',
+        headerRight: () => (
+          <Pressable onPress={() => { haptic.tap(); onEdit(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Edit task">
+            <T color={c.accent} style={{ fontWeight: '600' }}>Edit</T>
+          </Pressable>
+        ),
+      }} />
       <Row gap={12} style={{ alignItems: 'flex-start' }}>
         <Ionicons name="checkmark-circle" size={34} color={c.good} />
         <View style={{ flex: 1, gap: 4 }}>
