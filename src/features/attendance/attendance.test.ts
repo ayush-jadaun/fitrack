@@ -1,7 +1,7 @@
 // Run: node src/features/attendance/attendance.test.ts
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { addDays, canSkip, dowOf, isClassDay, needToAttend, pct, remainingClasses, semesterSkips, skipLine, standing } from './calc.ts';
+import { addDays, canSkip, classesBetween, planSkipDay, skipDay, skipVerdict, dowOf, isClassDay, needToAttend, pct, remainingClasses, semesterSkips, skipLine, standing } from './calc.ts';
 import { SCHEMA_V1 } from '../../database/schema/schema.ts';
 import { SCHEMA_V2, syncTriggers } from '../../database/schema/sync.ts';
 import { SCHEMA_ATTENDANCE, SYNCED_ATTENDANCE } from '../../database/schema/attendance.ts';
@@ -37,6 +37,63 @@ assert.equal(semesterSkips(20, 30, 4, 75), 0); // can't recover enough: no skips
 assert.equal(isClassDay('2026-12-25', [5], holidays), false);
 assert.equal(isClassDay('2026-12-18', [5], holidays, { start_day: '2026-12-01', end_day: '2026-12-31' }), true);
 assert.equal(isClassDay('2027-01-01', [5], [], { start_day: null, end_day: '2026-12-31' }), false);
+
+// skip-a-day planner
+{
+  // 30/40 = 75%; one class on the day -> 30/41 = 73.2% (below). 33/40 -> 33/41 = 80.5% (ok)
+  const r = skipDay([
+    { id: 'a', name: 'DBMS Lab', min_pct: 75, attended: 30, total: 40, upcoming: 0, onDay: 1 },
+    { id: 'b', name: 'OS', min_pct: 75, attended: 33, total: 40, upcoming: 0, onDay: 1 },
+    { id: 'c', name: 'Maths', min_pct: 75, attended: 10, total: 10, upcoming: 0, onDay: 0 }, // no class that day
+  ]);
+  assert.equal(r.rows.length, 2);
+  assert.equal(r.safe, false);
+  assert.deepEqual(r.below.map((x) => x.id), ['a']);
+  assert.equal(Math.round(r.rows[1].after * 10), 805);
+  assert.equal(skipVerdict('Friday', r), 'Skipping Friday drops DBMS Lab below 75%');
+  // attending the 4 classes before the day: 34/44 -> 34/45 = 75.6% (ok)
+  const later = skipDay([{ id: 'a', name: 'DBMS Lab', min_pct: 75, attended: 30, total: 40, upcoming: 4, onDay: 1 }]);
+  assert.equal(later.safe, true);
+  assert.equal(skipVerdict('Friday', later), 'Safe to skip Friday');
+  assert.equal(skipVerdict('Sunday', skipDay([])), 'No classes on Sunday');
+  // already below: "keeps"; a lab with 2 slots that day counts both
+  const low = skipDay([{ id: 'x', name: 'CN', min_pct: 75, attended: 5, total: 10, upcoming: 0, onDay: 2 }]);
+  assert.equal(low.rows[0].after, (5 / 12) * 100);
+  assert.equal(skipVerdict('Mon', low), 'Skipping Mon keeps CN below 75%');
+  // no history yet: 0/0 -> 0/1
+  assert.equal(skipDay([{ id: 'n', name: 'New', min_pct: 75, attended: 0, total: 0, upcoming: 0, onDay: 1 }]).safe, false);
+
+  // planSkipDay: Mon 14 Dec (today) -> Fri 18 Dec, slots Mon+Wed for s1, Fri x2 for s2
+  const slots = [
+    { id: 'm', subject_id: 's1', dow: 1, start: '09:00', end_time: '10:00' },
+    { id: 'w', subject_id: 's1', dow: 3, start: '09:00', end_time: '10:00' },
+    { id: 'f1', subject_id: 's2', dow: 5, start: '11:00', end_time: '12:00' },
+    { id: 'f2', subject_id: 's2', dow: 5, start: '12:00', end_time: '13:00' },
+  ];
+  assert.deepEqual([...classesBetween(slots, '2026-12-14', '2026-12-18', [], { start_day: null, end_day: null })], [['s1', 2]]);
+  const stats = [{ id: 's1', name: 'OS', min_pct: 75, attended: 6, total: 8 }, { id: 's2', name: 'DBMS Lab', min_pct: 75, attended: 7, total: 8 }];
+  const sem = { start_day: null, end_day: null };
+  // Monday already marked present -> only Wednesday is upcoming for s1; Friday: s2 misses both labs 7/10 = 70%
+  const fri = planSkipDay('2026-12-18', '2026-12-14', { stats, slots, holidays: [], sem, records: [{ subject_id: 's1', slot_id: 'm', day: '2026-12-14', status: 'present' }] });
+  assert.equal(fri.off, null);
+  assert.deepEqual(fri.classes.map((c) => c.id), ['f1', 'f2']);
+  assert.equal(fri.rows.length, 1);
+  assert.equal(fri.rows[0].after, 70);
+  assert.equal(fri.safe, false);
+  // Wednesday: s1 upcoming 0 (Monday marked) -> 6/9 = 66.7% (already counted 6/8 = 75%)
+  const wed = planSkipDay('2026-12-16', '2026-12-14', { stats, slots, holidays: [], sem, records: [{ subject_id: 's1', slot_id: 'm', day: '2026-12-14', status: 'present' }] });
+  assert.equal(wed.rows[0].upcoming, 0);
+  assert.equal(wed.rows[0].before, 75);
+  // Monday unmarked counts as attended before Wednesday: 7/9 -> 7/10 = 70%
+  const wed2 = planSkipDay('2026-12-16', '2026-12-14', { stats, slots, holidays: [], sem, records: [] });
+  assert.equal(wed2.rows[0].upcoming, 1);
+  assert.equal(wed2.rows[0].after, 70);
+  // holiday / outside the semester / a cancelled class is not missed
+  assert.equal(planSkipDay('2026-12-18', '2026-12-14', { stats, slots, holidays: [{ from_day: '2026-12-18', to_day: '2026-12-18' }], sem, records: [] }).off, 'holiday');
+  assert.equal(planSkipDay('2026-12-18', '2026-12-14', { stats, slots, holidays: [], sem: { start_day: null, end_day: '2026-12-17' }, records: [] }).off, 'outside');
+  const canc = planSkipDay('2026-12-18', '2026-12-14', { stats, slots, holidays: [], sem, records: [{ subject_id: 's2', slot_id: 'f1', day: '2026-12-18', status: 'cancelled' }] });
+  assert.equal(canc.rows[0].onDay, 1);
+}
 
 // schema applies cleanly with sync triggers; cascade + unique slot/day
 const db = new DatabaseSync(':memory:');

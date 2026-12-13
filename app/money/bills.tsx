@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Stack } from 'expo-router';
-import { deleteBill, listAccounts, listBills, payBill, saveBill, type BillRow } from '@/database/repositories/money';
+import {
+  deleteBill, ignoreSubscription, listAccounts, listBills, payBill, saveBill, subscriptionCandidates, trackSubscription, type BillRow,
+} from '@/database/repositories/money';
 import { rescheduleNotifications } from '@/services/notifications';
-import { fmtINR, monthlyCost, toPaise } from '@/features/money/money';
+import { fmtINR, monthlyCost, toPaise, type SubCandidate } from '@/features/money/money';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
 import { Btn, Card, Input, Loading, Row, Screen, T } from '@/components/ui';
@@ -18,16 +20,26 @@ type Edit = {
 };
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' });
 const when = (d: number) => (d < 0 ? `${-d}d overdue` : d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`);
 
 /** Recurring bills, subscriptions and EMIs: next due date, reminders, one-tap "paid" that logs the expense. */
 export default function Bills() {
   const c = useColors();
-  const { data, reload } = useQuery(async () => ({ bills: await listBills(), accounts: await listAccounts() }));
+  const { data, reload } = useQuery(async () => {
+    const [bills, accounts, subs] = await Promise.all([listBills(), listAccounts(), subscriptionCandidates()]);
+    return { bills, accounts, subs };
+  });
   const [edit, setEdit] = useState<Edit | null>(null);
+  const [gone, setGone] = useState<Set<string>>(() => new Set()); // optimistic: hidden before the write lands
   if (!data) return <Loading />;
   const monthly = data.bills.reduce((a, b) => a + monthlyCost(b.amount_paise, b.freq), 0);
   const after = async () => { reload(); await rescheduleNotifications(); };
+  const subs = data.subs.filter((s) => !gone.has(s.key));
+  const act = async (s: SubCandidate, track: boolean) => {
+    setGone((g) => new Set(g).add(s.key));
+    if (track) { haptic.success(); await trackSubscription(s); await after(); } else { haptic.tap(); await ignoreSubscription(s.key); }
+  };
 
   async function save() {
     if (!edit) return;
@@ -48,6 +60,25 @@ export default function Bills() {
         <T v="small">RECURRING, PER MONTH</T>
         <T v="big">{fmtINR(monthly)}</T>
       </Card>
+      {subs.length > 0 && (
+        <Card accent style={{ gap: 10 }}>
+          <T v="small">LOOKS LIKE A SUBSCRIPTION</T>
+          {subs.map((s) => (
+            <View key={s.key} style={{ gap: 8 }}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <View style={{ flex: 1 }}>
+                  <T v="h3" numberOfLines={1}>{s.name}</T>
+                  <T v="small">{`${fmtINR(s.amount_paise)} · ${s.freq} · paid ${s.count}× · next ~${fmtDate(s.next)}`}</T>
+                </View>
+              </Row>
+              <Row gap={8}>
+                <View style={{ flex: 1 }}><Btn small title="Track" icon="add" onPress={() => act(s, true)} /></View>
+                <View style={{ flex: 1 }}><Btn small kind="secondary" title="Ignore" onPress={() => act(s, false)} /></View>
+              </Row>
+            </View>
+          ))}
+        </Card>
+      )}
       {data.bills.length === 0 && <T v="muted">Add rent, phone, internet, Netflix, gym, EMIs… You get a reminder before each one, and tapping Paid logs it.</T>}
       {data.bills.map((b) => (
         <Card key={b.id} style={{ gap: 8 }} onPress={() => setEdit({ id: b.id, name: b.name, kind: b.kind, amount: String(b.amount_paise / 100), freq: b.freq, due_day: b.due_day, due_month: b.due_month ?? 1, remind_days: b.remind_days, account_id: b.account_id })}>

@@ -1,6 +1,6 @@
 import { DAY_MS, dayKey, db, now, startOfDay, uuid } from '@/database/db';
 import {
-  canSkip, dowOf, isClassDay, isHoliday, needToAttend, pct, remainingClasses, semesterSkips, standing,
+  addDays, canSkip, dowOf, isClassDay, isHoliday, needToAttend, pct, remainingClasses, semesterSkips, standing,
   type Holiday, type Standing,
 } from '@/features/attendance/calc';
 
@@ -197,4 +197,17 @@ export async function attendanceReminders(days = 3): Promise<{ when: number; tit
     });
   }
   return out;
+}
+
+/** Everything the "Can I skip a day?" planner needs for the next `days` days, in one go (the screen computes per day). */
+export async function skipPlanData(days = 21) {
+  const today = dayKey();
+  const [{ stats }, slots, holidays, sem, records] = await Promise.all([
+    subjectStats(), listSlots(), listHolidays(), getSemester(),
+    db.getAllAsync<{ subject_id: string; slot_id: string | null; day: string; start: string | null; status: Status; name: string }>(
+      `SELECT r.subject_id, r.slot_id, r.day, r.start, r.status, j.name FROM att_records r
+       JOIN att_subjects j ON j.id = r.subject_id WHERE r.day >= ? AND r.day <= ? AND j.archived = 0`,
+      today, addDays(today, days)),
+  ]);
+  return { today, stats, slots, holidays, sem, records };
 }

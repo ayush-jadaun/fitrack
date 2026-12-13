@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  accountBalances, budgetStatus, fmtINR, goalStatus, groupIN, monthBounds, monthlyCost, netWorth, nextDue,
+  accountBalances, budgetStatus, detectSubscriptions, normName, splitBill, fmtINR, goalStatus, groupIN, monthBounds, monthlyCost, netWorth, nextDue,
   occurrenceOnOrAfter, personBalances, shiftMonth, summarize, toPaise, type Txn,
 } from './money.ts';
 import { guessMapping, importHash, parseBankSms, parseCSV, parseReceiptTotal, parseStatementDate, receiptMerchant, rowsToTxns } from './parse.ts';
@@ -130,5 +130,58 @@ db.prepare("INSERT INTO money_txns (id, kind, amount_paise, account_id, category
 assert.equal((db.prepare("SELECT COUNT(*) AS n FROM sync_changes WHERE tbl = 'money_txns'").get() as { n: number }).n, 1);
 assert.throws(() => db.prepare("INSERT INTO money_txns (id, kind, amount_paise, day, at, created_at, updated_at) VALUES ('t2','expense',-5,'2026-12-11',1,1,1)").run());
 assert.throws(() => db.prepare("INSERT INTO money_txns (id, kind, amount_paise, day, at, created_at, updated_at) VALUES ('t3','gift',5,'2026-12-11',1,1,1)").run());
+
+// subscription radar
+{
+  const tx = (day: string, amount_paise: number, merchant: string | null, category_id: string | null = 'mcat_subscriptions', note: string | null = null) =>
+    ({ day, amount_paise, merchant, note, category_id, account_id: 'macc_bank' });
+  assert.equal(normName('NETFLIX.COM 8812*'), 'netflix com');
+  const txns = [
+    // monthly Netflix (price went 499 -> 649; the 649 run is 3 long)
+    tx('2026-08-05', 49900, 'Netflix'), tx('2026-09-05', 64900, 'Netflix'), tx('2026-10-05', 64900, 'NETFLIX'), tx('2026-11-05', 65900, 'Netflix'),
+    // weekly milk via note, slight variation
+    tx('2026-11-22', 42000, null, 'mcat_groceries', 'Milk 2L'), tx('2026-11-29', 44000, null, 'mcat_groceries', 'milk 2l'), tx('2026-12-06', 42000, null, 'mcat_groceries', 'Milk 2l'),
+    // only two weekly: not enough
+    tx('2026-12-01', 10000, 'Chai'), tx('2026-12-08', 10000, 'Chai'),
+    // irregular food orders
+    tx('2026-11-01', 30000, 'Swiggy', 'mcat_food'), tx('2026-11-09', 31000, 'Swiggy', 'mcat_food'), tx('2026-11-28', 29000, 'Swiggy', 'mcat_food'),
+    // yearly domain
+    tx('2025-03-10', 99900, 'Namecheap'), tx('2026-03-12', 99900, 'Namecheap'),
+    // stopped gym (last paid in August)
+    tx('2026-06-01', 150000, 'Gym'), tx('2026-07-01', 150000, 'Gym'), tx('2026-08-01', 150000, 'Gym'),
+    // already a bill
+    tx('2026-10-15', 29900, 'Spotify'), tx('2026-11-15', 29900, 'Spotify'),
+    // amount jumps too much between the two
+    tx('2026-10-20', 10000, 'Jio'), tx('2026-11-20', 30000, 'Jio'),
+  ];
+  const found = detectSubscriptions(txns, '2026-12-13', ['Spotify Premium'], new Set());
+  assert.deepEqual(found.map((f) => [f.name, f.freq, f.count, f.next]), [
+    ['Netflix', 'monthly', 3, '2026-12-05'], // overdue next date is fine: still recent
+    ['Milk 2l', 'weekly', 3, '2026-12-13'],
+    ['Namecheap', 'yearly', 2, '2027-03-12'],
+  ]);
+  const nf = found[0];
+  assert.equal(nf.amount_paise, 65900);
+  assert.equal(nf.due_day, 5);
+  assert.equal(nf.due_month, null);
+  assert.equal(nf.key, 'netflix|mcat_subscriptions');
+  assert.equal(found[1].due_day, 0); // Sunday
+  assert.equal(found[2].due_month, 3);
+  assert.equal(detectSubscriptions(txns, '2026-12-13', ['Spotify Premium'], new Set([nf.key])).length, 2);
+}
+
+// split a bill
+{
+  // ₹1000 between me + 2 friends: 333.33 each, me 333.34
+  assert.deepEqual(splitBill(100000, 2, true), { shares: [33333, 33333], me: 33334, error: null });
+  // without me: friends split it, remainder (1 paisa) stays on me
+  assert.deepEqual(splitBill(100001, 2, false), { shares: [50000, 50000], me: 1, error: null });
+  assert.deepEqual(splitBill(90000, 3, true), { shares: [22500, 22500, 22500], me: 22500, error: null });
+  const sum = (r: ReturnType<typeof splitBill>) => r.shares.reduce((a, b) => a + b, 0) + r.me;
+  for (const [t, n] of [[1, 3], [99999, 7], [12345, 4]]) assert.equal(sum(splitBill(t, n, true)), t);
+  assert.deepEqual(splitBill(100000, 2, true, [40000, null]), { shares: [40000, 0], me: 60000, error: null });
+  assert.ok(splitBill(100000, 2, true, [60000, 50000]).error);
+  assert.deepEqual(splitBill(50000, 0, true), { shares: [], me: 50000, error: null });
+}
 
 console.log('money.test: all passed');

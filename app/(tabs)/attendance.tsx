@@ -55,6 +55,8 @@ export default function AttendanceTab() {
           : <T v="small">{view.holiday ? `No classes · ${view.holiday}` : !view.inSemester ? 'Outside the semester dates' : 'No classes today'}</T>}
       </CardSection>
 
+      <Btn kind="secondary" title="Can I skip a day?" icon="calendar-clear-outline" onPress={() => router.push('/attendance/skip')} />
+
       {s.stats.map((x) => (
         <Card key={x.id} onPress={() => router.push({ pathname: '/attendance/subject', params: { id: x.id } })} style={{ gap: 8 }}>
           <Row style={{ justifyContent: 'space-between' }}>

@@ -185,7 +185,13 @@ function Form({ data, p, sms }: { data: Data; p: Params; sms: ReturnType<typeof 
         <Pressable onPress={() => setDetails(true)} hitSlop={8} style={{ alignSelf: 'center' }}>
           <T v="small" color={c.accent}>More details (account, merchant, date, note) ›</T>
         </Pressable>
-      ) : (
+      ) : null}
+      {quick && kind === 'expense' ? (
+        <Pressable onPress={() => router.replace({ pathname: '/money/split', params: amount ? { amount } : {} })} hitSlop={8} style={{ alignSelf: 'center' }}>
+          <T v="small" color={c.accent}>Split with friends ›</T>
+        </Pressable>
+      ) : null}
+      {quick ? null : (
         <Card style={{ gap: 12 }}>
           {kind === 'transfer' ? (
             <>

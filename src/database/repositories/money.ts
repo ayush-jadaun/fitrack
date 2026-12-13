@@ -1,7 +1,7 @@
 import { db, dayKey, now, uuid } from '@/database/db';
 import {
-  accountBalances, addDays, budgetStatus, fmtINR, goalStatus, monthBounds, netWorth, nextDue, personBalances, summarize,
-  type Bill, type Kind, type Txn,
+  accountBalances, addDays, budgetStatus, detectSubscriptions, fmtINR, goalStatus, monthBounds, netWorth, nextDue, personBalances, summarize,
+  type Bill, type Kind, type SubCandidate, type Txn,
 } from '@/features/money/money';
 import { importHash, type ImportRow } from '@/features/money/parse';
 
@@ -133,6 +133,22 @@ export const categoryUsage = async (kind: Category['kind']) =>
      WHERE c.archived = 0 AND c.kind = ? ORDER BY n DESC, c.sort`, now() - 60 * 86_400_000, kind,
   );
 
+/**
+ * Split a bill in one transaction, the same way as by hand: the full expense paid by you, plus a "Lent" with
+ * no money moved (account_id NULL) for each friend's share, so People balances pick it up.
+ */
+export async function saveSplit(s: {
+  total: number; category_id: string; note: string; account_id: string | null; day?: string; shares: { person_id: string; amount_paise: number }[];
+}) {
+  const day = s.day ?? dayKey();
+  await db.withTransactionAsync(async () => {
+    await addTxn({ kind: 'expense', amount_paise: s.total, account_id: s.account_id, category_id: s.category_id, note: s.note, day });
+    for (const x of s.shares) {
+      if (x.amount_paise > 0) await addTxn({ kind: 'lend', amount_paise: x.amount_paise, account_id: null, person_id: x.person_id, note: s.note || 'Split', day });
+    }
+  });
+}
+
 // ---------- month overview ----------
 export async function monthOverview(day = dayKey()) {
   const { from, to } = monthBounds(day);
@@ -163,7 +179,7 @@ export async function listBills() {
     return { ...b, due, inDays };
   }).sort((a, b) => a.due.localeCompare(b.due));
 }
-export async function saveBill(b: Omit<BillRow, 'id' | 'active' | 'created_at' | 'last_paid_day'> & { id?: string }) {
+export async function saveBill(b: Omit<BillRow, 'id' | 'active' | 'created_at' | 'last_paid_day'> & { id?: string; last_paid_day?: string | null }) {
   const t = now();
   if (b.id) {
     await db.runAsync(
@@ -173,8 +189,8 @@ export async function saveBill(b: Omit<BillRow, 'id' | 'active' | 'created_at' |
   } else {
     await db.runAsync(
       `INSERT INTO money_bills (id, name, kind, amount_paise, freq, due_day, due_month, remind_days, category_id, account_id, last_paid_day, active, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,NULL,1,?,?)`,
-      uuid(), b.name, b.kind, b.amount_paise, b.freq, b.due_day, b.due_month, b.remind_days, b.category_id, b.account_id, t, t,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?)`,
+      uuid(), b.name, b.kind, b.amount_paise, b.freq, b.due_day, b.due_month, b.remind_days, b.category_id, b.account_id, b.last_paid_day ?? null, t, t,
     );
   }
 }
@@ -189,6 +205,33 @@ export async function payBill(b: BillRow, day = dayKey()) {
   });
   await db.runAsync('UPDATE money_bills SET last_paid_day = ?, updated_at = ? WHERE id = ?', day, now(), b.id);
 }
+
+// ---------- subscription radar ----------
+const IGNORED_SUBS = 'subs_ignored';
+const ignoredSubs = async () => new Set<string>(JSON.parse((await getPref(IGNORED_SUBS)) ?? '[]'));
+
+/** Repeating expenses from the last ~13 months that look like subscriptions and aren't a bill yet. */
+export async function subscriptionCandidates() {
+  const today = dayKey();
+  const [txns, bills, ignored] = await Promise.all([
+    db.getAllAsync<{ amount_paise: number; day: string; merchant: string | null; note: string | null; category_id: string | null; account_id: string | null }>(
+      "SELECT amount_paise, day, merchant, note, category_id, account_id FROM money_txns WHERE kind = 'expense' AND bill_id IS NULL AND day >= ?",
+      addDays(today, -400)),
+    db.getAllAsync<{ name: string }>('SELECT name FROM money_bills WHERE active = 1'),
+    ignoredSubs(),
+  ]);
+  return detectSubscriptions(txns, today, bills.map((b) => b.name), ignored);
+}
+export async function ignoreSubscription(key: string) {
+  const s = await ignoredSubs();
+  s.add(key);
+  await setPref(IGNORED_SUBS, JSON.stringify([...s]));
+}
+/** Track a detected subscription as a bill; the last payment counts as paid so the next reminder is for the next one. */
+export const trackSubscription = (c: SubCandidate) => saveBill({
+  name: c.name, kind: 'subscription', amount_paise: c.amount_paise, freq: c.freq, due_day: c.due_day, due_month: c.due_month,
+  remind_days: 2, category_id: 'mcat_subscriptions', account_id: c.account_id, last_paid_day: c.last,
+});
 
 /**
  * Bill reminders for the shared notification scheduler (src/services/moduleReminders.ts): `remind_days`

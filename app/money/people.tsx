@@ -24,8 +24,9 @@ export default function People() {
         <Card style={{ flex: 1, alignItems: 'center' }}><T v="small">OWED TO YOU</T><T v="h2" color={c.good}>{fmtINR(owed)}</T></Card>
         <Card style={{ flex: 1, alignItems: 'center' }}><T v="small">YOU OWE</T><T v="h2" color={owe ? c.warn : c.text}>{fmtINR(owe)}</T></Card>
       </Row>
-      <Row style={{ justifyContent: 'flex-end' }}>
-        <Info title="How it works" text={'Lent: you gave someone money (they owe you). Borrowed: they gave you money (you owe them).\nGot back / Paid back settle it.\n\nSplit a bill: log the full bill as an expense, then add "Lent" for their share with "No money moved".'} />
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View style={{ flex: 1 }}><Btn title="Split a bill" icon="git-branch-outline" onPress={() => router.push('/money/split')} /></View>
+        <Info title="How it works" text={'Lent: you gave someone money (they owe you). Borrowed: they gave you money (you owe them).\nGot back / Paid back settle it.\n\nSplit a bill logs the full bill as your expense and a "Lent" (no money moved) for each friend’s share.'} />
       </Row>
       {data.length === 0 && <T v="muted">No one yet. Add a friend, then log what you lent or borrowed.</T>}
       {data.map((p) => (

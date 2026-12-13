@@ -8,6 +8,7 @@ import { useColors } from './theme';
 export const haptic = {
   tap: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}),
   success: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}),
+  select: () => Haptics.selectionAsync().catch(() => {}),
 };
 
 /** Number that counts from its previous value to the new one (ease-out, ~0.6 s). */

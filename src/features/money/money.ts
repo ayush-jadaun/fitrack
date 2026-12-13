@@ -165,3 +165,84 @@ export function netWorth(accountTotal: number, holdingsValue: number, people: Ma
   const payable = -vals.filter((v) => v < 0).reduce((a, b) => a + b, 0);
   return { total: accountTotal + holdingsValue + receivable - payable, receivable, payable };
 }
+
+// ---------- subscription radar ----------
+/** "NETFLIX.COM 8812*" / "Netflix" → "netflix com". Digits and punctuation dropped so reference numbers don't split a payee. */
+export const normName = (s: string | null | undefined) => (s ?? '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+
+const PERIOD: [freq: Bill['freq'], min: number, max: number, days: number, need: number][] = [
+  ['weekly', 6, 8, 7, 3], ['monthly', 26, 35, 30, 2], ['yearly', 350, 380, 365, 2],
+];
+
+export type SubCandidate = {
+  key: string; name: string; category_id: string | null; account_id: string | null; amount_paise: number; freq: Bill['freq'];
+  due_day: number; due_month: number | null; last: string; next: string; count: number;
+};
+
+/**
+ * Repeating expenses that look like subscriptions: same payee (merchant, else note) + category, amounts within ±10%
+ * of the latest, every gap weekly / monthly / yearly, enough occurrences (3 weekly, 2 otherwise) and still recent
+ * (the next one isn't long overdue). Skips payees already tracked as a bill (name match) and ignored keys.
+ */
+export function detectSubscriptions(
+  txns: { amount_paise: number; day: string; merchant: string | null; note: string | null; category_id: string | null; account_id: string | null }[],
+  today: string, billNames: string[], ignored: Set<string>,
+): SubCandidate[] {
+  const groups = new Map<string, typeof txns>();
+  for (const t of txns) {
+    const n = normName(t.merchant || t.note);
+    if (!n) continue;
+    const key = `${n}|${t.category_id ?? ''}`;
+    groups.set(key, [...(groups.get(key) ?? []), t]);
+  }
+  const bills = billNames.map(normName).filter(Boolean);
+  const out: SubCandidate[] = [];
+  for (const [key, g] of groups) {
+    if (ignored.has(key)) continue;
+    const n = key.split('|')[0];
+    if (bills.some((b) => b === n || b.includes(n) || n.includes(b))) continue;
+    g.sort((a, b) => a.day.localeCompare(b.day));
+    const last = g[g.length - 1];
+    // payments at about the latest amount; count back from the newest while the gaps keep the rhythm
+    const same = g.filter((t) => Math.abs(t.amount_paise - last.amount_paise) <= last.amount_paise * 0.1);
+    const streak = (min: number, max: number) => {
+      let k = 1;
+      while (k < same.length) {
+        const gap = daysBetween(same[same.length - k - 1].day, same[same.length - k].day);
+        if (gap < min || gap > max) break;
+        k++;
+      }
+      return k;
+    };
+    const p = PERIOD.map((x) => [x, streak(x[1], x[2])] as const).find(([x, k]) => k >= x[4]);
+    if (!p) continue;
+    const [[freq, , , days], count] = p;
+    if (daysBetween(last.day, today) > days * 1.5) continue; // stopped
+    const d = parseDay(last.day);
+    const bill: Bill = {
+      freq, due_day: freq === 'weekly' ? d.getDay() : d.getDate(), due_month: freq === 'yearly' ? d.getMonth() + 1 : null, last_paid_day: null,
+    };
+    out.push({
+      key, name: (last.merchant || last.note || '').trim(), category_id: last.category_id, account_id: last.account_id,
+      amount_paise: last.amount_paise, freq, due_day: bill.due_day, due_month: bill.due_month,
+      last: last.day, next: occurrenceOnOrAfter(bill, addDays(last.day, 1)), count,
+    });
+  }
+  return out.sort((a, b) => a.next.localeCompare(b.next));
+}
+
+// ---------- split a bill ----------
+/**
+ * Shares of `total` paise. Equal (custom = null): everyone in (friends + you, if included) pays the same,
+ * the paise left over go on you. Custom: the friends' amounts as typed, you cover the rest.
+ */
+export function splitBill(total: number, friends: number, includeMe: boolean, custom: (number | null)[] | null = null) {
+  if (custom) {
+    const shares = Array.from({ length: friends }, (_, i) => custom[i] ?? 0);
+    const me = total - shares.reduce((a, b) => a + b, 0);
+    return { shares, me, error: me < 0 ? 'Shares add up to more than the total' : null };
+  }
+  const people = friends + (includeMe ? 1 : 0);
+  const each = people ? Math.floor(total / people) : 0;
+  return { shares: Array.from({ length: friends }, () => each), me: total - each * friends, error: null };
+}

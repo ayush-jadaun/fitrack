@@ -67,3 +67,71 @@ export function isClassDay(day: string, slotDows: number[], holidays: Holiday[],
   if (semester?.end_day && day > semester.end_day) return false;
   return !isHoliday(day, holidays) && slotDows.includes(dowOf(day));
 }
+
+/** Timetable classes per subject from `from` up to (not including) `before`, inside the semester and not on holidays. */
+export function classesBetween(
+  slots: { subject_id: string; dow: number }[], from: string, before: string, holidays: Holiday[],
+  semester?: { start_day: string | null; end_day: string | null },
+) {
+  const out = new Map<string, number>();
+  for (let day = from; day < before; day = addDays(day, 1)) {
+    if (!isClassDay(day, slots.map((s) => s.dow), holidays, semester)) continue;
+    const dow = dowOf(day);
+    for (const s of slots) if (s.dow === dow) out.set(s.subject_id, (out.get(s.subject_id) ?? 0) + 1);
+  }
+  return out;
+}
+
+export type SkipSubject = { id: string; name: string; min_pct: number; attended: number; total: number; upcoming: number; onDay: number };
+export type SkipRow = SkipSubject & { before: number; after: number; ok: boolean };
+
+/**
+ * Skipping a whole day: assumes you attend every class between now and that day (`upcoming`), then miss
+ * that day's `onDay` classes. ok = the subject is still at or above its own minimum afterwards.
+ */
+export function skipDay(subjects: SkipSubject[]) {
+  const rows: SkipRow[] = subjects.filter((s) => s.onDay > 0).map((s) => {
+    const a = s.attended + s.upcoming, t = s.total + s.upcoming;
+    const before = t > 0 ? (a / t) * 100 : 100;
+    const after = (a / (t + s.onDay)) * 100;
+    return { ...s, before, after, ok: after >= s.min_pct - 1e-9 };
+  });
+  return { rows, safe: rows.every((r) => r.ok), below: rows.filter((r) => !r.ok) };
+}
+
+/** "No classes on Friday" / "Safe to skip Friday" / "Skipping Friday drops DBMS Lab below 75%". */
+export function skipVerdict(label: string, r: ReturnType<typeof skipDay>) {
+  if (!r.rows.length) return `No classes on ${label}`;
+  if (r.safe) return `Safe to skip ${label}`;
+  const drops = r.below.filter((x) => x.before >= x.min_pct - 1e-9), keeps = r.below.filter((x) => x.before < x.min_pct - 1e-9);
+  const names = (xs: SkipRow[]) => xs.map((x) => `${x.name} below ${x.min_pct}%`).join(', ');
+  return [drops.length && `drops ${names(drops)}`, keeps.length && `keeps ${names(keeps)}`]
+    .filter(Boolean).join(' and ').replace(/^/, `Skipping ${label} `);
+}
+
+type PlanSlot = { id: string; subject_id: string; dow: number; start: string; end_time: string };
+type PlanRecord = { subject_id: string; slot_id: string | null; day: string; status: 'present' | 'absent' | 'cancelled' };
+
+/** The planner for one day: that day's timetable classes (with any marks) and the skipDay maths per subject. */
+export function planSkipDay(day: string, today: string, d: {
+  stats: { id: string; name: string; min_pct: number; attended: number; total: number }[];
+  slots: PlanSlot[]; holidays: Holiday[]; sem: { start_day: string | null; end_day: string | null }; records: PlanRecord[];
+}) {
+  const off = isHoliday(day, d.holidays) ? 'holiday' as const
+    : (d.sem.start_day && day < d.sem.start_day) || (d.sem.end_day && day > d.sem.end_day) ? 'outside' as const : null;
+  const dow = dowOf(day);
+  const classes = off ? [] : d.slots.filter((s) => s.dow === dow)
+    .map((s) => ({ ...s, status: d.records.find((r) => r.slot_id === s.id && r.day === day)?.status ?? null }))
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const upcoming = classesBetween(d.slots, today, day, d.holidays, d.sem);
+  for (const r of d.records) {
+    if (r.slot_id && r.day >= today && r.day < day && upcoming.has(r.subject_id)) upcoming.set(r.subject_id, upcoming.get(r.subject_id)! - 1);
+  }
+  const onDay = new Map<string, number>();
+  for (const c of classes) if (!c.status) onDay.set(c.subject_id, (onDay.get(c.subject_id) ?? 0) + 1);
+  const plan = skipDay(d.stats.map((s) => ({
+    id: s.id, name: s.name, min_pct: s.min_pct, attended: s.attended, total: s.total,
+    upcoming: Math.max(0, upcoming.get(s.id) ?? 0), onDay: onDay.get(s.id) ?? 0,
+  })));
+  return { off, classes, ...plan };
+}
