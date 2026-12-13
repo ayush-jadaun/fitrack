@@ -85,6 +85,7 @@ export default function TaskDetail() {
   if (!data) return <Loading />;
   if (!task && !isNew) return <Screen><T v="muted">Task not found.</T></Screen>;
   if (!f) return <Loading />;
+  if (task?.done_at) return <CompletedTask task={task} subs={data.subs} summaries={data.summaries} reload={reload} />;
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   const today = dayKey();
   const addSub = async () => {
@@ -334,5 +335,125 @@ function Section({ label, children }: { label: string; children: ReactNode; inli
       <T v="small">{label}</T>
       <Row gap={6} style={{ flexWrap: 'wrap' }}>{children}</Row>
     </View>
+  );
+}
+
+/** How late/early it got done, from the due day (no due day: nothing to say). */
+function timing(due: string | null, doneAt: number) {
+  if (!due) return null;
+  const d = Math.round((fromDay(dayKey(doneAt)).getTime() - fromDay(due).getTime()) / 86400000);
+  return d === 0 ? 'On time' : d < 0 ? `${-d} day${d === -1 ? '' : 's'} early` : `${d} day${d === 1 ? '' : 's'} late`;
+}
+
+/**
+ * A finished task is a record, not a form: what it was, when it got done, how it went. No due/time/reminder/repeat
+ * editors and no "add subtask" box. Actions: add a summary afterwards, do it again, reopen, delete.
+ */
+function CompletedTask({ task, subs, summaries, reload }: {
+  task: NonNullable<Awaited<ReturnType<typeof getTask>>>;
+  subs: Awaited<ReturnType<typeof subtasks>>;
+  summaries: Awaited<ReturnType<typeof notesForTask>>;
+  reload: () => void;
+}) {
+  const c = useColors();
+  const [adding, setAdding] = useState(false);
+  const [mood, setMood] = useState<number | null>(null);
+  const [text, setText] = useState('');
+  const doneAt = task.done_at!;
+  const when = new Date(doneAt).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const late = timing(task.due_day, doneAt);
+  const lateCol = late?.includes('late') ? c.warn : c.good;
+  const subsDone = subs.filter((x) => x.done).length;
+
+  const saveSummary = async () => {
+    if (!mood && !text.trim()) return setAdding(false);
+    await createNote({ kind: 'summary', task_id: task.id, project_id: task.project_id, mood, title: task.title, body: text.trim() });
+    haptic.success();
+    setAdding(false); setMood(null); setText('');
+    reload();
+  };
+  const again = async () => {
+    const id = await addTask({ title: task.title, notes: task.notes, priority: task.priority, project_id: task.project_id, due_day: dayKey(), reminds: [] });
+    for (const x of subs) await addSubtask(id, x.title);
+    haptic.success();
+    reloadAllQueries();
+    router.replace({ pathname: '/tasks/[id]', params: { id } });
+  };
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: 'Completed' }} />
+      <Row gap={12} style={{ alignItems: 'flex-start' }}>
+        <Ionicons name="checkmark-circle" size={34} color={c.good} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <T v="h2">{task.title}</T>
+          <T v="muted">{`Done ${when}`}</T>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
+            {late && <T v="small" color={lateCol}>{late}</T>}
+            {task.project_name && (
+              <Row gap={4}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: task.project_color ?? c.muted }} />
+                <T v="small">{task.project_name}</T>
+              </Row>
+            )}
+            {task.priority < 4 && <T v="small" color={priorityColor(task.priority, c)}>{`P${task.priority}`}</T>}
+          </Row>
+        </View>
+      </Row>
+
+      {/* how it went: the point of looking back at a finished task */}
+      {summaries.map((x) => (
+        <Pressable key={x.id} onPress={() => router.push({ pathname: '/tasks/note/[id]', params: { id: x.id } })}>
+          <Card style={{ gap: 6 }}>
+            <Row gap={10} style={{ alignItems: 'flex-start' }}>
+              <T style={{ fontSize: 24 }}>{moodEmoji(x.mood) || '📝'}</T>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T v="small">{new Date(x.created_at).toLocaleDateString([], { day: 'numeric', month: 'short' })}</T>
+                <T color={x.body ? c.text : c.muted}>{x.body || 'No notes, just the mood.'}</T>
+              </View>
+            </Row>
+          </Card>
+        </Pressable>
+      ))}
+      {adding ? (
+        <Card style={{ gap: 12 }}>
+          <T v="small">HOW DID IT GO?</T>
+          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+            {MOODS.map((m) => (
+              <Tag key={m.mood} label={`${m.emoji} ${m.label}`} selected={mood === m.mood} onPress={() => { haptic.select(); setMood(mood === m.mood ? null : m.mood); }} />
+            ))}
+          </Row>
+          <Textarea value={text} onChangeText={setText} minRows={3} maxRows={8} placeholder="What worked, what to change next time…" />
+          <Btn title="Save summary" icon="checkmark" onPress={saveSummary} />
+        </Card>
+      ) : (
+        <Btn kind="secondary" icon="create-outline" title={summaries.length ? 'Add another summary' : 'Add a summary'} onPress={() => { haptic.tap(); setAdding(true); }} />
+      )}
+
+      {subs.length > 0 && (
+        <Card style={{ gap: 6 }}>
+          <T v="small">{`SUBTASKS · ${subsDone}/${subs.length} DONE`}</T>
+          {subs.map((x) => (
+            <Row key={x.id} gap={10} style={{ paddingVertical: 2 }}>
+              <Ionicons name={x.done ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={x.done ? c.good : c.muted} />
+              <T color={x.done ? c.text : c.muted} style={{ flex: 1 }}>{x.title}</T>
+            </Row>
+          ))}
+        </Card>
+      )}
+
+      {!!task.notes && (
+        <Card style={{ gap: 6 }}>
+          <T v="small">NOTES</T>
+          <T>{task.notes}</T>
+        </Card>
+      )}
+
+      <Row gap={10}>
+        <View style={{ flex: 1 }}><Button variant="outline" fullWidth onPress={again}>Do it again</Button></View>
+        <View style={{ flex: 1 }}><Button variant="outline" fullWidth onPress={async () => { haptic.tap(); await uncompleteTask(task.id); reloadAllQueries(); reload(); }}>Reopen</Button></View>
+      </Row>
+      <Btn kind="ghost" title="Delete" onPress={() => { removeTask(task, reloadAllQueries); router.back(); }} />
+    </Screen>
   );
 }
