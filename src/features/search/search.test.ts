@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { KINDS, amountOf, buildQuery, escapeLike, hrefFor, pushRecent, terms, type Row } from './query.ts';
 import { SCHEMA_V1 } from '../../database/schema/schema.ts';
-import { SCHEMA_TASKS } from '../../database/schema/tasks.ts';
+import { SCHEMA_TASKS, SCHEMA_TASK_NOTES } from '../../database/schema/tasks.ts';
 import { SCHEMA_MONEY } from '../../database/schema/money.ts';
 import { SCHEMA_HABITS } from '../../database/schema/habits.ts';
 import { SCHEMA_ATTENDANCE } from '../../database/schema/attendance.ts';
@@ -17,6 +17,7 @@ assert.equal(amountOf('250'), 25000);
 assert.equal(amountOf('swiggy'), null);
 assert.equal(buildQuery('task', '  ', 5), null);
 assert.equal(hrefFor('task', 'a b'), '/tasks/a%20b');
+assert.equal(hrefFor('note', 'n1'), '/tasks/note/n1');
 assert.equal(hrefFor('money', 'x'), '/money/add?id=x');
 assert.deepEqual(pushRecent(['Gym', 'rent'], 'gym'), ['gym', 'rent']);
 assert.deepEqual(pushRecent(['a'], '  '), ['a']);
@@ -24,7 +25,7 @@ assert.equal(pushRecent(Array.from({ length: 8 }, (_, i) => `q${i}`), 'new').len
 
 // every group's SQL runs on the real schema
 const db = new DatabaseSync(':memory:');
-db.exec(SCHEMA_V1 + SCHEMA_TASKS + SCHEMA_MONEY + SCHEMA_HABITS + SCHEMA_ATTENDANCE);
+db.exec(SCHEMA_V1 + SCHEMA_TASKS + SCHEMA_TASK_NOTES + SCHEMA_MONEY + SCHEMA_HABITS + SCHEMA_ATTENDANCE);
 db.exec('CREATE TABLE docs (id TEXT PRIMARY KEY, title TEXT NOT NULL, file TEXT NOT NULL, kind TEXT NOT NULL, pinned INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)');
 const run = (kind: (typeof KINDS)[number], q: string, limit = 5, offset = 0) => {
   const b = buildQuery(kind, q, limit, offset)!;
@@ -46,6 +47,10 @@ assert.equal(run('task', 'gym', 2)[0].total, 6, 'total counts every match, not t
 assert.deepEqual(run('task', 'gym', 2, 2).map((r) => r.id), ['t3', 't1'], 'offset pages');
 assert.deepEqual(run('task', 'bag gym').map((r) => r.id), ['t1'], 'all words must match');
 assert.equal(run('task', 'gym', 10).find((r) => r.id === 't5')?.meta, 'Done');
+
+// notes: title or body; untitled ones show their first line
+db.exec("INSERT INTO task_notes (id, title, body, created_at, updated_at) VALUES ('n1', '', 'Gym plan\nlegs', 1, 1), ('n2', 'Ideas', 'new gym', 1, 2)");
+assert.deepEqual(run('note', 'gym').map((r) => [r.id, r.title]), [['n1', 'Gym plan'], ['n2', 'Ideas']]);
 
 // LIKE wildcards are literal
 task('t7', '100% done');

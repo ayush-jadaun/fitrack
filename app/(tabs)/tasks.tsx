@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { dayKey } from '@/database/db';
 import { PROJECT_COLORS, boardTasks, doneTasks, listProjects, openTasks, saveProject } from '@/database/repositories/tasks';
 import { dueLabel, groupToday, groupUpcoming } from '@/features/tasks/logic';
+import { getKV, setKV } from '@/database/repositories/kv';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
 import { Btn, Card, Info, Loading, Press, Row, Screen, Segmented, T } from '@/components/ui';
@@ -15,8 +16,11 @@ import { LayoutToggle, TaskBoard, useTaskLayout } from '@/components/tasks/TaskB
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Illustration } from '@/components/art/Illustration';
+import { NotesList } from '@/components/tasks/NotesList';
 
 type View_ = 'today' | 'upcoming' | 'projects' | 'done';
+type Mode = 'tasks' | 'notes';
+const MODE_KEY = 'tasks.mode'; // local pref: which half of the tab was open last
 const DONE_PAGE = 30;
 const OVERDUE_CAP = 5;
 
@@ -25,6 +29,8 @@ export default function TasksTab() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
+  const [mode, setMode] = useState<Mode | null>(null);
+  useEffect(() => { getKV(MODE_KEY).then((m) => setMode(m === 'notes' ? 'notes' : 'tasks')).catch(() => setMode('tasks')); }, []);
   const [view, setView] = useState<View_>('today');
   const [doneLimit, setDoneLimit] = useState(DONE_PAGE);
   const [allOverdue, setAllOverdue] = useState(false);
@@ -43,7 +49,12 @@ export default function TasksTab() {
     upcoming: groupUpcoming(data.open, today).filter((g) => g.tasks.length),
     inbox: data.open.filter((t) => !t.project_id).length,
   }), [data, today]);
-  if (!data || !groups) return <Loading />;
+  const modeSwitch = (
+    <Segmented value={mode ?? 'tasks'} onChange={(m) => { setMode(m); setKV(MODE_KEY, m).catch(() => {}); }}
+      options={[{ key: 'tasks', label: 'Tasks' }, { key: 'notes', label: 'Notes' }]} />
+  );
+  if (mode === 'notes') return <NotesList header={modeSwitch} />;
+  if (!data || !groups || !mode) return <Loading />;
   const { overdue, today: due } = groups;
   const left = overdue.length + due.length;
   const row = (t: (typeof data.open)[number], showProject = true) => <TaskRow key={t.id} task={t} onChange={reload} onLongPress={actions.open} showProject={showProject} />;
@@ -64,6 +75,7 @@ export default function TasksTab() {
         style={{ flex: 1, backgroundColor: c.bg }}>
         <View style={{ flex: 1, paddingTop: 16, paddingBottom: insets.bottom + 60, gap: 12 }}>
           <View style={{ paddingHorizontal: 16, gap: 12 }}>
+            {modeSwitch}
             {answer}
             <LayoutToggle l={l} />
           </View>
@@ -75,6 +87,7 @@ export default function TasksTab() {
 
   return (
     <Screen>
+      {modeSwitch}
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View>
           <T v="h1">{left ? `${left} to do today` : 'All clear today'}</T>

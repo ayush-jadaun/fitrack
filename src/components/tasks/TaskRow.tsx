@@ -17,12 +17,12 @@ export function priorityColor(p: number, c: ReturnType<typeof useColors>) {
   return p === 1 ? c.danger : p === 2 ? c.carbs : p === 3 ? c.protein : c.muted;
 }
 
-/** Complete a task now, Undo in the toast. */
-export async function finishTask(task: Pick<Task, 'id' | 'title' | 'recur'>, after: () => void) {
+/** Complete a task now, Undo in the toast (alsoUndo reverses extras such as the close summary). */
+export async function finishTask(task: Pick<Task, 'id' | 'title' | 'recur'>, after: () => void, alsoUndo?: () => Promise<unknown>) {
   haptic.success();
   const undo = await completeTask(task.id);
   after();
-  toast(task.recur ? `Done · next one scheduled` : `Completed "${task.title}"`, async () => { await undo(); after(); });
+  toast(task.recur ? `Done · next one scheduled` : `Completed "${task.title}"`, async () => { await undo(); await alsoUndo?.(); after(); });
 }
 
 /** Delete a task now, Undo in the toast. */

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Dimensions, Pressable, TextInput, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { dayKey } from '@/database/db';
 import {
-  addSubtask, addTask, deleteSubtask, getTask, listProjects, parseRecur, subtasks, toggleSubtask, uncompleteTask, updateTask,
+  addSubtask, addTask, deleteSubtask, getTask, listProjects, parseRecur, renameSubtask, subtasks, toggleSubtask, uncompleteTask, updateTask,
 } from '@/database/repositories/tasks';
 import { addDays, firstOccurrence, fromDay, parseQuickAdd, parseReminds, recurLabel, validTitle, type Priority, type Recur } from '@/features/tasks/logic';
+import { createNote, deleteNote, notesForTask } from '@/database/repositories/notes';
+import { MOODS, moodEmoji } from '@/features/tasks/notes';
 import { requestNotificationPermission } from '@/services/notifications';
 import { reloadAllQueries, useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
@@ -15,6 +17,7 @@ import { Alert } from '@/components/Dialog';
 import { Button } from '@/components/nm/button';
 import { Tag } from '@/components/nm/tag';
 import { Textarea } from '@/components/nm/textarea';
+import { Sheet } from '@/components/nm/sheet';
 import { haptic } from '@/components/motion';
 import { finishTask, priorityColor, removeTask } from '@/components/tasks/TaskRow';
 import { toast } from '@/components/undo';
@@ -36,10 +39,13 @@ export default function TaskDetail() {
   const c = useColors();
   const { id, day, project, title } = useLocalSearchParams<{ id: string; day?: string; project?: string; title?: string }>();
   const isNew = id === 'new';
-  const { data, reload } = useQuery(async () => ({ task: await getTask(id), subs: await subtasks(id), projects: await listProjects() }), [id]);
+  const { data, reload } = useQuery(async () => ({ task: await getTask(id), subs: await subtasks(id), projects: await listProjects(), summaries: await notesForTask(id) }), [id]);
   const [f, setF] = useState<Form | null>(null);
   const [newSub, setNewSub] = useState('');
   const [draft, setDraft] = useState<string[]>([]); // subtasks typed before the task exists, saved on Create
+  const [closing, setClosing] = useState(false); // the "How did it go?" sheet
+  const [mood, setMood] = useState<number | null>(null);
+  const [summary, setSummary] = useState('');
   const [more, setMore] = useState(!isNew);
   const task = data?.task;
 
@@ -107,6 +113,17 @@ export default function TaskDetail() {
     if (task) await updateTask(task.id, input);
     else { const nid = await addTask(input); for (const t of draft) await addSubtask(nid, t); }
     haptic.success();
+    router.back();
+  };
+
+  // Complete from the sheet: same finishTask path (recurrence + Undo); a mood or text also leaves a summary note
+  const close = async (keep: boolean) => {
+    if (!task) return;
+    setClosing(false);
+    const text = keep ? summary.trim() : '';
+    const m = keep ? mood : null;
+    const noteId = text || m ? await createNote({ kind: 'summary', task_id: task.id, project_id: f.project_id, mood: m, title: f.title.trim() || task.title, body: text }) : null;
+    await finishTask(task, reloadAllQueries, noteId ? () => deleteNote(noteId) : undefined);
     router.back();
   };
 
@@ -205,21 +222,19 @@ export default function TaskDetail() {
       <Card style={{ gap: 6 }}>
         <T v="small">{`SUBTASKS${data.subs.length ? ` · ${data.subs.filter((s) => s.done).length}/${data.subs.length}` : ''}`}</T>
         {!task && draft.map((t, i) => (
-          <Pressable key={`${i}-${t}`} onLongPress={() => { haptic.heavy(); setDraft(draft.filter((_, j) => j !== i)); }}>
-            <Row gap={10} style={{ paddingVertical: 4 }}>
-              <Ionicons name="square-outline" size={20} color={c.muted} />
-              <T style={{ flex: 1 }}>{t}</T>
-            </Row>
-          </Pressable>
+          <SubLine key={`${i}-${t}`} title={t} done={false}
+            onRename={(v) => setDraft((d) => d.map((x, j) => (j === i ? v : x)))}
+            onDelete={() => {
+              haptic.heavy();
+              setDraft((d) => d.filter((_, j) => j !== i));
+              toast(`Removed "${t}"`, () => setDraft((d) => [...d.slice(0, i), t, ...d.slice(i)]));
+            }} />
         ))}
         {data.subs.map((s) => (
-          <Pressable key={s.id} onPress={async () => { haptic.tap(); await toggleSubtask(s); reload(); }}
-            onLongPress={async () => { haptic.heavy(); const undo = await deleteSubtask(s.id); reload(); toast(`Removed "${s.title}"`, async () => { await undo(); reload(); }); }}>
-            <Row gap={10} style={{ paddingVertical: 4 }}>
-              <Ionicons name={s.done ? 'checkbox' : 'square-outline'} size={20} color={s.done ? c.good : c.muted} />
-              <T color={s.done ? c.muted : c.text} style={s.done ? { textDecorationLine: 'line-through', flex: 1 } : { flex: 1 }}>{s.title}</T>
-            </Row>
-          </Pressable>
+          <SubLine key={s.id} title={s.title} done={!!s.done}
+            onToggle={async () => { await toggleSubtask(s); reload(); }}
+            onRename={async (v) => { await renameSubtask(s.id, v); reload(); }}
+            onDelete={async () => { haptic.heavy(); const undo = await deleteSubtask(s.id); reload(); toast(`Removed "${s.title}"`, async () => { await undo(); reload(); }); }} />
         ))}
         <Row gap={8}>
           <TextInput value={newSub} onChangeText={setNewSub} placeholder="Add a subtask" placeholderTextColor={c.muted} returnKeyType="done" blurOnSubmit={false}
@@ -231,18 +246,85 @@ export default function TaskDetail() {
 
       {(more || !!f.notes) && <Textarea label="Notes" value={f.notes} onChangeText={(v) => set({ notes: v })} minRows={3} maxRows={10} placeholder="Links, details…" />}
 
+      {data.summaries.length > 0 && (
+        <Card style={{ gap: 10 }}>
+          <T v="small">{`SUMMARIES · ${data.summaries.length}`}</T>
+          {data.summaries.map((s) => (
+            <Pressable key={s.id} onPress={() => router.push({ pathname: '/tasks/note/[id]', params: { id: s.id } })}
+              accessibilityLabel={`Summary from ${new Date(s.created_at).toLocaleDateString()}`}>
+              <Row gap={10} style={{ alignItems: 'flex-start' }}>
+                <T style={{ fontSize: 20 }}>{moodEmoji(s.mood) || '📝'}</T>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T v="small">{new Date(s.created_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</T>
+                  {s.body ? <T numberOfLines={4}>{s.body}</T> : null}
+                </View>
+              </Row>
+            </Pressable>
+          ))}
+        </Card>
+      )}
+
       {task && <Row gap={10}>
         <View style={{ flex: 1 }}>
           <Button variant="outline" fullWidth onPress={async () => {
-            if (task.done_at) { haptic.tap(); await uncompleteTask(task.id); } else await finishTask(task, reloadAllQueries);
-            router.back();
+            if (task.done_at) { haptic.tap(); await uncompleteTask(task.id); router.back(); } else { haptic.select(); setClosing(true); }
           }}>{task.done_at ? 'Mark not done' : f.recur ? 'Done (next one)' : 'Complete'}</Button>
         </View>
         <View style={{ flex: 1 }}>
           <Button variant="ghost" fullWidth color={c.danger} onPress={() => { removeTask(task, reloadAllQueries); router.back(); }}>Delete</Button>
         </View>
       </Row>}
+
+      {/* Complete → "How did it go?": optional mood + text, saved as a summary note. Ticking the ring elsewhere stays instant. */}
+      <Sheet visible={closing} onClose={() => setClosing(false)} title="How did it go?" height={Math.round(Dimensions.get('window').height * 0.5)} scrollable>
+        <View style={{ gap: 14, paddingBottom: 16 }}>
+          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+            {MOODS.map((m) => (
+              <Tag key={m.mood} label={`${m.emoji} ${m.label}`} selected={mood === m.mood} onPress={() => { haptic.select(); setMood(mood === m.mood ? null : m.mood); }} />
+            ))}
+          </Row>
+          <Textarea label="Summary / feedback" value={summary} onChangeText={setSummary} minRows={3} maxRows={6} placeholder="What worked, what to change next time…" />
+          <Btn title="Complete" icon="checkmark" onPress={() => close(true)} />
+          <Btn kind="ghost" title="Skip summary" onPress={() => close(false)} />
+        </View>
+      </Sheet>
     </Screen>
+  );
+}
+
+/** One checklist line: the box toggles, tapping the text edits it inline (Return/blur saves, ✕ deletes), hold deletes. */
+function SubLine({ title, done, onToggle, onRename, onDelete }: {
+  title: string; done: boolean; onToggle?: () => void; onRename: (t: string) => void; onDelete: () => void;
+}) {
+  const c = useColors();
+  const [edit, setEdit] = useState<string | null>(null);
+  const gone = useRef(false);
+  const commit = () => {
+    if (edit == null || gone.current) return;
+    setEdit(null); // empty/invalid text just restores the old title
+    if (validTitle(edit) && edit.trim() !== title) onRename(edit.trim());
+  };
+  const del = () => { gone.current = true; setEdit(null); onDelete(); };
+  return (
+    <Row gap={10} style={{ paddingVertical: 4 }}>
+      <Pressable onPress={onToggle ? () => { haptic.tap(); onToggle(); } : undefined} disabled={!onToggle} hitSlop={10}
+        accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={title}>
+        <Ionicons name={done ? 'checkbox' : 'square-outline'} size={20} color={done ? c.good : c.muted} />
+      </Pressable>
+      {edit != null ? (
+        <TextInput autoFocus value={edit} onChangeText={setEdit} onSubmitEditing={commit} onBlur={commit} returnKeyType="done" submitBehavior="blurAndSubmit"
+          style={{ flex: 1, color: c.text, fontSize: 15, padding: 0 }} />
+      ) : (
+        <Pressable style={{ flex: 1 }} onPress={() => setEdit(title)} onLongPress={del} accessibilityHint="Tap to edit, hold to delete">
+          <T color={done ? c.muted : c.text} style={done ? { textDecorationLine: 'line-through' } : undefined}>{title}</T>
+        </Pressable>
+      )}
+      {edit != null && (
+        <Pressable onPress={del} hitSlop={10} accessibilityLabel={`Delete ${title}`}>
+          <Ionicons name="close" size={18} color={c.muted} />
+        </Pressable>
+      )}
+    </Row>
   );
 }
 

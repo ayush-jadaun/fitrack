@@ -119,6 +119,7 @@ export default function RootLayout() {
         <Stack.Screen name="workout/history" options={{ title: 'Workout history' }} />
         <Stack.Screen name="workout/goals" options={{ title: 'Strength goals' }} />
         <Stack.Screen name="workout/goal" options={{ title: 'Goal' }} />
+        <Stack.Screen name="tasks/note/[id]" options={{ title: 'Note' }} />
       </Stack>
       <ToastHost />
       <UpdatePrompt />

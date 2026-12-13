@@ -11,7 +11,7 @@ import { haptic } from '@/components/motion';
 import { GlassHeader, Press, T, type IconName } from '@/components/ui';
 
 const ICON: Record<Kind, IconName> = {
-  task: 'checkbox-outline', money: 'wallet-outline', doc: 'document-text-outline', habit: 'repeat',
+  task: 'checkbox-outline', note: 'create-outline', money: 'wallet-outline', doc: 'document-text-outline', habit: 'repeat',
   workout: 'barbell-outline', exercise: 'fitness-outline', food: 'restaurant-outline', subject: 'school-outline',
 };
 const PAGE = 20;

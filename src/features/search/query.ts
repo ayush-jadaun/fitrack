@@ -2,13 +2,13 @@
 // One cheap query per type: LIKE over a few columns, ranked in SQL, `COUNT(*) OVER ()` gives the group total
 // in the same round trip, LIMIT/OFFSET pages through it.
 
-export type Kind = 'task' | 'money' | 'doc' | 'habit' | 'workout' | 'exercise' | 'food' | 'subject';
+export type Kind = 'task' | 'note' | 'money' | 'doc' | 'habit' | 'workout' | 'exercise' | 'food' | 'subject';
 
 /** Display order of the groups. */
-export const KINDS: Kind[] = ['task', 'money', 'doc', 'habit', 'workout', 'exercise', 'food', 'subject'];
+export const KINDS: Kind[] = ['task', 'note', 'money', 'doc', 'habit', 'workout', 'exercise', 'food', 'subject'];
 
 export const LABEL: Record<Kind, string> = {
-  task: 'Tasks', money: 'Money', doc: 'Documents', habit: 'Habits', workout: 'Workouts', exercise: 'Exercises', food: 'Foods logged', subject: 'Attendance',
+  task: 'Tasks', note: 'Notes', money: 'Money', doc: 'Documents', habit: 'Habits', workout: 'Workouts', exercise: 'Exercises', food: 'Foods logged', subject: 'Attendance',
 };
 
 /** Every query returns these columns: id, title, meta (secondary text), day, amount (paise, money only), total. */
@@ -29,6 +29,13 @@ const SPECS: Record<Kind, Spec> = {
     from: 'task_items t', cols: ['t.title', 't.notes'], title: 't.title',
     select: "t.id, t.title, CASE WHEN t.done_at IS NOT NULL THEN 'Done' ELSE t.due_day END AS meta, t.due_day AS day, NULL AS amount",
     order: '(t.done_at IS NOT NULL), t.updated_at DESC',
+  },
+  note: {
+    from: 'task_notes n', cols: ['n.title', 'n.body'], title: "COALESCE(NULLIF(n.title, ''), n.body)",
+    // untitled notes show their first line
+    select: "n.id, COALESCE(NULLIF(trim(n.title), ''), NULLIF(trim(substr(n.body, 1, instr(n.body || char(10), char(10)) - 1)), ''), 'Untitled') AS title, "
+      + "CASE WHEN n.kind = 'summary' THEN 'Summary' END AS meta, date(n.updated_at / 1000, 'unixepoch', 'localtime') AS day, NULL AS amount",
+    order: 'n.pinned DESC, n.updated_at DESC',
   },
   money: {
     from: 'money_txns t LEFT JOIN money_categories c ON c.id = t.category_id', cols: ['t.merchant', 't.note', 'c.name'],
@@ -104,6 +111,7 @@ export function hrefFor(kind: Kind, id: string): string {
   const e = encodeURIComponent(id);
   switch (kind) {
     case 'task': return `/tasks/${e}`;
+    case 'note': return `/tasks/note/${e}`;
     case 'money': return `/money/add?id=${e}`;
     case 'doc': return `/docs/${e}`;
     case 'habit': return `/habits/${e}`;

@@ -10,7 +10,7 @@ import { USDA_RECIPES } from '../schema/usda_recipes';
 import { SCHEMA_ATTENDANCE, SYNCED_ATTENDANCE } from '../schema/attendance';
 import { SCHEMA_MONEY, SYNCED_MONEY } from '../schema/money';
 import { SCHEMA_HABITS, SYNCED_HABITS } from '../schema/habits';
-import { SCHEMA_TASKS, SYNCED_TASKS } from '../schema/tasks';
+import { SCHEMA_TASKS, SCHEMA_TASK_NOTES, SYNCED_TASKS, SYNCED_TASK_NOTES } from '../schema/tasks';
 import { SCHEMA_HEALTH, SYNCED_HEALTH } from '../schema/health';
 
 // Append-only: each entry upgrades from index -> index+1. Never edit a shipped migration.
@@ -229,6 +229,8 @@ const MIGRATIONS: (() => Promise<void>)[] = [
   async () => {
     await db.execAsync('ALTER TABLE task_items ADD COLUMN stage TEXT;');
   },
+  // v25: task_notes (notes + task-close summaries), synced
+  async () => { await db.execAsync(SCHEMA_TASK_NOTES + '\n' + syncTriggers(SYNCED_TASK_NOTES)); },
 ];
 
 export async function migrate() {

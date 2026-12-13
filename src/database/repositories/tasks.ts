@@ -136,12 +136,19 @@ export async function uncompleteTask(id: string) {
   await rescheduleNotifications();
 }
 
-/** Resolves to its undo (task and checklist come back). */
+/** Resolves to its undo (task and checklist come back, and its notes/summaries are linked again). */
 export async function deleteTask(id: string) {
-  const [task, subs] = await Promise.all([snapshot('task_items', 'id = ?', id), snapshot('task_subtasks', 'task_id = ?', id)]);
+  const [task, subs, notes] = await Promise.all([
+    snapshot('task_items', 'id = ?', id), snapshot('task_subtasks', 'task_id = ?', id),
+    db.getAllAsync<{ id: string }>('SELECT id FROM task_notes WHERE task_id = ?', id),
+  ]);
   await db.runAsync('DELETE FROM task_items WHERE id = ?', id);
   await rescheduleNotifications();
-  return async () => { await restore('task_items', task); await restore('task_subtasks', subs); await rescheduleNotifications(); };
+  return async () => {
+    await restore('task_items', task); await restore('task_subtasks', subs);
+    for (const n of notes) await db.runAsync('UPDATE task_notes SET task_id = ? WHERE id = ?', id, n.id);
+    await rescheduleNotifications();
+  };
 }
 
 export async function addSubtask(taskId: string, title: string) {
@@ -152,6 +159,10 @@ export async function addSubtask(taskId: string, title: string) {
      VALUES (?,?,?,(SELECT COUNT(*) FROM task_subtasks WHERE task_id = ?),?,?)`,
     uuid(), taskId, title.trim(), taskId, t, t,
   );
+}
+export async function renameSubtask(id: string, title: string) {
+  if (!validTitle(title)) return;
+  await db.runAsync('UPDATE task_subtasks SET title = ?, updated_at = ? WHERE id = ?', title.trim(), now(), id);
 }
 export const toggleSubtask = (s: Subtask) => db.runAsync('UPDATE task_subtasks SET done = ?, updated_at = ? WHERE id = ?', s.done ? 0 : 1, now(), s.id);
 /** Resolves to its undo. */

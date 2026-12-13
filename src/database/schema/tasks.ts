@@ -41,3 +41,22 @@ CREATE INDEX task_subtasks_task ON task_subtasks (task_id, order_index);
 export const SYNCED_TASKS: [table: string, pk: string][] = [
   ['task_projects', 'id'], ['task_items', 'id'], ['task_subtasks', 'id'],
 ];
+
+// v25: notes (free text, optional list/task link) and task-close summaries (kind 'summary', mood 1 tough … 3 went well).
+export const SCHEMA_TASK_NOTES = `
+CREATE TABLE task_notes (
+  id TEXT PRIMARY KEY NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  pinned INTEGER NOT NULL DEFAULT 0,
+  project_id TEXT REFERENCES task_projects(id) ON DELETE SET NULL,
+  task_id TEXT REFERENCES task_items(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL DEFAULT 'note' CHECK (kind IN ('note','summary')),
+  mood INTEGER CHECK (mood BETWEEN 1 AND 3),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX task_notes_updated ON task_notes (updated_at);
+CREATE INDEX task_notes_task ON task_notes (task_id);
+`;
+export const SYNCED_TASK_NOTES: [table: string, pk: string][] = [['task_notes', 'id']];
