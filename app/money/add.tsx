@@ -9,7 +9,7 @@ import {
 import { dayKey } from '@/database/db';
 import { KIND_LABEL, addDays, fmtINR, toPaise, type Kind } from '@/features/money/money';
 import { parseBankSms } from '@/features/money/parse';
-import { useQuery } from '@/hooks/useQuery';
+import { reloadAllQueries, useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
 import { Btn, Card, Input, Loading, Press, Row, Screen, Segmented, T } from '@/components/ui';
 import { Tag } from '@/components/nm/tag';
@@ -131,7 +131,7 @@ function Form({ data, p, sms }: { data: Data; p: Params; sms: ReturnType<typeof 
           <T v="small">Saved from your bank SMS</T>
         </Card>
         <Row gap={10}>
-          <Btn kind="secondary" title="Undo" icon="arrow-undo-outline" style={{ flex: 1 }} onPress={async () => { await deleteTxn(saved.id); router.replace('/money'); }} />
+          <Btn kind="secondary" title="Undo" icon="arrow-undo-outline" style={{ flex: 1 }} onPress={async () => { haptic.tap(); await deleteTxn(saved.id); router.replace('/money'); }} />
           <Btn kind="secondary" title="Edit" icon="create-outline" style={{ flex: 1 }} onPress={() => router.replace({ pathname: '/money/add', params: { id: saved.id } })} />
         </Row>
         <Btn title="Done" onPress={() => router.replace('/money')} />
@@ -236,9 +236,9 @@ function Form({ data, p, sms }: { data: Data; p: Params; sms: ReturnType<typeof 
           )}
 
           <Row style={{ justifyContent: 'space-between' }}>
-            <Pressable onPress={() => setDay(addDays(day, -1))} hitSlop={10}><Ionicons name="chevron-back" size={20} color={c.text} /></Pressable>
+            <Pressable onPress={() => { haptic.select(); setDay(addDays(day, -1)); }} hitSlop={12} accessibilityLabel="Day before"><Ionicons name="chevron-back" size={20} color={c.text} /></Pressable>
             <T v="h3">{fmtDay(day)}</T>
-            <Pressable onPress={() => day < dayKey() && setDay(addDays(day, 1))} hitSlop={10}>
+            <Pressable onPress={() => { if (day < dayKey()) { haptic.select(); setDay(addDays(day, 1)); } }} hitSlop={12} disabled={day >= dayKey()} accessibilityLabel="Day after">
               <Ionicons name="chevron-forward" size={20} color={day < dayKey() ? c.text : c.line} />
             </Pressable>
           </Row>
@@ -247,7 +247,7 @@ function Form({ data, p, sms }: { data: Data; p: Params; sms: ReturnType<typeof 
       )}
 
       {data.existing && (
-        <Btn kind="ghost" title="Delete" icon="trash-outline" onPress={() => { removeTxn(data.existing!, () => {}); router.back(); }} />
+        <Btn kind="ghost" title="Delete" icon="trash-outline" onPress={() => { removeTxn(data.existing!, reloadAllQueries); router.back(); }} />
       )}
     </Screen>
   );

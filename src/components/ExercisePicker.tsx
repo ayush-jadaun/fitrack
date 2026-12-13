@@ -31,7 +31,7 @@ export function ExercisePicker({ visible, onClose, onPick }: { visible: boolean;
   const [nCat, setNCat] = useState('Chest');
   const [nEq, setNEq] = useState('Barbell');
 
-  const { items: list, more } = usePagedSearch((limit, offset) => listExercises(q, cat, limit, offset), [q, cat], visible);
+  const { items: list, more, loaded } = usePagedSearch((limit, offset) => listExercises(q, cat, limit, offset), [q, cat], visible);
 
   async function create() {
     if (!nName.trim()) return;
@@ -57,7 +57,7 @@ export function ExercisePicker({ visible, onClose, onPick }: { visible: boolean;
                 {CATEGORIES.map((x) => <Tag key={x} label={x} selected={cat === x} onPress={() => { haptic.select(); setCat(cat === x ? '' : x); }} />)}
               </ScrollView>
             </View>
-            <FlatList data={list} keyExtractor={(e) => e.id} keyboardShouldPersistTaps="handled" style={{ flex: 1 }}
+            <FlatList data={list} keyExtractor={(e) => e.id} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }}
               onEndReached={more} onEndReachedThreshold={0.5} initialNumToRender={15} windowSize={7}
               renderItem={({ item: e }) => (
                 <Press onPress={() => onPick(e)} style={{
@@ -74,11 +74,11 @@ export function ExercisePicker({ visible, onClose, onPick }: { visible: boolean;
                   <Ionicons name="add-circle" size={26} color={c.accent} />
                 </Press>
               )}
-              ListEmptyComponent={
+              ListEmptyComponent={!loaded ? undefined : (
                 <EmptyState variant="compact" icon={<Ionicons name="search-outline" size={28} color={c.muted} />}
                   title="No match" description="Create it as a custom exercise."
                   action={{ label: 'Create custom', onPress: () => { setNName(q); setTab('create'); } }} />
-              } />
+              )} />
           </>
         ) : (
           <View style={{ gap: 12 }}>

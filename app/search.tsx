@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { FlatList, Pressable, SectionList, TextInput, View } from 'react-native';
+import { FlatList, Platform, Pressable, SectionList, TextInput, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { addRecentSearch, clearRecentSearches, recentSearches, searchAll, searchGroup } from '@/database/repositories/search';
@@ -89,12 +89,12 @@ export default function Search() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.surface2, borderRadius: 12, paddingHorizontal: 12, height: 44 }}>
           <Ionicons name="search" size={18} color={c.muted} />
-          <TextInput value={q} onChangeText={(t) => { setQ(t); setOpen(null); }} autoFocus placeholder="Tasks, money, docs, habits, workouts…" placeholderTextColor={c.muted}
+          <TextInput value={q} onChangeText={(t) => { setQ(t); setOpen(null); if (!t.trim()) setGroups(null); }} autoFocus placeholder="Tasks, money, docs, habits, workouts…" placeholderTextColor={c.muted}
             returnKeyType="search" autoCorrect={false} clearButtonMode="while-editing" accessibilityLabel="Search everything"
             onSubmitEditing={() => { if (q.trim()) addRecentSearch(q).then(setRecent).catch(() => {}); }}
             style={{ flex: 1, color: c.text, fontSize: 16, paddingVertical: 0 }} />
         </View>
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close search" style={{ minHeight: 44, justifyContent: 'center' }}>
           <T color={c.accent} style={{ fontWeight: '600' }}>Cancel</T>
         </Pressable>
       </View>
@@ -108,7 +108,7 @@ export default function Search() {
         {recent.length > 0 ? (<>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 }}>
             <T v="small">RECENT</T>
-            <Pressable hitSlop={12} onPress={() => { haptic.tap(); clearRecentSearches(); setRecent([]); }} accessibilityRole="button">
+            <Pressable hitSlop={16} onPress={() => { haptic.tap(); clearRecentSearches(); setRecent([]); }} accessibilityRole="button" accessibilityLabel="Clear recent searches">
               <T v="small" color={c.accent}>Clear</T>
             </Pressable>
           </View>
@@ -134,10 +134,11 @@ export default function Search() {
         keyExtractor={(r) => r.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         onEndReached={more}
         onEndReachedThreshold={0.5}
         ListHeaderComponent={
-          <Pressable onPress={() => setOpen(null)} hitSlop={8} accessibilityRole="button"
+          <Pressable onPress={() => setOpen(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to all results"
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16, paddingVertical: 12 }}>
             <Ionicons name="chevron-back" size={16} color={c.accent} />
             <T v="small" color={c.accent}>{`ALL RESULTS · ${LABEL[open.kind].toUpperCase()} ${open.total}`}</T>
@@ -161,6 +162,7 @@ export default function Search() {
         keyExtractor={(r, i) => `${r.id}:${i}`}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         stickySectionHeadersEnabled={false}
         renderSectionHeader={({ section }) => (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 }}>

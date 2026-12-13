@@ -84,6 +84,11 @@ const plain = parseQuickAdd('Buy milk and eggs', now);
 assert.equal(plain.title, 'Buy milk and eggs');
 assert.equal(plain.due_day, undefined);
 assert.equal(parseQuickAdd('Monthly report review', now).title, 'report review', 'known limitation: keywords are eaten');
+const tom = parseQuickAdd('Call Tom', now);
+assert.equal(tom.title, 'Call Tom', 'a name is not "tomorrow"');
+assert.equal(tom.due_day, undefined);
+assert.equal(parseQuickAdd('Submit tmrw 12pm', now).due_time, '12:00', '12pm is noon');
+assert.equal(parseQuickAdd('Submit tmrw 12am', now).due_time, '00:00', '12am is midnight');
 
 
 // --- several reminders per task ---

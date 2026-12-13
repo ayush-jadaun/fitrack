@@ -8,7 +8,7 @@ import {
 } from '@/database/repositories/tasks';
 import { addDays, firstOccurrence, fromDay, parseQuickAdd, parseReminds, recurLabel, type Priority, type Recur } from '@/features/tasks/logic';
 import { requestNotificationPermission } from '@/services/notifications';
-import { useQuery } from '@/hooks/useQuery';
+import { reloadAllQueries, useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
 import { Btn, Card, Loading, Row, Screen, T } from '@/components/ui';
 import { Alert } from '@/components/Dialog';
@@ -116,9 +116,9 @@ export default function TaskDetail() {
         </Section>
         {f.due_day && (
           <Row style={{ justifyContent: 'space-between' }}>
-            <Pressable hitSlop={10} onPress={() => set({ due_day: addDays(f.due_day!, -1) })}><Ionicons name="chevron-back" size={22} color={c.accent} /></Pressable>
+            <Pressable hitSlop={12} accessibilityLabel="Day before" onPress={() => { haptic.select(); set({ due_day: addDays(f.due_day!, -1) }); }}><Ionicons name="chevron-back" size={22} color={c.accent} /></Pressable>
             <T v="h3">{fromDay(f.due_day).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</T>
-            <Pressable hitSlop={10} onPress={() => set({ due_day: addDays(f.due_day!, 1) })}><Ionicons name="chevron-forward" size={22} color={c.accent} /></Pressable>
+            <Pressable hitSlop={12} accessibilityLabel="Day after" onPress={() => { haptic.select(); set({ due_day: addDays(f.due_day!, 1) }); }}><Ionicons name="chevron-forward" size={22} color={c.accent} /></Pressable>
           </Row>
         )}
         {!more && !f.due_time && !f.recur && (
@@ -156,8 +156,9 @@ export default function TaskDetail() {
               const on = (f.recur as Extract<Recur, { freq: 'weekly' }>).days.includes(i);
               const days = (f.recur as Extract<Recur, { freq: 'weekly' }>).days;
               return (
-                <Pressable key={i} onPress={() => setRecur({ ...(f.recur as Extract<Recur, { freq: 'weekly' }>), days: on ? (days.length > 1 ? days.filter((x) => x !== i) : days) : [...days, i].sort() })}
-                  style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accent : c.surface2 }}>
+                <Pressable key={i} accessibilityLabel={`Repeat on ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i]}`} accessibilityState={{ selected: on }}
+                  onPress={() => setRecur({ ...(f.recur as Extract<Recur, { freq: 'weekly' }>), days: on ? (days.length > 1 ? days.filter((x) => x !== i) : days) : [...days, i].sort() })}
+                  hitSlop={4} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accent : c.surface2 }}>
                   <T v="small" color={on ? c.accentText : c.text}>{d}</T>
                 </Pressable>
               );
@@ -167,9 +168,9 @@ export default function TaskDetail() {
         {f.recur && ['daily', 'weekly', 'monthly'].includes(f.recur.freq) && (
           <Row gap={12}>
             <T v="small">Every</T>
-            <Pressable hitSlop={8} onPress={() => setEvery(every - 1)}><Ionicons name="remove-circle-outline" size={22} color={c.accent} /></Pressable>
+            <Pressable hitSlop={12} accessibilityLabel="Less often" onPress={() => setEvery(every - 1)}><Ionicons name="remove-circle-outline" size={22} color={c.accent} /></Pressable>
             <T v="h3">{`${every}`}</T>
-            <Pressable hitSlop={8} onPress={() => setEvery(every + 1)}><Ionicons name="add-circle-outline" size={22} color={c.accent} /></Pressable>
+            <Pressable hitSlop={12} accessibilityLabel="More often" onPress={() => setEvery(every + 1)}><Ionicons name="add-circle-outline" size={22} color={c.accent} /></Pressable>
           </Row>
         )}
         {f.recur && <T v="small" color={c.accent}>{recurLabel(f.recur)}</T>}
@@ -198,12 +199,12 @@ export default function TaskDetail() {
       {task && <Row gap={10}>
         <View style={{ flex: 1 }}>
           <Button variant="outline" fullWidth onPress={async () => {
-            if (task.done_at) { haptic.tap(); await uncompleteTask(task.id); } else await finishTask(task, () => {});
+            if (task.done_at) { haptic.tap(); await uncompleteTask(task.id); } else await finishTask(task, reloadAllQueries);
             router.back();
           }}>{task.done_at ? 'Mark not done' : f.recur ? 'Done (next one)' : 'Complete'}</Button>
         </View>
         <View style={{ flex: 1 }}>
-          <Button variant="ghost" fullWidth color={c.danger} onPress={() => { removeTask(task, () => {}); router.back(); }}>Delete</Button>
+          <Button variant="ghost" fullWidth color={c.danger} onPress={() => { removeTask(task, reloadAllQueries); router.back(); }}>Delete</Button>
         </View>
       </Row>}
     </Screen>

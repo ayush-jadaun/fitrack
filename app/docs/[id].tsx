@@ -30,7 +30,7 @@ export default function DocView() {
     <Stack.Screen options={{
       title: data.title,
       headerRight: () => (
-        <Pressable onPress={() => shareDoc(data)} hitSlop={12} accessibilityLabel="Share">
+        <Pressable onPress={() => shareDoc(data)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Share">
           <Ionicons name="share-outline" size={22} color={c.text} />
         </Pressable>
       ),

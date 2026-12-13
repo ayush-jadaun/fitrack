@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Dimensions, View } from 'react-native';
 import { Stack } from 'expo-router';
 import {
   deleteBill, ignoreSubscription, listAccounts, listBills, payBill, saveBill, subscriptionCandidates, trackSubscription, type BillRow,
@@ -35,6 +35,7 @@ export default function Bills() {
   });
   const [edit, setEdit] = useState<Edit | null>(null);
   const [gone, setGone] = useState<Set<string>>(() => new Set()); // optimistic: hidden before the write lands
+  const [allSubs, setAllSubs] = useState(false);
   if (!data) return <Loading />;
   const monthly = data.bills.reduce((a, b) => a + monthlyCost(b.amount_paise, b.freq), 0);
   const after = async () => { reload(); await rescheduleNotifications(); };
@@ -90,7 +91,7 @@ export default function Bills() {
       {subs.length > 0 && (
         <Card accent style={{ gap: 10 }}>
           <T v="small">LOOKS LIKE A SUBSCRIPTION</T>
-          {subs.map((s) => (
+          {(allSubs ? subs : subs.slice(0, 3)).map((s) => (
             <View key={s.key} style={{ gap: 8 }}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <View style={{ flex: 1 }}>
@@ -104,6 +105,7 @@ export default function Bills() {
               </Row>
             </View>
           ))}
+          {subs.length > 3 && !allSubs && <Btn small kind="ghost" title={`Show all ${subs.length}`} onPress={() => { haptic.select(); setAllSubs(true); }} />}
         </Card>
       )}
       {data.bills.length === 0 && (
@@ -125,7 +127,7 @@ export default function Bills() {
         </Card>
       ))}
 
-      <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit' : 'New bill'}>
+      <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit bill' : 'New bill'} height={Math.round(Dimensions.get('window').height * 0.75)} scrollable>
         {edit && (
           <Card style={{ gap: 12 }}>
             <Row gap={6}>{(['subscription', 'bill', 'emi'] as const).map((k) => <Tag key={k} label={k === 'emi' ? 'EMI' : k[0].toUpperCase() + k.slice(1)} selected={edit.kind === k} onPress={() => setEdit({ ...edit, kind: k })} />)}</Row>

@@ -14,7 +14,8 @@ import Animated, { ZoomIn } from 'react-native-reanimated';
 import { latestValue } from '@/database/repositories/body';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Bar, Card, Icon, Press, Row, Screen, T, Loading, Info } from '@/components/ui';
+import { Bar, Card, Icon, Press, Row, T, Loading, Info } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
 import { Button } from '@/components/nm/button';
 import { Input } from '@/components/nm/input';
 import { Textarea } from '@/components/nm/textarea';
@@ -261,6 +262,9 @@ export default function ActiveWorkout() {
         <Row gap={6}>
           <Button variant="outline" size="sm" onPress={() => { haptic.select(); startRest(restLeft + 15, true); }}>+15s</Button>
           <Button variant="ghost" size="sm" onPress={() => { haptic.tap(); endRest(); }}>Skip</Button>
+          {/* finishing shouldn't need a Skip first */}
+          <Button variant="ghost" size="sm" iconOnly accessibilityLabel={past ? 'Save workout' : 'Finish workout'} onPress={finish}
+            iconLeft={<Icon name={past ? 'checkmark' : 'flag'} size={18} color={c.accent} />} />
         </Row>
       </Row>
       <Bar value={restLeft} max={restTotal || 1} />
@@ -275,7 +279,7 @@ export default function ActiveWorkout() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Screen footer={footer} sticky={
+      <FormScreen footer={footer} sticky={
         <Row style={{ justifyContent: 'space-between' }}>
           {past ? (
             <View style={{ flex: 1 }}>
@@ -304,7 +308,7 @@ export default function ActiveWorkout() {
         )}
         <Textarea label="Notes" placeholder="How did it feel? Anything to change next time?" minRows={2} maxRows={6}
           value={w.notes ?? ''} onChangeText={(notes) => setW({ ...w, notes })} onEndEditing={() => setWorkoutMeta(w.id, { notes: w.notes ?? '' })} />
-      </Screen>
+      </FormScreen>
 
       <ActionSheet isOpen={menu} onClose={() => setMenu(false)} title={w.name} actions={[
         { label: 'Add exercise', icon: <Icon name="add-circle-outline" size={18} />, onPress: () => { setMenu(false); setPicker(true); } },

@@ -60,7 +60,10 @@ export default function WorkoutTab() {
           </Row>
           <T v="h1">{todays.length ? todays.map((p) => p.name).join(' + ') : data?.plan.length ? 'Rest day' : 'Free training'}</T>
           {todays.length > 0 && <T v="muted">{todays.reduce((s, p) => s + p.count, 0)} exercises · sets pre-filled from last time</T>}
-          <Btn title={todays.length ? 'Start workout' : 'Start empty workout'} icon="play" onPress={() => start(todays.map((p) => p.routine_id))} style={{ paddingVertical: 16 }} />
+          {/* the big CTA only when today is a training day still to do; rest day / already trained: a quiet option */}
+          {todays.length > 0 && !doneToday
+            ? <Btn title="Start workout" icon="play" onPress={() => start(todays.map((p) => p.routine_id))} />
+            : <Btn small kind="secondary" icon="play" title={todays.length ? 'Train again' : 'Start empty workout'} onPress={() => start(todays.map((p) => p.routine_id))} />}
         </Card>
       )}
 
@@ -71,7 +74,7 @@ export default function WorkoutTab() {
             const day = data?.plan.filter((p) => p.dow === dow) ?? [];
             const isToday = dow === today;
             return (
-              <Pressable key={dow} onPress={() => { haptic.select(); setEditDay(dow); }} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+              <Pressable key={dow} onPress={() => { haptic.select(); setEditDay(dow); }} accessibilityLabel={`${DAY_NAMES[dow]}: ${day.length ? day.map((p) => p.name).join(' + ') : 'rest'}. Tap to change`} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
                 <T v="small" color={isToday ? c.accent : c.muted}>{DAY_NAMES[dow].slice(0, 3)}</T>
                 <View style={{
                   width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
@@ -86,7 +89,7 @@ export default function WorkoutTab() {
         </Row>
         <Row style={{ justifyContent: 'space-between' }}>
           <T v="small">Tap a day to assign routines.</T>
-          <Pressable onPress={() => router.push('/workout/plan')} hitSlop={8}><T v="small" color={c.accent} style={{ fontWeight: '700' }}>Plan my week ›</T></Pressable>
+          <Pressable onPress={() => router.push('/workout/plan')} hitSlop={12} accessibilityRole="link"><T v="small" color={c.accent} style={{ fontWeight: '700' }}>Plan my week ›</T></Pressable>
         </Row>
       </CardSection>
 
@@ -139,7 +142,7 @@ export default function WorkoutTab() {
 
       <Row style={{ justifyContent: 'space-between' }}>
         <T v="h3">History</T>
-        {(data?.history.length ?? 0) > 3 && <Pressable onPress={() => router.push('/workout/history')} hitSlop={8}><T v="small" color={c.accent}>See all ›</T></Pressable>}
+        {(data?.history.length ?? 0) > 3 && <Pressable onPress={() => router.push('/workout/history')} hitSlop={12} accessibilityRole="link"><T v="small" color={c.accent}>See all ›</T></Pressable>}
       </Row>
       {data?.history.length === 0 && <Card><T v="muted">Finished workouts appear here.</T></Card>}
       {data?.history.slice(0, 3).map((w) => <WorkoutRow key={w.id} w={w} kg={data.kg} />)}

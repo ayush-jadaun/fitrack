@@ -43,7 +43,11 @@ export default function Plan() {
   };
 
   return (
-    <Screen>
+    <Screen footer={
+      <View style={{ flex: 1 }}>
+        <Button size="lg" fullWidth loading={busy} onPress={apply} iconLeft={<Ionicons name="calendar" size={18} color={c.accentText} />}>Use this plan</Button>
+      </View>
+    }>
       <Row style={{ justifyContent: 'space-between' }}>
         <View>
           <T v="h2">Push · Pull · Legs</T>
@@ -57,7 +61,7 @@ export default function Plan() {
           const t = PPL_WEEK[d], on = d === dow;
           const col = t ? typeColor[t] : c.muted;
           return (
-            <Pressable key={d} onPress={() => { haptic.tap(); setDow(d); }} style={{
+            <Pressable key={d} onPress={() => { haptic.select(); setDow(d); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${SHORT[d]}: ${t ?? 'rest'}`} style={{
               flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 12,
               backgroundColor: on ? `${col}26` : 'transparent', borderWidth: 1.5, borderColor: on ? col : c.line,
             }}>
@@ -104,8 +108,6 @@ export default function Plan() {
           ))}
         </Row>
       </Card>
-
-      <Button size="lg" fullWidth loading={busy} onPress={apply} iconLeft={<Ionicons name="calendar" size={18} color={c.accentText} />}>Use this plan</Button>
     </Screen>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
@@ -43,7 +43,9 @@ export default function WorkoutDone() {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 40, paddingBottom: insets.bottom + 16, paddingHorizontal: 20, gap: 20 }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {/* scrolls: many PRs + goals used to push Done off the screen */}
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 40, paddingBottom: 16, paddingHorizontal: 20, gap: 20 }}>
       <View style={{ alignItems: 'center', gap: 10 }}>
         <Animated.View entering={ZoomIn.springify().damping(10)}
           style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: `${c.accent}22`, alignItems: 'center', justifyContent: 'center' }}>
@@ -97,7 +99,7 @@ export default function WorkoutDone() {
         </Animated.View>
       )}
 
-      <Animated.View entering={FadeInDown.delay(450)} style={{ flex: 1 }}>
+      <Animated.View entering={FadeInDown.delay(450)}>
         <Card style={{ gap: 10 }}>
           <T v="small">BEST SET PER EXERCISE</T>
           {w.exercises.slice(0, 6).map((ex) => {
@@ -112,8 +114,9 @@ export default function WorkoutDone() {
           {w.exercises.length > 6 && <T v="small">{`+${w.exercises.length - 6} more`}</T>}
         </Card>
       </Animated.View>
+      </ScrollView>
 
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 8, paddingHorizontal: 20, paddingTop: 8, paddingBottom: insets.bottom + 16 }}>
         <Button size="lg" fullWidth onPress={() => router.replace('/workout')}>Done</Button>
         <Button variant="ghost" fullWidth onPress={() => router.replace(`/workout/${w.id}`)}>Session review & details</Button>
       </View>

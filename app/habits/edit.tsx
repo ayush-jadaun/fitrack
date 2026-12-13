@@ -23,6 +23,7 @@ const KINDS: { k: HabitKind; label: string; hint: string }[] = [
   { k: 'weekly', label: 'X times a week', hint: 'Any days, e.g. Run 3× a week.' },
 ];
 const WEEKDAYS = [['1', 'M'], ['2', 'T'], ['3', 'W'], ['4', 'T'], ['5', 'F'], ['6', 'S'], ['0', 'S']] as const;
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** Create or edit a habit: type, target, schedule, icon, colour, reminder. */
 export default function EditHabit() {
@@ -107,7 +108,7 @@ export default function EditHabit() {
               {WEEKDAYS.map(([d, l]) => {
                 const on = days.includes(d);
                 return (
-                  <Pressable key={d} onPress={() => toggleDay(d)} style={{ flex: 1, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
+                  <Pressable key={d} onPress={() => toggleDay(d)} accessibilityLabel={DAY_NAMES[Number(d)]} accessibilityState={{ selected: on }} style={{ flex: 1, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
                     backgroundColor: on ? `${c.accent}26` : 'transparent', borderWidth: 1.5, borderColor: on ? c.accent : c.line }}>
                     <T v="small" color={on ? c.accent : c.muted} style={{ fontWeight: '700' }}>{l}</T>
                   </Pressable>

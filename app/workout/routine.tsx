@@ -7,7 +7,9 @@ import { deleteRoutine, getActiveWorkout, getRoutine, routineExercises, routineS
 import { useSettings } from '@/hooks/useSettings';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { useColors } from '@/components/theme';
-import { Info, Row, Screen, T } from '@/components/ui';
+import { Info, Row, T } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
+import { haptic } from '@/components/motion';
 import { Button } from '@/components/nm/button';
 import { Card, CardContent, CardHeader } from '@/components/nm/card';
 import { Input } from '@/components/nm/input';
@@ -50,7 +52,7 @@ export default function RoutineEditor() {
   const setRow = (i: number, k: number, p: Partial<SetLine>) => set(i, { sets: items[i].sets.map((x, j) => (j === k ? { ...x, ...p } : x)) });
 
   async function save(andStart = false) {
-    if (!name.trim()) return Alert.alert('Name your routine', 'e.g. Chest, Legs, Push Day');
+    if (!name.trim()) return haptic.error(), Alert.alert('Name your routine', 'e.g. Chest, Legs, Push Day');
     if (andStart && (await getActiveWorkout())) return Alert.alert('Workout in progress', 'Finish your current workout first.');
     setSaving(true);
     try {
@@ -62,6 +64,7 @@ export default function RoutineEditor() {
           rest_s: Math.max(0, Math.round(num(x.rest_s) ?? 90)),
         })),
       });
+      haptic.success();
       if (andStart) { await startWorkout(rid); router.replace('/workout/active'); } else router.back();
     } finally { setSaving(false); }
   }
@@ -70,7 +73,13 @@ export default function RoutineEditor() {
   const icon = (n: keyof typeof Ionicons.glyphMap, color = c.muted) => <Ionicons name={n} size={18} color={color} />;
 
   return (
-    <Screen>
+    <FormScreen footer={
+      <View style={{ flex: 1 }}>
+        <Button size="lg" fullWidth loading={saving} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />} onPress={() => save()}>
+          {items.length ? `Save routine · ${items.length} exercise${items.length === 1 ? '' : 's'}` : 'Save routine'}
+        </Button>
+      </View>
+    }>
       <Card variant="outline">
         <CardContent style={{ gap: 12 }}>
           <Input label="Routine name" value={name} onChangeText={setName} placeholder="e.g. Chest, Legs, Push Day" clearable onClear={() => setName('')} />
@@ -134,7 +143,6 @@ export default function RoutineEditor() {
         </>
       )}
 
-      <Button size="lg" fullWidth loading={saving} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />} onPress={() => save()}>Save routine</Button>
       {id && (
         <Button variant="outline" size="lg" fullWidth onPress={() => save(true)} iconLeft={icon('play', c.text)}>Start this routine now</Button>
       )}
@@ -147,6 +155,6 @@ export default function RoutineEditor() {
         setPicker(false);
         setItems([...items, { exercise_id: e.id, name: e.name, category: e.category, rest_s: '90', sets: [{ w: '', r: '10' }, { w: '', r: '10' }, { w: '', r: '10' }] }]);
       }} />
-    </Screen>
+    </FormScreen>
   );
 }

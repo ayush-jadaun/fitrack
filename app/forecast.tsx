@@ -7,6 +7,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
 import { Btn, Card, Icon, Row, Screen, Segmented, T, Loading } from '@/components/ui';
 import { round, weightOut } from '@/utils/units';
+import { haptic } from '@/components/motion';
 
 export default function Forecast() {
   const c = useColors();
@@ -40,11 +41,11 @@ export default function Forecast() {
 
   return (
     <Screen>
-      <Segmented value={scenario} onChange={setScenario} options={[{ key: 'now', label: 'If I keep going like this' }, { key: 'plan', label: 'If I hit my targets' }]} />
+      <Segmented value={scenario} onChange={(k) => { haptic.select(); setScenario(k); }} options={[{ key: 'now', label: 'Current pace' }, { key: 'plan', label: 'Hit my targets' }]} />
       {scenario === 'now' && !enough && (
         <Card><T v="muted">Log food for at least 5 full days to see your real-data forecast ({data.loggedDays} so far). Showing your target plan instead.</T></Card>
       )}
-      <Segmented value={`${h}`} onChange={(v) => setH(Number(v))} options={[{ key: '0', label: '4 weeks' }, { key: '1', label: '8 weeks' }, { key: '2', label: '12 weeks' }]} />
+      <Segmented value={`${h}`} onChange={(v) => { haptic.select(); setH(Number(v)); }} options={[{ key: '0', label: '4 weeks' }, { key: '1', label: '8 weeks' }, { key: '2', label: '12 weeks' }]} />
 
       <Row style={{ alignItems: 'stretch' }}>
         <Big label="Fat" value={kg(f.fatKg)} color={f.fatKg <= 0 ? c.good : c.carbs} icon="flame" />

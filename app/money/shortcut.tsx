@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useColors } from '@/components/theme';
-import { Card, CardSection, Screen, T } from '@/components/ui';
+import { CardSection, Info, Screen, T } from '@/components/ui';
 
 const SMS_URL = 'kaizen://money/add?auto=1&sms=';
 const QUICK_URL = 'kaizen://money/add?amount=';
@@ -27,7 +27,10 @@ function Code({ text }: { text: string }) {
 export default function ShortcutSetup() {
   return (
     <Screen>
-      <Stack.Screen options={{ title: 'Auto-log from bank SMS' }} />
+      <Stack.Screen options={{
+        title: 'Auto-log from bank SMS',
+        headerRight: () => <Info size={22} title="What happens" text={'When a bank SMS arrives, Kaizen opens, reads the amount and merchant, saves it to the right category (it remembers what you picked for that merchant before) and shows Undo / Edit.\n\nOTPs, payment requests and due-date reminders are ignored.'} />,
+      }} />
       <T v="muted">iPhone doesn’t let apps read your messages, but the Shortcuts app can pass each bank SMS to Kaizen. One-time setup, about 3 minutes.</T>
       <CardSection title="Bank SMS → Kaizen" icon="flash-outline">
         <Step n={1}>Open Shortcuts → Automation → + → Message.</Step>
@@ -38,11 +41,7 @@ export default function ShortcutSetup() {
         <Code text={`${SMS_URL}[URL Encoded Text]`} />
         <Step n={6}>Add action “Open URLs” with that Text. Done.</Step>
       </CardSection>
-      <Card style={{ gap: 6 }}>
-        <T v="h3">What happens</T>
-        <T v="small">When a bank SMS arrives, Kaizen opens, reads the amount and merchant, saves it to the right category (it remembers what you picked for that merchant before) and shows Undo / Edit. OTPs, payment requests and due-date reminders are ignored.</T>
-        <T v="small">Put the last 4 digits of your account in the account’s name (e.g. “HDFC 1234”) so the SMS lands in the right account.</T>
-      </Card>
+      <T v="small">Tip: put the last 4 digits of your account in the account’s name (e.g. “HDFC 1234”) so the SMS lands in the right account.</T>
       <CardSection title="Bonus: Back Tap quick add" icon="hand-left-outline">
         <T v="small">Shortcut with “Ask for Number” → Text below + the number → “Open URLs”. Then Settings → Accessibility → Touch → Back Tap → Double Tap → your shortcut.</T>
         <Code text={`${QUICK_URL}[Provided Input]`} />

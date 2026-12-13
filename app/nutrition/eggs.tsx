@@ -4,7 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { type Food, type Meal, getFood, logFood, macrosFor } from '@/database/repositories/nutrition';
 import { useColors } from '@/components/theme';
-import { Btn, Card, Press, Row, Screen, T } from '@/components/ui';
+import { Btn, Card, Press, Row, T } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
 import { haptic } from '@/components/motion';
 
 // whole egg ~50 g, white of a large egg ~33 g (USDA)
@@ -35,11 +36,12 @@ export default function Eggs() {
   async function log() {
     if (!meal || !day) return;
     for (const k of KINDS) if (n[k.key] > 0) await logFood(k.id, meal, n[k.key] * k.g, day);
+    haptic.success();
     router.dismissTo('/nutrition');
   }
 
   return (
-    <Screen footer={meal && day ? (
+    <FormScreen footer={meal && day ? (
       <View style={{ flex: 1 }}>
         <Btn title={`Add ${n.whole + n.white} egg${n.whole + n.white === 1 ? '' : 's'} · ${Math.round(tot.kcal)} kcal`} icon="checkmark" disabled={n.whole + n.white === 0} onPress={log} />
       </View>
@@ -71,6 +73,6 @@ export default function Eggs() {
           <View><T v="h2" color={c.fat}>{tot.fat.toFixed(1)} g</T><T v="small">{`fat · ${tot.sat.toFixed(1)} sat`}</T></View>
         </Row>
       </Card>
-    </Screen>
+    </FormScreen>
   );
 }

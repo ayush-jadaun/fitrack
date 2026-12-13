@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { dayKey } from '@/database/db';
@@ -7,29 +7,35 @@ import { PROJECT_COLORS, boardTasks, doneTasks, listProjects, openTasks, savePro
 import { dueLabel, groupToday, groupUpcoming } from '@/features/tasks/logic';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
-import { Card, Info, Loading, Row, Screen, Segmented, T } from '@/components/ui';
+import { Btn, Card, Info, Loading, Press, Row, Screen, Segmented, T } from '@/components/ui';
 import { haptic } from '@/components/motion';
 import { TaskRow, useTaskActions } from '@/components/tasks/TaskRow';
 import { QuickAddTask } from '@/components/tasks/QuickAddTask';
 import { LayoutToggle, TaskBoard, useTaskLayout } from '@/components/tasks/TaskBoard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Illustration } from '@/components/art/Illustration';
 
 type View_ = 'today' | 'upcoming' | 'projects' | 'done';
+const DONE_PAGE = 30;
+const OVERDUE_CAP = 5;
 
 /** Tasks: answer first (what's left today), natural-language quick add, then Today / Upcoming / Lists / Done. Hold a task for actions. */
 export default function TasksTab() {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const [view, setView] = useState<View_>('today');
+  const [doneLimit, setDoneLimit] = useState(DONE_PAGE);
+  const [allOverdue, setAllOverdue] = useState(false);
   const l = useTaskLayout('tab');
   const board = l.layout === 'board';
   const { data, reload } = useQuery(async () => {
     const [open, projects, done] = await Promise.all([
-      board ? boardTasks() : openTasks(), listProjects(), view === 'done' && !board ? doneTasks() : Promise.resolve([]),
+      board ? boardTasks() : openTasks(), listProjects(), view === 'done' && !board ? doneTasks(doneLimit) : Promise.resolve([]),
     ]);
     return { open: board ? open.filter((t) => !t.done_at) : open, all: open, projects, done };
-  }, [view, board]);
+  }, [view, board, doneLimit]);
   const actions = useTaskActions(reload);
   const today = dayKey();
   const groups = useMemo(() => data && ({
@@ -52,13 +58,18 @@ export default function TasksTab() {
 
   if (board) {
     return (
-      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: 16, paddingBottom: insets.bottom + 60, gap: 12 }}>
-        <View style={{ paddingHorizontal: 16, gap: 12 }}>
-          {answer}
-          <LayoutToggle l={l} />
+      // the "Add to…" box sits at the bottom of each column: lift the board above the keyboard
+      // (KAV owns paddingBottom, so the layout padding lives on the inner View; the offset nets out header and tab bar)
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight - insets.bottom - 60}
+        style={{ flex: 1, backgroundColor: c.bg }}>
+        <View style={{ flex: 1, paddingTop: 16, paddingBottom: insets.bottom + 60, gap: 12 }}>
+          <View style={{ paddingHorizontal: 16, gap: 12 }}>
+            {answer}
+            <LayoutToggle l={l} />
+          </View>
+          <TaskBoard tasks={data.all} by={l.group} projects={data.projects} onChange={reload} />
         </View>
-        <TaskBoard tasks={data.all} by={l.group} projects={data.projects} onChange={reload} />
-      </View>
+      </KeyboardAvoidingView>
     );
   }
 
@@ -91,7 +102,10 @@ export default function TasksTab() {
             {overdue.length > 0 && (
               <Card style={{ gap: 2 }}>
                 <T v="small" color={c.danger}>{`OVERDUE · ${overdue.length}`}</T>
-                {overdue.map((t) => row(t))}
+                {(allOverdue ? overdue : overdue.slice(0, OVERDUE_CAP)).map((t) => row(t))}
+                {!allOverdue && overdue.length > OVERDUE_CAP && (
+                  <Btn small kind="ghost" title={`Show all ${overdue.length}`} onPress={() => { haptic.select(); setAllOverdue(true); }} />
+                )}
               </Card>
             )}
             {due.length > 0 && (
@@ -119,6 +133,9 @@ export default function TasksTab() {
         <Card style={{ gap: 2 }}>
           {data.done.map((t) => row(t))}
           {data.done.length === 0 && <T v="muted">Completed tasks show up here.</T>}
+          {data.done.length === doneLimit && (
+            <Btn small kind="ghost" title="Show more" onPress={() => { haptic.select(); setDoneLimit(doneLimit + DONE_PAGE); }} />
+          )}
         </Card>
       )}
       {actions.sheet}
@@ -137,12 +154,13 @@ function Projects({ projects, inbox, onChange }: { projects: Awaited<ReturnType<
     onChange();
   };
   const row = (key: string, label: string, color: string, count: number, id: string) => (
-    <Pressable key={key} onPress={() => router.push({ pathname: '/tasks/project', params: { id } })}>
-      <Row style={{ justifyContent: 'space-between', paddingVertical: 10 }}>
-        <Row gap={10}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: color }} /><T>{label}</T></Row>
-        <Row gap={6}><T v="small">{count ? `${count}` : ''}</T><Ionicons name="chevron-forward" size={16} color={c.muted} /></Row>
-      </Row>
-    </Pressable>
+    <Press key={key} scaleTo={0.98} accessibilityLabel={`${label}${count ? `, ${count} open` : ''}`} onPress={() => router.push({ pathname: '/tasks/project', params: { id } })}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }}>
+      <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: color }} />
+      <T style={{ flex: 1 }} numberOfLines={1}>{label}</T>
+      {count ? <T v="small">{`${count}`}</T> : null}
+      <Ionicons name="chevron-forward" size={16} color={c.muted} />
+    </Press>
   );
   return (
     <Card style={{ gap: 0 }}>
@@ -151,7 +169,7 @@ function Projects({ projects, inbox, onChange }: { projects: Awaited<ReturnType<
       <Row gap={8} style={{ marginTop: 6 }}>
         <TextInput value={name} onChangeText={setName} onSubmitEditing={add} placeholder="New list (College, Personal, Shopping…)" placeholderTextColor={c.muted}
           style={{ flex: 1, color: c.text, fontSize: 15, paddingVertical: 10, borderBottomWidth: 1, borderColor: c.line }} />
-        <Pressable onPress={add} hitSlop={8} accessibilityLabel="Add list"><Ionicons name="add-circle" size={28} color={name.trim() ? c.accent : c.muted} /></Pressable>
+        <Pressable onPress={add} disabled={!name.trim()} hitSlop={8} accessibilityLabel="Add list"><Ionicons name="add-circle" size={28} color={name.trim() ? c.accent : c.muted} /></Pressable>
       </Row>
     </Card>
   );

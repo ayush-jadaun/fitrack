@@ -44,7 +44,11 @@ export default function Goals() {
   };
 
   return (
-    <Screen>
+    <Screen footer={ladders.length ? (
+      <View style={{ flex: 1 }}>
+        <Button size="lg" fullWidth onPress={() => setPicker(true)} iconLeft={<Ionicons name="add" size={20} color={c.accentText} />}>Add a goal</Button>
+      </View>
+    ) : undefined}>
       {ladders.length === 0 ? (
         <EmptyState icon={<Ionicons name="flag-outline" size={36} color={c.accent} />} title="No goals yet"
           description="Pick an exercise and set steps to reach, e.g. Chest Press 30 kg, then 50, then 70."
@@ -97,7 +101,6 @@ export default function Goals() {
               </Card>
             );
           })}
-          <Button size="lg" fullWidth onPress={() => setPicker(true)} iconLeft={<Ionicons name="add" size={20} color={c.accentText} />}>Add a goal</Button>
         </>
       )}
 

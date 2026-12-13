@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
@@ -6,17 +7,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { addDoc, deleteDocUndoable, listDocs, renameDoc, togglePin, type Doc } from '@/database/repositories/docs';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
-import { Btn, Card, Item, Loading, Screen, T } from '@/components/ui';
+import { Btn, Card, Input, Item, Loading, Screen, T } from '@/components/ui';
 import { Alert } from '@/components/Dialog';
 import { haptic } from '@/components/motion';
 import { toast } from '@/components/undo';
 
 const ICON = { image: 'image-outline', pdf: 'document-text-outline', file: 'document-outline' } as const;
+const TOP = 5; // pinned + newest; the rest behind "Show all"
 
 /** Documents you need now and then: academic calendar, timetables, receipts. Kept on this phone. */
 export default function Docs() {
   const c = useColors();
   const { data, reload } = useQuery(listDocs);
+  const [all, setAll] = useState(false);
+  const [q, setQ] = useState('');
 
   const save = (uri: string, name: string, mime?: string | null) =>
     Alert.prompt('Name it', `e.g. "Academic calendar". Leave empty to use "${name}".`, async (title) => {
@@ -50,16 +54,23 @@ export default function Docs() {
   ]);
 
   if (!data) return <Loading />;
+  const needle = q.trim().toLowerCase();
+  const shown = !all ? data.slice(0, TOP) : needle ? data.filter((d) => d.title.toLowerCase().includes(needle)) : data;
   return (
     <Screen footer={data.length ? <Btn title="Add document" icon="add" onPress={add} style={{ flex: 1 }} /> : undefined}>
       <Stack.Screen options={{ title: 'Documents' }} />
+      {all && <Input placeholder={`Search ${data.length} documents`} value={q} onChangeText={setQ} autoCorrect={false} clearButtonMode="while-editing" />}
       {data.length ? (
         <Card style={{ paddingVertical: 4 }}>
-          {data.map((d) => (
+          {shown.map((d) => (
             <Item key={d.id} icon={d.pinned ? 'pin' : ICON[d.kind]} iconColor={d.pinned ? c.accent : undefined} title={d.title}
               sub={`${d.kind === 'image' ? 'Image' : d.kind === 'pdf' ? 'PDF' : 'File'} · ${new Date(d.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`}
               onPress={() => router.push({ pathname: '/docs/[id]', params: { id: d.id } })} onLongPress={() => manage(d)} />
           ))}
+          {!all && data.length > TOP && (
+            <Item title={`Show all ${data.length}`} icon="albums-outline" onPress={() => setAll(true)} />
+          )}
+          {all && needle && !shown.length && <T v="muted" style={{ paddingVertical: 12 }}>{`Nothing called “${q.trim()}”.`}</T>}
         </Card>
       ) : (
         <View style={{ alignItems: 'center', gap: 10, paddingVertical: 48 }}>

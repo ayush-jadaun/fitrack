@@ -239,14 +239,14 @@ export const deleteWorkout = (id: string) => db.runAsync('DELETE FROM workouts W
 
 // ---------- history & analytics ----------
 export type WorkoutSummary = Workout & { volume: number; sets: number; exercises: number };
-export const listWorkouts = (limit = 100, from = 0, to = 8.64e15) =>
+export const listWorkouts = (limit = 100, from = 0, to = 8.64e15, offset = 0) =>
   db.getAllAsync<WorkoutSummary>(
     `SELECT w.*, COALESCE(SUM(CASE WHEN ws.set_type != 'warmup' THEN ws.weight_kg * ws.reps END), 0) AS volume,
             COUNT(ws.id) AS sets, COUNT(DISTINCT we.id) AS exercises
      FROM workouts w LEFT JOIN workout_exercises we ON we.workout_id = w.id LEFT JOIN workout_sets ws ON ws.workout_exercise_id = we.id AND ws.completed = 1
      WHERE w.status = 'completed' AND w.start_time >= ? AND w.start_time < ?
-     GROUP BY w.id ORDER BY w.start_time DESC LIMIT ?`,
-    from, to, limit,
+     GROUP BY w.id ORDER BY w.start_time DESC LIMIT ? OFFSET ?`,
+    from, to, limit, offset,
   );
 
 export type SetRow = { workout_id: string; start_time: number; weight_kg: number; reps: number; set_type: SetType };

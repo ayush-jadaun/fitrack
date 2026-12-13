@@ -190,8 +190,9 @@ export function parseQuickAdd(input: string, now: Date): Parsed {
   if (!out.due_time) take(/\s(?:at\s+)?(noon|midnight)(?=\s)/i, (m) => { out.due_time = m[1].toLowerCase() === 'noon' ? '12:00' : '00:00'; });
 
   // date
-  take(/\s(today|tod|tonight)(?=\s)/i, () => { out.due_day = today; });
-  if (!out.due_day) take(/\s(tomorrow|tmrw|tmr|tom)(?=\s)/i, () => { out.due_day = addDays(today, 1); });
+  // no "tom" / "tod": they're names ("Call Tom") far more often than abbreviations
+  take(/\s(today|tonight)(?=\s)/i, () => { out.due_day = today; });
+  if (!out.due_day) take(/\s(tomorrow|tmrw|tmr)(?=\s)/i, () => { out.due_day = addDays(today, 1); });
   if (!out.due_day) take(/\sin\s+(\d+)\s+(day|week|month)s?(?=\s)/i, (m) => {
     const n = Number(m[1]), u = m[2].toLowerCase();
     out.due_day = u === 'day' ? addDays(today, n) : u === 'week' ? addDays(today, 7 * n) : monthDay(now.getFullYear(), now.getMonth() + n, now.getDate());

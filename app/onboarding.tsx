@@ -49,10 +49,37 @@ function SmallNumber({ label, value, onChange, unit, placeholder, ok, onUnit }: 
       <T v="small">{label.toUpperCase()}</T>
       <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder={placeholder} placeholderTextColor={c.border}
         style={{ color: c.text, fontSize: 28, fontWeight: '800', textAlign: 'center', minWidth: 60, padding: 0, fontVariant: ['tabular-nums'] }} />
-      <Pressable onPress={onUnit} disabled={!onUnit} hitSlop={8}>
+      <Pressable onPress={onUnit} disabled={!onUnit} hitSlop={14} accessibilityRole={onUnit ? 'button' : undefined} accessibilityLabel={onUnit ? `Switch ${label.toLowerCase()} unit, now ${unit}` : undefined}>
         <T v="small" color={onUnit ? c.accent : c.muted}>{unit}{onUnit ? ' ⇄' : ''}</T>
       </Pressable>
     </Card>
+  );
+}
+
+/** Tappable target card: shows the value, tap to type your own. */
+function Target({ label, unit, rec, color, value, custom, editing, onEdit, onCommit }: {
+  label: string; unit: string; rec: number; color?: string; value: number; custom: boolean; editing: boolean; onEdit: () => void; onCommit: (text: string) => void;
+}) {
+  const c = useColors();
+  return (
+    <Card onPress={onEdit} style={{ flex: 1, minWidth: 96, padding: 14, gap: 2 }}>
+      <T v="small">{label.toUpperCase()}</T>
+      {editing ? (
+        <TextInput autoFocus keyboardType="decimal-pad" defaultValue={`${value}`} onEndEditing={(e) => onCommit(e.nativeEvent.text)}
+          style={{ color: color ?? c.text, fontSize: 22, fontWeight: '800', padding: 0 }} />
+      ) : <T v="h2" color={color}>{Math.round(value).toLocaleString()}<T v="small"> {unit}</T></T>}
+      <T v="small" color={custom ? c.warn : c.muted}>{custom ? `yours · rec. ${rec}` : 'tap to edit'}</T>
+    </Card>
+  );
+}
+
+/** Step question: big title, optional one-line explanation. */
+function Q({ title, sub }: { title: string; sub?: string }) {
+  return (
+    <View style={{ gap: 6, marginBottom: 8 }}>
+      <T v="h1">{title}</T>
+      {sub ? <T v="muted">{sub}</T> : null}
+    </View>
   );
 }
 
@@ -134,27 +161,9 @@ export default function Onboarding() {
     router.replace('/');
   }
 
-  /** Tappable target card: shows the value, tap to type your own. */
-  const Target = ({ k, label, unit, rec, color }: { k: string; label: string; unit: string; rec: number; color?: string }) => {
-    const v = val(k, rec);
-    const custom = edit[k] != null && num(edit[k]) !== rec;
-    return (
-      <Card onPress={() => setEditing(k)} style={{ flex: 1, minWidth: 96, padding: 14, gap: 2 }}>
-        <T v="small">{label.toUpperCase()}</T>
-        {editing === k ? (
-          <TextInput autoFocus keyboardType="decimal-pad" defaultValue={`${v}`} onEndEditing={(e) => { setEdit({ ...edit, [k]: e.nativeEvent.text }); setEditing(null); }}
-            style={{ color: color ?? c.text, fontSize: 22, fontWeight: '800', padding: 0 }} />
-        ) : <T v="h2" color={color}>{Math.round(v).toLocaleString()}<T v="small"> {unit}</T></T>}
-        <T v="small" color={custom ? c.warn : c.muted}>{custom ? `yours · rec. ${rec}` : 'tap to edit'}</T>
-      </Card>
-    );
-  };
-
-  const Q = ({ title, sub }: { title: string; sub?: string }) => (
-    <View style={{ gap: 6, marginBottom: 8 }}>
-      <T v="h1">{title}</T>
-      {sub ? <T v="muted">{sub}</T> : null}
-    </View>
+  const target = (k: string, label: string, unit: string, rec: number, color?: string) => (
+    <Target label={label} unit={unit} rec={rec} color={color} value={val(k, rec)} custom={edit[k] != null && num(edit[k]) !== rec}
+      editing={editing === k} onEdit={() => setEditing(k)} onCommit={(text) => { setEdit({ ...edit, [k]: text }); setEditing(null); }} />
   );
 
   return (
@@ -165,7 +174,7 @@ export default function Onboarding() {
           <View style={{ width: `${((i + 1) / steps.length) * 100}%`, height: 4, backgroundColor: c.accent }} />
         </View>
         {!s.onboarded && step !== 'results'
-          ? <Pressable onPress={async () => { await s.update({ onboarded: true }); router.replace('/'); }} hitSlop={12} accessibilityRole="button"><T v="small">Skip</T></Pressable>
+          ? <Pressable onPress={async () => { await s.update({ onboarded: true }); router.replace('/'); }} hitSlop={16} accessibilityRole="button" accessibilityLabel="Skip setup"><T v="small">Skip</T></Pressable>
           : <View style={{ width: 24 }} />}
       </Row>
 
@@ -233,7 +242,7 @@ export default function Onboarding() {
           <Q title="Your plan" sub={`${GOALS.find((g) => g.key === goal)!.label}${runs ? ` · ${RUN_GOALS.find((g) => g.key === runGoal)!.label}` : ''}`} />
           <Card accent>
             <T v="small">DAILY CALORIES</T>
-            <Pressable onPress={() => setEditing('kcal')}>
+            <Pressable onPress={() => setEditing('kcal')} accessibilityRole="button" accessibilityLabel={`Daily calories ${kcal}, tap to change`}>
               {editing === 'kcal' ? (
                 <TextInput autoFocus keyboardType="number-pad" defaultValue={`${kcal}`} onEndEditing={(e) => { setEdit({ ...edit, kcal: e.nativeEvent.text }); setEditing(null); }}
                   style={{ color: c.text, fontSize: 48, fontWeight: '800', padding: 0 }} />
@@ -248,19 +257,19 @@ export default function Onboarding() {
           </Card>
 
           <Row style={{ alignItems: 'stretch' }}>
-            <Target k="protein" label="Protein" unit="g" rec={t.protein} color={c.protein} />
-            <Target k="carbs" label="Carbs" unit="g" rec={recCarbs} color={c.carbs} />
-            <Target k="fat" label="Fat" unit="g" rec={recFat} color={c.fat} />
+            {target('protein', 'Protein', 'g', t.protein, c.protein)}
+            {target('carbs', 'Carbs', 'g', recCarbs, c.carbs)}
+            {target('fat', 'Fat', 'g', recFat, c.fat)}
           </Row>
           <Row style={{ alignItems: 'stretch' }}>
-            <Target k="waterMl" label="Water" unit="ml" rec={t.waterMl} />
-            <Target k="fibre" label="Fibre" unit="g" rec={recFibre} />
-            <Target k="steps" label="Steps" unit="" rec={t.steps} />
+            {target('waterMl', 'Water', 'ml', t.waterMl)}
+            {target('fibre', 'Fibre', 'g', recFibre)}
+            {target('steps', 'Steps', '', t.steps)}
           </Row>
           {t.carbNote && !kcalEdited && <T v="small" color={c.carbs}>{t.carbNote}</T>}
           {carbMin > 0 && carbs < carbMin - 5 && (
             <Card style={{ backgroundColor: `${c.warn}22` }}>
-              <T v="small" color={c.warn}>At {kcal} kcal there's only room for {carbs} g carbs, but {runKmN} km/week of running needs ~{Math.round(carbMin)} g. Eat at least {minKcalForRunning} kcal, or run less, or expect tired runs.</T>
+              <T v="small" color={c.warn}>At {kcal} kcal there&apos;s only room for {carbs} g carbs, but {runKmN} km/week of running needs ~{Math.round(carbMin)} g. Eat at least {minKcalForRunning} kcal, or run less, or expect tired runs.</T>
             </Card>
           )}
           {Math.abs(macroKcal - kcal) > 100 && (
@@ -273,7 +282,7 @@ export default function Onboarding() {
                 <T v="small">BMI</T>
                 <T v="h2">{t.bmi.toFixed(1)} <T v="muted">{bmiCategory(t.bmi)}</T></T>
               </View>
-              <Pressable onPress={() => setShowHow(!showHow)} hitSlop={8}><T v="small" color={c.accent}>{showHow ? 'Hide' : 'How is this calculated?'}</T></Pressable>
+              <Pressable onPress={() => setShowHow(!showHow)} hitSlop={14} accessibilityRole="button"><T v="small" color={c.accent}>{showHow ? 'Hide' : 'How is this calculated?'}</T></Pressable>
             </Row>
             {showHow && (
               <T v="small">

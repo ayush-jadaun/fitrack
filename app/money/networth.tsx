@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Dimensions, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { deleteHolding, netWorthData, saveHolding, type Holding } from '@/database/repositories/money';
 import { fmtINR, toPaise } from '@/features/money/money';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
-import { Btn, Card, CardSection, Info, Input, Loading, Row, Screen, T } from '@/components/ui';
+import { Btn, Card, CardSection, Info, Input, Loading, Press, Row, Screen, T } from '@/components/ui';
+import { Ionicons } from '@expo/vector-icons';
 import { Sheet } from '@/components/nm/sheet';
 import { Tag } from '@/components/nm/tag';
 import { Alert } from '@/components/Dialog';
@@ -31,6 +32,7 @@ export default function NetWorth() {
     if (!edit.name.trim()) { haptic.error(); return Alert.alert('Name?', 'e.g. Nifty 50 index fund'); }
     const invested = toPaise(edit.invested) ?? 0;
     await saveHolding({ id: edit.id, name: edit.name.trim(), kind: edit.kind, invested_paise: invested, value_paise: toPaise(edit.value) ?? invested, monthly_paise: toPaise(edit.monthly) });
+    haptic.success();
     setEdit(null); reload();
   }
 
@@ -63,7 +65,9 @@ export default function NetWorth() {
             {data.holdings.map((h) => {
               const g = h.value_paise - h.invested_paise;
               return (
-                <Row key={h.id} style={{ justifyContent: 'space-between' }}>
+                <Press key={h.id} accessibilityLabel={`Update ${h.name}`} scaleTo={0.98}
+                  onPress={() => setEdit({ id: h.id, name: h.name, kind: h.kind, invested: String(h.invested_paise / 100), value: String(h.value_paise / 100), monthly: h.monthly_paise ? String(h.monthly_paise / 100) : '' })}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
                   <View style={{ flex: 1 }}>
                     <T numberOfLines={1}>{h.name}</T>
                     <T v="small">{`${KINDS.find((k) => k.key === h.kind)?.label}${h.monthly_paise ? ` · ${fmtINR(h.monthly_paise)}/mo` : ''}${h.value_day ? ` · updated ${h.value_day.slice(5)}` : ''}`}</T>
@@ -72,8 +76,8 @@ export default function NetWorth() {
                     <T>{fmtINR(h.value_paise)}</T>
                     <T v="small" color={g >= 0 ? c.good : c.danger}>{`${g >= 0 ? '+' : ''}${fmtINR(g)}`}</T>
                   </View>
-                  <Btn small kind="ghost" title="Edit" onPress={() => setEdit({ id: h.id, name: h.name, kind: h.kind, invested: String(h.invested_paise / 100), value: String(h.value_paise / 100), monthly: h.monthly_paise ? String(h.monthly_paise / 100) : '' })} />
-                </Row>
+                  <Ionicons name="chevron-forward" size={16} color={c.muted} />
+                </Press>
               );
             })}
           </>
@@ -81,7 +85,7 @@ export default function NetWorth() {
         <Btn small kind="secondary" title="Add investment" icon="add" onPress={() => setEdit({ name: '', kind: 'sip', invested: '', value: '', monthly: '' })} />
       </CardSection>
 
-      <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Update investment' : 'New investment'}>
+      <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Update investment' : 'New investment'} height={Math.round(Dimensions.get('window').height * 0.75)} scrollable>
         {edit && (
           <Card style={{ gap: 12 }}>
             <Row gap={6} style={{ flexWrap: 'wrap' }}>{KINDS.map((k) => <Tag key={k.key} label={k.label} size="sm" selected={edit.kind === k.key} onPress={() => setEdit({ ...edit, kind: k.key })} />)}</Row>

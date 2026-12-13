@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Dimensions, View } from 'react-native';
 import { deleteSubject, saveSubject, type Kind, type Subject } from '@/database/repositories/attendance';
 import { Alert } from '@/components/Dialog';
 import { Sheet } from '@/components/nm/sheet';
@@ -8,6 +8,7 @@ import { Btn, Input, Row, T } from '@/components/ui';
 import { num } from '@/utils/units';
 import { haptic } from '@/components/motion';
 import { toast } from '@/components/undo';
+import { reloadAllQueries } from '@/hooks/useQuery';
 
 /** Add or edit a subject. `subject === undefined` → closed, `null` → new. */
 export function SubjectSheet({ subject, onClose }: { subject: Subject | null | undefined; onClose: (changed: boolean) => void }) {
@@ -42,11 +43,11 @@ export function SubjectSheet({ subject, onClose }: { subject: Subject | null | u
     haptic.heavy();
     const undo = await deleteSubject(subject.id);
     onClose(true);
-    toast(`Deleted ${subject.name} with its timetable and history`, undo);
+    toast(`Deleted ${subject.name} with its timetable and history`, async () => { await undo(); reloadAllQueries(); });
   };
 
   return (
-    <Sheet visible={subject !== undefined} onClose={() => onClose(false)} title={subject ? 'Edit subject' : 'New subject'}>
+    <Sheet visible={subject !== undefined} onClose={() => onClose(false)} title={subject ? 'Edit subject' : 'New subject'} height={Math.round(Dimensions.get('window').height * 0.75)} scrollable>
       <View style={{ gap: 12 }}>
         <Input label="Name" value={name} onChangeText={setName} placeholder="e.g. Operating Systems" autoFocus={!subject} />
         <Row gap={6}>

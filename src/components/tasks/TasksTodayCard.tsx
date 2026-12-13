@@ -32,7 +32,7 @@ export function TasksTodayCard() {
             {list.length > 0 && <T v="small" color={overdue.length ? c.danger : c.muted}>{overdue.length ? `${list.length} · ${overdue.length} overdue` : `${list.length} today`}</T>}
           </Row>
         </Pressable>
-        <Pressable onPress={() => { haptic.select(); setAdding(!adding); }} hitSlop={10} accessibilityLabel="Add task">
+        <Pressable onPress={() => { haptic.select(); setAdding(!adding); }} hitSlop={12} accessibilityLabel={adding ? 'Close quick add' : 'Add task'}>
           <Icon name={adding ? 'close' : 'add'} size={22} color={c.accent} />
         </Pressable>
       </Row>

@@ -11,9 +11,10 @@ import { Tag } from '@/components/nm/tag';
 import { Alert } from '@/components/Dialog';
 import { celebrate, haptic } from '@/components/motion';
 import { toast } from '@/components/undo';
-import { View } from 'react-native';
+import { Dimensions, View } from 'react-native';
 
-type Edit = { id?: string; name: string; target: string; months: number | null };
+// months undefined = keep the saved deadline (editing a goal must not wipe it)
+type Edit = { id?: string; name: string; target: string; months?: number | null; deadline?: string | null };
 const SPANS = [null, 3, 6, 12, 24];
 
 /** Savings goals: target, optional deadline, contributions and the monthly amount needed. */
@@ -27,7 +28,7 @@ export default function Goals() {
     if (!edit) return;
     const target = toPaise(edit.target);
     if (!edit.name.trim() || !target) { haptic.error(); return Alert.alert('Name and target', 'e.g. Laptop, ₹80,000.'); }
-    await saveGoal({ id: edit.id, name: edit.name.trim(), target_paise: target, deadline: edit.months ? addDays(dayKey(), Math.round(edit.months * 30.4)) : null });
+    await saveGoal({ id: edit.id, name: edit.name.trim(), target_paise: target, deadline: edit.months === undefined ? edit.deadline ?? null : edit.months ? addDays(dayKey(), Math.round(edit.months * 30.4)) : null });
     haptic.success();
     setEdit(null); reload();
   }
@@ -50,7 +51,7 @@ export default function Goals() {
         </View>
       )}
       {data.map((g) => (
-        <Card key={g.id} style={{ gap: 8 }} onPress={() => setEdit({ id: g.id, name: g.name, target: String(g.target_paise / 100), months: null })}>
+        <Card key={g.id} style={{ gap: 8 }} onPress={() => setEdit({ id: g.id, name: g.name, target: String(g.target_paise / 100), deadline: g.deadline })}>
           <Row style={{ justifyContent: 'space-between' }}>
             <T v="h3">{g.name}</T>
             <T v="small">{`${Math.round(g.pct * 100)}%`}</T>
@@ -67,13 +68,13 @@ export default function Goals() {
         </Card>
       ))}
 
-      <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit goal' : 'New goal'}>
+      <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit goal' : 'New goal'} height={Math.round(Dimensions.get('window').height * 0.75)} scrollable>
         {edit && (
           <Card style={{ gap: 12 }}>
             <Input label="Name" value={edit.name} onChangeText={(name) => setEdit({ ...edit, name })} placeholder="e.g. Laptop" />
             <Input label="Target (₹)" value={edit.target} onChangeText={(target) => setEdit({ ...edit, target })} keyboardType="decimal-pad" />
-            <T v="small">BY WHEN</T>
-            <Row gap={6} style={{ flexWrap: 'wrap' }}>{SPANS.map((m) => <Tag key={String(m)} label={m ? `${m} months` : 'No deadline'} selected={edit.months === m} onPress={() => setEdit({ ...edit, months: m })} />)}</Row>
+            <T v="small">{edit.months === undefined && edit.deadline ? `BY WHEN · now ${new Date(`${edit.deadline}T00:00:00`).toLocaleDateString([], { month: 'short', year: 'numeric' })}` : 'BY WHEN'}</T>
+            <Row gap={6} style={{ flexWrap: 'wrap' }}>{SPANS.map((m) => <Tag key={String(m)} label={m ? `${m} months` : 'No deadline'} selected={edit.months === m || (edit.months === undefined && m === null && !edit.deadline)} onPress={() => setEdit({ ...edit, months: m })} />)}</Row>
             <Btn title="Save" icon="checkmark" onPress={save} />
             {edit.id && <Btn kind="ghost" title="Delete goal" icon="trash-outline" onPress={() => remove(edit.id!, edit.name)} />}
           </Card>

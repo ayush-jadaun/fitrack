@@ -113,10 +113,6 @@ function Figure({ name, p, size, color }: { name: string; p: SharedValue<number>
 }
 
 /**
- * The movement on a loop, plus the body diagram with the target muscles pulsing in time with each rep
- * (strongest at the squeeze). Red = main muscles, orange = helpers.
- */
-/**
  * Start/end photos from free-exercise-db, cross-faded like a GIF (~1 s each). Paused when the screen isn't focused.
  * Calls onFail when the photos can't load (offline, missing), so the caller falls back to the stick figure.
  */
@@ -142,6 +138,10 @@ function DemoPhotos({ uris, onFail }: { uris: readonly [string, string]; onFail:
   );
 }
 
+/**
+ * The movement on a loop, plus the body diagram with the target muscles pulsing in time with each rep
+ * (strongest at the squeeze). Red = main muscles, orange = helpers.
+ */
 export function ExerciseMotion({ id, name, primary, secondary }: { id?: string; name: string; primary: string; secondary: string }) {
   const c = useColors();
   const p = useSharedValue(0);

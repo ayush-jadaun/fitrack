@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Dimensions, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { Dimensions } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { useColors } from './theme';
+import { TopLayer } from './glass';
 
 // ---------- haptics: one place so the feel is consistent ----------
 export const haptic = {
@@ -19,7 +20,9 @@ export const haptic = {
 export function useCountUp(value: number, ms = 600) {
   const [shown, setShown] = useState(0);
   const from = useRef(0);
+  const still = useReducedMotion(); // Reduce Motion: show the number, don't count
   useEffect(() => {
+    if (still) { from.current = value; return; }
     const start = Date.now(), a = from.current, b = value;
     let raf = 0;
     const step = () => {
@@ -30,8 +33,8 @@ export function useCountUp(value: number, ms = 600) {
     };
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); from.current = b; };
-  }, [value, ms]);
-  return shown;
+  }, [value, ms, still]);
+  return still ? value : shown;
 }
 
 // ---------- confetti: a global overlay, fired with celebrate() from anywhere ----------
@@ -50,12 +53,13 @@ function Piece({ seed, colors, h }: { seed: number; colors: string[]; h: number 
     opacity: p.value < 0.8 ? 1 : 1 - (p.value - 0.8) / 0.2,
     transform: [{ translateX: x0 + drift * p.value }, { translateY: -20 + (h + 40) * p.value }, { rotate: `${spin * p.value}deg` }],
   }));
-  return <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: size, height: size * 0.5, borderRadius: 2, backgroundColor: colors[seed % colors.length] }, style]} />;
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, width: size, height: size * 0.5, borderRadius: 2, backgroundColor: colors[seed % colors.length] }, style]} />;
 }
 
-/** Mount once at the app root. */
+/** Mount once at the app root. Renders in a TopLayer (above formSheets); skipped under Reduce Motion (the haptic still fires). */
 export function ConfettiHost() {
   const c = useColors();
+  const still = useReducedMotion();
   const [burst, setBurst] = useState(0);
   useEffect(() => {
     fire = () => setBurst((b) => b + 1);
@@ -66,12 +70,12 @@ export function ConfettiHost() {
     const t = setTimeout(() => setBurst(0), 3200);
     return () => clearTimeout(t);
   }, [burst]);
-  if (!burst) return null;
+  if (!burst || still) return null;
   const h = Dimensions.get('window').height;
   const colors = [c.accent, c.protein, c.carbs, c.fat, c.good, '#FFFFFF'];
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999 }}>
+    <TopLayer>
       {Array.from({ length: PIECES }, (_, i) => <Piece key={`${burst}-${i}`} seed={i + burst * PIECES} colors={colors} h={h} />)}
-    </View>
+    </TopLayer>
   );
 }

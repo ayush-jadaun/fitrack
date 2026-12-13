@@ -8,7 +8,8 @@ import {
 } from '@/database/repositories/nutrition';
 import { useColors, space } from '@/components/theme';
 import { haptic } from '@/components/motion';
-import { Btn, GLASS_BAR_SPACE, GlassBar, Icon, type IconName, Input, Item, Press, Row, Screen, Section, Segmented, T } from '@/components/ui';
+import { Btn, GLASS_BAR_SPACE, GlassBar, Icon, type IconName, Input, Item, Press, Row, Section, Segmented, T } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
 import { Tag } from '@/components/nm/tag';
 import { num, round } from '@/utils/units';
 import { MICROS } from '@/features/nutrition/micros';
@@ -69,6 +70,7 @@ export default function AddFood() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [plate, setPlate] = useState<Plate[]>([]);
   const [detail, setDetail] = useState<Food | null>(null);
+  const [allMine, setAllMine] = useState(false);
 
   const refresh = () => { listTemplates().then(setTemplates); recentFoods(8).then(setRecent); frequentFoods(8).then(setFrequent); myFoods().then(setMine); };
   useEffect(refresh, []);
@@ -82,8 +84,10 @@ export default function AddFood() {
   const picked = useMemo(() => new Set(plate.map((p) => p.food.id)), [plate]);
   const plateKcal = useMemo(() => sumMacros(plate.map((p) => macrosFor(p.food, p.grams))).kcal, [plate]);
 
+  // whatever is on the plate is logged too, so a template tap never drops foods already picked
   async function logPlate() {
     for (const p of plate) if (p.grams > 0) await logFood(p.food.id, meal, p.grams, day);
+    haptic.success();
     done();
   }
 
@@ -131,7 +135,7 @@ export default function AddFood() {
             {templates.map((t) => (
               <Item key={t.id} icon="layers-outline" title={t.name} sub={`${t.items} items · ${Math.round(t.kcal)} kcal · ${Math.round(t.protein)} g protein`}
                 right={<T color={c.accent}>Log</T>}
-                onPress={async () => { await logTemplate(t.id, meal, day); done(); }}
+                onPress={async () => { await logTemplate(t.id, meal, day); await logPlate(); }}
                 onLongPress={() => Alert.alert('Delete template?', t.name, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteTemplate(t.id).then(refresh) }])} />
             ))}
           </Section>
@@ -151,11 +155,12 @@ export default function AddFood() {
       {!q && mine.length > 0 && (
         <View style={{ paddingHorizontal: space.lg }}>
           <Section title="My foods & recipes">
-            {mine.slice(0, 6).map((f) => (
+            {(allMine ? mine : mine.slice(0, 5)).map((f) => (
               <Item key={`m-${f.id}`} title={f.name} sub={`${Math.round(macrosFor(f, f.serving_g).kcal)} kcal per ${f.serving_name}`}
                 right={<Icon name={picked.has(f.id) ? 'checkmark-circle' : 'add-circle-outline'} size={24} color={c.accent} />}
                 onPress={() => put(f)} onLongPress={() => setDetail(f)} />
             ))}
+            {!allMine && mine.length > 5 && <Item icon="chevron-down" title={`Show all ${mine.length}`} onPress={() => setAllMine(true)} right={<View />} />}
           </Section>
         </View>
       )}
@@ -188,6 +193,7 @@ export default function AddFood() {
         onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
         initialNumToRender={12}
         windowSize={7}
         contentContainerStyle={{ paddingTop: space.md, paddingBottom: insets.bottom + 48 + (plate.length ? GLASS_BAR_SPACE : 0) }}
@@ -214,13 +220,13 @@ function FoodDetail({ food, grams: initial, meal, inPlate, onDone, onFavorite }:
   const grams = by === 'serving' ? (num(amount) ?? 0) * food.serving_g : num(amount) ?? 0;
   const m = macrosFor(food, grams);
   return (
-    <Screen footer={<View style={{ flex: 1 }}><Btn title={inPlate ? 'Update plate' : `Put on ${meal} plate`} icon="checkmark" disabled={grams <= 0} onPress={() => onDone(grams)} /></View>}>
+    <FormScreen footer={<View style={{ flex: 1 }}><Btn title={inPlate ? 'Update plate' : `Put on ${meal} plate`} icon="checkmark" disabled={grams <= 0} onPress={() => onDone(grams)} /></View>}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
           <T v="h2">{food.name}</T>
           <T v="small">Source: {food.source}</T>
         </View>
-        <Press scaleTo={0.85} haptics={false} onPress={() => { haptic.select(); toggleFavorite(food).then(() => onFavorite({ ...food, favorite: food.favorite ? 0 : 1 })); }}
+        <Press scaleTo={0.85} haptics={false} hitSlop={10} onPress={() => { haptic.select(); toggleFavorite(food).then(() => onFavorite({ ...food, favorite: food.favorite ? 0 : 1 })); }}
           accessibilityLabel={food.favorite ? 'Unfavourite' : 'Favourite'}>
           <Icon name={food.favorite ? 'star' : 'star-outline'} color={c.warn} size={24} />
         </Press>
@@ -247,6 +253,6 @@ function FoodDetail({ food, grams: initial, meal, inPlate, onDone, onFavorite }:
       <Btn small kind="secondary" icon="create-outline" title="Customize (your label, more macros)"
         onPress={() => router.push({ pathname: '/nutrition/food', params: { from: food.id } })} />
       <Btn title="Back to search" kind="ghost" onPress={() => onDone(null)} />
-    </Screen>
+    </FormScreen>
   );
 }

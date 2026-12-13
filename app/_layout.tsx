@@ -1,4 +1,3 @@
-import '@/features/running/tracker'; // registers the background location task at startup
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
@@ -7,26 +6,26 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { migrate } from '@/database/migrations';
 import { useSettings, getSettings } from '@/hooks/useSettings';
-import { recoverActiveRun } from '@/features/running/tracker';
+import { recoverActiveRun } from '@/features/running/tracker'; // importing it also registers the background location task at startup
 import { rescheduleNotifications } from '@/services/notifications';
 import { syncSteps } from '@/services/health';
 import { syncNow } from '@/services/sync';
 import { refreshWidgets, syncWidgets } from '@/features/today/widgets';
-
-// pulled rows may include settings: reload the store after each sync
-const autoSync = () => syncNow().then((r) => { if (r !== 'off') return useSettings.getState().load(); }).catch((e) => console.warn('sync', e));
 import { useColors } from '@/components/theme';
 import { T } from '@/components/ui';
 import { DialogHost } from '@/components/Dialog';
 import { ToastHost } from '@/components/undo';
+import { SheetFrame, SHEET_ROUTES } from '@/components/SheetFrame';
 import { ConfettiHost } from '@/components/motion';
+
+// pulled rows may include settings: reload the store after each sync
+const autoSync = () => syncNow().then((r) => { if (r !== 'off') return useSettings.getState().load(); }).catch((e) => console.warn('sync', e));
 
 let dbReady = false; // AppState can report 'active' before migrations finish on a cold start
 
 export default function RootLayout() {
   const [state, setState] = useState<'loading' | 'ready' | Error>('loading');
   const c = useColors();
-  const theme = useSettings((s) => s.theme);
 
   useEffect(() => {
     (async () => {
@@ -74,7 +73,9 @@ export default function RootLayout() {
     <ThemeProvider value={{ ...base, colors: { ...base.colors, background: c.bg, card: c.bg, text: c.text, border: c.border, primary: c.accent } }}>
       <StatusBar style={isLight ? 'dark' : 'light'} />
       <DialogHost />
-      <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.bg } }}>
+      <Stack screenLayout={({ route, navigation, options, children }) => SHEET_ROUTES.has(route.name)
+        ? <SheetFrame title={options.title} onClose={() => navigation.goBack()}>{children}</SheetFrame> : children}
+        screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
         <Stack.Screen name="nutrition/index" options={{ title: 'Nutrition' }} />
@@ -83,7 +84,7 @@ export default function RootLayout() {
         <Stack.Screen name="progress/index" options={{ title: 'Progress' }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="chat" options={{ title: 'Incognito chat' }} />
-        <Stack.Screen name="search" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24, headerShown: false, contentStyle: { backgroundColor: c.bg } }} />
+        <Stack.Screen name="search" options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
         <Stack.Screen name="docs/index" options={{ title: 'Documents' }} />
         <Stack.Screen name="docs/[id]" options={{ title: 'Document' }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
@@ -101,12 +102,12 @@ export default function RootLayout() {
         <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
         <Stack.Screen name="workout/routine" options={{ title: 'Routine' }} />
         <Stack.Screen name="workout/exercise" options={{ title: 'Exercise' }} />
-        <Stack.Screen name="nutrition/add" options={{ title: 'Add food', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
-        <Stack.Screen name="nutrition/food" options={{ title: 'Custom food', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
-        <Stack.Screen name="nutrition/recipe" options={{ title: 'Home recipe', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
-        <Stack.Screen name="nutrition/drink" options={{ title: 'Coffee / tea', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
-        <Stack.Screen name="nutrition/protein" options={{ title: 'Protein shake', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
-        <Stack.Screen name="nutrition/eggs" options={{ title: 'Eggs', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
+        <Stack.Screen name="nutrition/add" options={{ title: 'Add food', presentation: 'transparentModal', animation: 'fade', headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
+        <Stack.Screen name="nutrition/food" options={{ title: 'Custom food', presentation: 'transparentModal', animation: 'fade', headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
+        <Stack.Screen name="nutrition/recipe" options={{ title: 'Home recipe', presentation: 'transparentModal', animation: 'fade', headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
+        <Stack.Screen name="nutrition/drink" options={{ title: 'Coffee / tea', presentation: 'transparentModal', animation: 'fade', headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
+        <Stack.Screen name="nutrition/protein" options={{ title: 'Protein shake', presentation: 'transparentModal', animation: 'fade', headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
+        <Stack.Screen name="nutrition/eggs" options={{ title: 'Eggs', presentation: 'transparentModal', animation: 'fade', headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
         <Stack.Screen name="body/index" options={{ title: 'Body' }} />
         <Stack.Screen name="workout/done" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="workout/records" options={{ title: 'Personal records' }} />

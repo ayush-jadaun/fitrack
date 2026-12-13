@@ -10,7 +10,9 @@ import { StaticMapImageManager } from '@maplibre/maplibre-react-native';
 import { getRun, type Run } from '@/database/repositories/runs';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Input, Row, Screen, Section, Segmented, T, Loading } from '@/components/ui';
+import { Btn, Input, Row, Section, Segmented, T, Loading } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
+import { haptic } from '@/components/motion';
 import { RunCard, CARD_W, cardHeight, type CardOptions, type CardStat } from '@/features/running/RunCard';
 
 const BGS = ['#0A0A0B', '#141416', '#1B2A1F', '#0F1B2D', '#FFFFFF', '#F4EFE6', '#FF5A1F', '#C6F432'];
@@ -68,13 +70,14 @@ export default function CardScreen() {
       const perm = await requestPermissionsAsync(true);
       if (!perm.granted) return Alert.alert('Permission needed', 'Allow photo access to save the card.');
       await Asset.create(await capture());
+      haptic.success();
       Alert.alert('Saved', 'Card saved to your gallery.');
     } catch (e) { Alert.alert('Save failed', String(e)); } finally { setBusy(false); }
   }
 
   const scale = Math.min(1, 320 / CARD_W);
   return (
-    <Screen>
+    <FormScreen>
       <View style={{ alignItems: 'center' }}>
         <View style={{ transform: [{ scale }], width: CARD_W, height: cardHeight(o.template), marginVertical: (cardHeight(o.template) * (scale - 1)) / 2, borderRadius: 4, overflow: 'hidden' }}>
           <RunCard ref={ref} run={run} route={route} o={o} mapUri={mapUri} />
@@ -113,7 +116,7 @@ export default function CardScreen() {
         <Segmented value={o.distance} onChange={(distance) => set({ distance })} options={[{ key: 'km', label: 'Kilometres' }, { key: 'mi', label: 'Miles' }]} />
       </Section>
       <Input label="Caption" value={o.caption} onChangeText={(caption) => set({ caption })} placeholder="Morning grind ☀️" maxLength={80} />
-    </Screen>
+    </FormScreen>
   );
 }
 

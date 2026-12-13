@@ -11,14 +11,18 @@ import { useColors } from '@/components/theme';
 import { Btn, Card, Loading, Row, Screen, T } from '@/components/ui';
 import { Tag } from '@/components/nm/tag';
 import { Alert } from '@/components/Dialog';
-import { celebrate } from '@/components/motion';
+import { celebrate, haptic } from '@/components/motion';
+import { toast } from '@/components/undo';
 
 const FIELDS: { key: keyof Mapping; label: string }[] = [
   { key: 'date', label: 'Date' }, { key: 'desc', label: 'Description' }, { key: 'debit', label: 'Debit / withdrawal' },
   { key: 'credit', label: 'Credit / deposit' }, { key: 'amount', label: 'Single amount' }, { key: 'type', label: 'Dr/Cr column' },
 ];
 
-/** Bank statement import (CSV). Skips rows you already logged (same day, direction and amount). */
+/**
+ * Bank statement import (CSV). Answer first: how many new entries and what they add up to; the account picker
+ * only when there's a choice, the column mapping behind "Wrong columns?". Rows you already logged are skipped.
+ */
 export default function Import() {
   const c = useColors();
   const { data: accounts } = useQuery(() => listAccounts());
@@ -31,74 +35,105 @@ export default function Import() {
   const { data: preview } = useQuery(async () => (rows && map ? previewImport(rowsToTxns(rows, header, map)) : null), [rows, header, map]);
 
   async function pick() {
-    const r = await DocumentPicker.getDocumentAsync({ type: ['text/csv', 'text/comma-separated-values', 'text/plain', 'application/vnd.ms-excel', 'application/octet-stream'], copyToCacheDirectory: true });
-    if (r.canceled || !r.assets?.[0]) return;
-    if (/\.pdf$/i.test(r.assets[0].name)) return Alert.alert('PDF not supported yet', 'Download the statement as CSV (or Excel → save as CSV) from net banking.');
-    const parsed = parseCSV(await new File(r.assets[0].uri).text());
-    const g = guessMapping(parsed);
-    if (!g) return Alert.alert("Couldn't find the columns", 'This file has no date and amount columns that Kaizen recognises.');
-    setRows(parsed); setHeader(g.header); setMap(g.map); setAccount(accounts?.[0]?.id ?? null);
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ type: ['text/csv', 'text/comma-separated-values', 'text/plain', 'application/vnd.ms-excel', 'application/octet-stream'], copyToCacheDirectory: true });
+      if (r.canceled || !r.assets?.[0]) return;
+      if (/\.pdf$/i.test(r.assets[0].name)) return Alert.alert('PDF not supported yet', 'Download the statement as CSV (or Excel → save as CSV) from net banking.');
+      const parsed = parseCSV(await new File(r.assets[0].uri).text());
+      const g = guessMapping(parsed);
+      if (!g) { haptic.error(); return Alert.alert("Couldn't find the columns", 'This file has no date and amount columns that Kaizen recognises.'); }
+      haptic.select();
+      setRows(parsed); setHeader(g.header); setMap(g.map); setFixing(false); setAccount((a) => a ?? accounts?.[0]?.id ?? null);
+    } catch {
+      haptic.error();
+      Alert.alert("Couldn't read that file", 'Save the statement as CSV and try again.');
+    }
   }
 
   async function run() {
-    if (!preview?.fresh.length || !account) return;
+    if (!preview?.fresh.length || !account || busy) return;
     setBusy(true);
-    const n = await importRows(preview.fresh, account);
-    celebrate();
-    Alert.alert(`Imported ${n}`, preview.dupes ? `${preview.dupes} already logged, skipped.` : undefined, [{ text: 'OK', onPress: () => router.back() }]);
+    try {
+      const n = await importRows(preview.fresh, account);
+      celebrate();
+      toast(`Imported ${n} entr${n === 1 ? 'y' : 'ies'}${preview.dupes ? ` · ${preview.dupes} already logged, skipped` : ''}`);
+      if (router.canGoBack()) router.back(); else router.replace('/money');
+    } catch {
+      haptic.error();
+      setBusy(false);
+      Alert.alert('Import failed', 'Nothing was imported. Try again.');
+    }
   }
 
   if (!accounts) return <Loading />;
   const head = rows?.[header] ?? [];
   const spent = preview?.fresh.filter((r) => r.kind === 'expense').reduce((a, r) => a + r.amount_paise, 0) ?? 0;
+  const income = preview?.fresh.filter((r) => r.kind === 'income').reduce((a, r) => a + r.amount_paise, 0) ?? 0;
+
+  if (!rows) {
+    return (
+      <Screen footer={<Btn title="Choose CSV file" icon="document-text-outline" onPress={pick} style={{ flex: 1 }} />}>
+        <Stack.Screen options={{ title: 'Import statement' }} />
+        <T v="h2">Bank statement (CSV)</T>
+        <T v="muted">In net banking, download the account statement as CSV (or Excel, then save as CSV). Entries you already logged by hand or from SMS are skipped.</T>
+        <T v="small">PDF statements aren’t supported yet.</T>
+      </Screen>
+    );
+  }
 
   return (
-    <Screen>
+    <Screen footer={
+      <Btn title={busy ? 'Importing…' : preview?.fresh.length ? `Import ${preview.fresh.length}` : 'Nothing new to import'} icon="cloud-download-outline"
+        disabled={busy || !preview?.fresh.length || !account} onPress={run} style={{ flex: 1 }} />
+    }>
       <Stack.Screen options={{ title: 'Import statement' }} />
-      {!rows ? (
-        <Card style={{ gap: 12 }}>
-          <T v="h3">Bank statement (CSV)</T>
-          <T v="small">In net banking, download your account statement as CSV (or Excel, then save as CSV), and pick it here. Entries you already logged by hand or from SMS are skipped.</T>
-          <T v="small" color={c.muted}>PDF statements aren’t supported yet.</T>
-          <Btn title="Choose file" icon="document-text-outline" onPress={pick} />
-        </Card>
-      ) : (
-        <>
-          <Card style={{ gap: 8 }}>
-            {FIELDS.filter((f) => map && map[f.key] >= 0).map((f) => (
-              <Row key={f.key} style={{ justifyContent: 'space-between' }}><T v="small">{f.label}</T><T v="small" color={c.text}>{head[map![f.key]]}</T></Row>
-            ))}
-            <Btn small kind="ghost" title={fixing ? 'Done' : 'Wrong columns?'} onPress={() => setFixing(!fixing)} />
-            {fixing && map && FIELDS.map((f) => (
-              <View key={f.key} style={{ gap: 6 }}>
-                <T v="small">{f.label.toUpperCase()}</T>
-                <Row gap={6} style={{ flexWrap: 'wrap' }}>
-                  <Tag label="None" size="sm" selected={map[f.key] < 0} onPress={() => setMap({ ...map, [f.key]: -1 })} />
-                  {head.map((h, i) => <Tag key={i} label={h || `Column ${i + 1}`} size="sm" selected={map[f.key] === i} onPress={() => setMap({ ...map, [f.key]: i })} />)}
-                </Row>
-              </View>
-            ))}
-          </Card>
-          <Card style={{ gap: 8 }}>
-            <T v="small">INTO ACCOUNT</T>
-            <Row gap={6} style={{ flexWrap: 'wrap' }}>{accounts.map((a) => <Tag key={a.id} label={a.name} selected={account === a.id} onPress={() => setAccount(a.id)} />)}</Row>
-          </Card>
-          {!preview ? <Loading cards={1} /> : (
-            <Card style={{ gap: 6 }}>
-              <T v="h3">{`${preview.fresh.length} new entries`}</T>
-              <T v="small">{`${fmtINR(spent)} spent${preview.dupes ? ` · ${preview.dupes} already logged (skipped)` : ''}`}</T>
-              {preview.fresh.slice(0, 5).map((r, i) => (
-                <Row key={i} style={{ justifyContent: 'space-between' }}>
-                  <T v="small" numberOfLines={1} style={{ flex: 1 }}>{`${r.day.slice(5)}  ${r.desc}`}</T>
-                  <T v="small" color={r.kind === 'income' ? c.good : c.text}>{`${r.kind === 'income' ? '+' : '−'}${fmtINR(r.amount_paise)}`}</T>
-                </Row>
-              ))}
-            </Card>
-          )}
-          <Btn title={busy ? 'Importing…' : 'Import'} icon="cloud-download-outline" disabled={busy || !preview?.fresh.length || !account} onPress={run} />
-          <Btn kind="ghost" title="Choose another file" onPress={pick} />
-        </>
+      {/* the answer: what this file adds */}
+      {!preview ? <Loading cards={1} /> : (
+        <View style={{ gap: 2 }}>
+          <T v="small">NEW ENTRIES</T>
+          <T v="big">{`${preview.fresh.length}`}</T>
+          <T v="small">{[`${fmtINR(spent)} spent`, income ? `${fmtINR(income)} came in` : null, preview.dupes ? `${preview.dupes} already logged (skipped)` : null].filter(Boolean).join(' · ')}</T>
+        </View>
       )}
+
+      {preview && preview.fresh.length > 0 && (
+        <Card style={{ gap: 6 }}>
+          {preview.fresh.slice(0, 5).map((r, i) => (
+            <Row key={i} style={{ justifyContent: 'space-between' }}>
+              <T v="small" numberOfLines={1} style={{ flex: 1 }}>{`${r.day.slice(5)}  ${r.desc}`}</T>
+              <T v="small" color={r.kind === 'income' ? c.good : c.text}>{`${r.kind === 'income' ? '+' : '−'}${fmtINR(r.amount_paise)}`}</T>
+            </Row>
+          ))}
+          {preview.fresh.length > 5 && <T v="small">{`+ ${preview.fresh.length - 5} more`}</T>}
+        </Card>
+      )}
+
+      {accounts.length > 1 && (
+        <View style={{ gap: 8 }}>
+          <T v="small">INTO ACCOUNT</T>
+          <Row gap={6} style={{ flexWrap: 'wrap' }}>{accounts.map((a) => <Tag key={a.id} label={a.name} selected={account === a.id} onPress={() => setAccount(a.id)} />)}</Row>
+        </View>
+      )}
+
+      <Card style={{ gap: 8 }}>
+        {FIELDS.filter((f) => map && map[f.key] >= 0).map((f) => (
+          <Row key={f.key} style={{ justifyContent: 'space-between' }}>
+            <T v="small">{f.label}</T>
+            <T v="small" color={c.text} numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right' }}>{head[map![f.key]]}</T>
+          </Row>
+        ))}
+        <Btn small kind="ghost" title={fixing ? 'Done' : 'Wrong columns?'} onPress={() => { haptic.select(); setFixing(!fixing); }} />
+        {fixing && map && FIELDS.map((f) => (
+          <View key={f.key} style={{ gap: 6 }}>
+            <T v="small">{f.label.toUpperCase()}</T>
+            <Row gap={6} style={{ flexWrap: 'wrap' }}>
+              <Tag label="None" size="sm" selected={map[f.key] < 0} onPress={() => setMap({ ...map, [f.key]: -1 })} />
+              {head.map((h, i) => <Tag key={i} label={h || `Column ${i + 1}`} size="sm" selected={map[f.key] === i} onPress={() => setMap({ ...map, [f.key]: i })} />)}
+            </Row>
+          </View>
+        ))}
+      </Card>
+      <Btn kind="ghost" small title="Choose another file" onPress={pick} />
     </Screen>
   );
 }

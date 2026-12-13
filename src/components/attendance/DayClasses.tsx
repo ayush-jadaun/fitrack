@@ -48,10 +48,10 @@ export function DayClasses({ classes, day, onChange }: { classes: DayClass[]; da
             {BUTTONS.map((b) => {
               const on = k.status === b.s;
               return (
-                <Pressable key={b.s} accessibilityLabel={`${b.label}: ${k.name}`} hitSlop={4}
+                <Pressable key={b.s} accessibilityLabel={`${b.label}: ${k.name}`} accessibilityState={{ selected: on }} hitSlop={4}
                   onPress={() => markClass(k, day, b.s).then(onChange)}
                   style={{
-                    width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
+                    width: 36, height: 36, borderRadius: 18, // + hitSlop 4 = 44pt alignItems: 'center', justifyContent: 'center',
                     backgroundColor: on ? tone[b.s] : 'transparent', borderWidth: 1.5, borderColor: on ? tone[b.s] : c.line,
                   }}>
                   <Ionicons name={b.icon} size={17} color={on ? c.bg : c.muted} />

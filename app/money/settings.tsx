@@ -5,6 +5,7 @@ import { Card, Loading, Row, RowItem, Screen, T } from '@/components/ui';
 import { Switch } from '@/components/nm/switch';
 import { Alert } from '@/components/Dialog';
 import { localAuth } from '@/components/money/native';
+import { haptic } from '@/components/motion';
 
 /** Money settings: Face ID lock and links to categories/budgets and accounts. */
 export default function MoneySettings() {
@@ -20,6 +21,7 @@ export default function MoneySettings() {
       if (!r.success) return;
     }
     await setPref('lock', on ? '1' : null);
+    if (on) haptic.success(); else haptic.tap();
     reload();
   }
 
@@ -28,7 +30,7 @@ export default function MoneySettings() {
       <Stack.Screen options={{ title: 'Money settings' }} />
       <Card style={{ gap: 6 }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <T v="h3">Lock with Face ID</T>
+          <T v="h3" style={{ flex: 1 }}>Lock with Face ID</T>
           <Switch value={data.lock} onValueChange={toggle} />
         </Row>
         <T v="small">Asks for Face ID (or your passcode) when you open Money, and again after the app has been in the background.</T>

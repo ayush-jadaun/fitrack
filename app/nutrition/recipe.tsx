@@ -5,7 +5,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { type Food, type Meal, addCustomFood, logFood, macrosFor, searchFoods, sumMacros } from '@/database/repositories/nutrition';
 import { MICROS, type MicroKey } from '@/features/nutrition/micros';
 import { useColors } from '@/components/theme';
-import { Btn, Card, CardSection, Icon, Input, Row, Screen, T, Info } from '@/components/ui';
+import { Btn, Card, CardSection, Icon, Input, Row, T, Info } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
 import { num } from '@/utils/units';
 import { haptic } from '@/components/motion';
 
@@ -55,13 +56,13 @@ export default function RecipeBuilder() {
       kcal: tot.kcal * k, protein: tot.protein * k, carbs: tot.carbs * k, fat: tot.fat * k, fibre: tot.fibre * k, ...micro,
       source: `Home recipe: ${items.map((l) => `${Math.round(l.g)} g ${l.food.name}`).join(', ')}`,
     });
-    if (logToo && meal && day) { await logFood(id, meal, dishG / nServ, day); router.dismissTo('/nutrition'); return; }
+    if (logToo && meal && day) { await logFood(id, meal, dishG / nServ, day); haptic.success(); router.dismissTo('/nutrition'); return; }
     haptic.success();
     if (router.canGoBack()) router.back(); else router.replace('/nutrition');
   }
 
   return (
-    <Screen footer={
+    <FormScreen footer={
       <View style={{ flex: 1 }}>
         {meal && day
           ? <Btn title={`Save & log 1 serving${items.length ? ` · ${Math.round(per.kcal)} kcal` : ''}`} icon="checkmark" onPress={() => save(true)} />
@@ -87,7 +88,7 @@ export default function RecipeBuilder() {
             <TextInput value={l.grams} onChangeText={(g) => setLines(lines.map((x, j) => (j === i ? { ...x, grams: g } : x)))} keyboardType="decimal-pad" selectTextOnFocus
               style={{ width: 70, backgroundColor: c.surface2, color: c.text, borderRadius: 8, padding: 8, textAlign: 'center', borderWidth: 1, borderColor: c.border }} />
             <T v="small">g</T>
-            <Pressable hitSlop={10} onPress={() => setLines(lines.filter((_, j) => j !== i))}><Icon name="close" color={c.muted} /></Pressable>
+            <Pressable hitSlop={12} accessibilityLabel={`Remove ${l.food.name}`} onPress={() => { haptic.tap(); setLines(lines.filter((_, j) => j !== i)); }}><Icon name="close" color={c.muted} /></Pressable>
           </Row>
         ))}
         <Input placeholder="Search to add an ingredient (rajma, onion, ghee…)" value={q} onChangeText={setQ} />
@@ -114,6 +115,6 @@ export default function RecipeBuilder() {
       )}
 
       {meal && day && <Btn title="Save recipe only" icon="bookmark-outline" kind="secondary" onPress={() => save(false)} />}
-    </Screen>
+    </FormScreen>
   );
 }

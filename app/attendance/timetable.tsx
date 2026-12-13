@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Dimensions, Pressable, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { deleteSlot, listSlots, listSubjects, saveSlot, type SlotRow, type Subject } from '@/database/repositories/attendance';
@@ -93,7 +93,7 @@ function SlotSheet({ draft, setDraft, subjects, onClose }: {
   };
 
   return (
-    <Sheet visible={!!draft} onClose={() => onClose(false)} title={cur?.id ? 'Edit class' : 'Add class'}>
+    <Sheet visible={!!draft} onClose={() => onClose(false)} title={cur?.id ? 'Edit class' : 'Add class'} height={Math.round(Dimensions.get('window').height * 0.75)} scrollable>
       {cur ? (
         <View style={{ gap: 14 }}>
           <Row gap={6} style={{ flexWrap: 'wrap' }}>

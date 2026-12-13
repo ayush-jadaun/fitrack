@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { dayKey } from '@/database/db';
@@ -11,10 +10,14 @@ import { DayClasses } from './DayClasses';
 /** Today screen: today's classes with one-tap marking, plus subjects below their minimum. Hidden when there's nothing to show. */
 export function AttendanceTodayCard() {
   const c = useColors();
-  const [day] = useState(() => dayKey());
-  const { data, reload } = useQuery(async () => ({ view: await dayClasses(day), s: await subjectStats() }), [day]);
+  // "today" is read at load time (every focus), not frozen at mount
+  const { data, reload } = useQuery(async () => {
+    const day = dayKey();
+    const [view, s] = await Promise.all([dayClasses(day), subjectStats()]);
+    return { view, s, day };
+  });
   if (!data) return null;
-  const { view, s } = data;
+  const { view, s, day } = data;
 
   // Stays off Today until attendance is set up (start from the Attendance tab), and on days with nothing to do
   // (holidays, weekends) unless a subject is below its minimum.

@@ -9,8 +9,8 @@ export type Run = {
   splits: string | null; best_efforts: string | null; route: string | null; notes: string | null;
 };
 
-export const listRuns = (limit = 100) =>
-  db.getAllAsync<Run>("SELECT * FROM runs WHERE status = 'completed' ORDER BY start_time DESC LIMIT ?", limit);
+export const listRuns = (limit = 100, offset = 0) =>
+  db.getAllAsync<Run>("SELECT * FROM runs WHERE status = 'completed' ORDER BY start_time DESC LIMIT ? OFFSET ?", limit, offset);
 
 export const getRun = (id: string) => db.getFirstAsync<Run>('SELECT * FROM runs WHERE id = ?', id);
 export const setRunNotes = (id: string, notes: string) => db.runAsync('UPDATE runs SET notes = ?, updated_at = ? WHERE id = ?', notes, now(), id);

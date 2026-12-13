@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { weightGoalStatus } from '@/features/profile/weightGoal';
 import { useSettings } from '@/hooks/useSettings';
+import { startOfDay } from '@/database/db';
 import { round, weightOut } from '@/utils/units';
 import { useColors } from './theme';
 import { Bar, Card, Info, Row, T } from './ui';
@@ -13,7 +13,8 @@ const fmtDate = (t: number) => new Date(t).toLocaleDateString([], { day: 'numeri
 export function WeightGoalCard({ currentKg }: { currentKg: number | null }) {
   const c = useColors();
   const { goals, units } = useSettings();
-  const [now] = useState(() => Date.now());
+  // read each render (day granularity): the Fitness tab stays mounted for days, a mount-time clock would freeze
+  const now = startOfDay();
   const g = goals.weightGoal;
   if (!g || currentKg == null) return null;
   const s = weightGoalStatus(g, currentKg, now);

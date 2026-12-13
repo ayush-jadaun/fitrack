@@ -6,7 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { addManualRun, type RunMode } from '@/features/running/tracker';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Card, Row, Screen, Segmented, T } from '@/components/ui';
+import { Card, Row, Segmented, T } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
+import { haptic } from '@/components/motion';
 import { Input } from '@/components/nm/input';
 import { Textarea } from '@/components/nm/textarea';
 import { Tag } from '@/components/nm/tag';
@@ -29,16 +31,26 @@ export default function ManualRun() {
   const pace = d > 0 && dur > 0 ? dur / d : 0;
 
   async function save() {
-    if (d <= 0 || dur <= 0) return Alert.alert('Enter distance and duration');
+    if (d <= 0 || dur <= 0) return haptic.error(), Alert.alert('Enter distance and duration');
     await addManualRun({ mode, distance_m: distIn(d, units), duration_s: dur, start_time: Date.now() - dur * 1000 - daysAgo * 86_400_000, notes });
+    haptic.success();
     router.back();
   }
 
   return (
-    <Screen>
-      <Segmented value={mode} onChange={setMode} options={[
-        { key: 'treadmill', label: 'Treadmill' }, { key: 'indoor_walk', label: 'Indoor walk' }, { key: 'run', label: 'Run' }, { key: 'walk', label: 'Walk' },
-      ]} />
+    <FormScreen footer={
+      <View style={{ flex: 1 }}>
+        <Button size="lg" fullWidth disabled={d <= 0 || dur <= 0} onPress={save} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />}>
+          {d > 0 && dur > 0 ? `Save · ${num(dist)} ${units.distance} in ${fmtDuration(dur)}` : 'Save'}
+        </Button>
+      </View>
+    }>
+      {/* four options: "Indoor walk" was truncated in a segmented control */}
+      <Row gap={6} style={{ flexWrap: 'wrap' }}>
+        {([['treadmill', 'Treadmill'], ['indoor_walk', 'Indoor walk'], ['run', 'Run'], ['walk', 'Walk']] as [RunMode, string][]).map(([k, l]) => (
+          <Tag key={k} label={l} selected={mode === k} onPress={() => setMode(k)} />
+        ))}
+      </Row>
       <Card>
         <Input label="Distance" keyboardType="decimal-pad" value={dist} onChangeText={setDist} placeholder="5.0" suffixText={units.distance} selectTextOnFocus />
         <T v="small">DURATION</T>
@@ -59,7 +71,6 @@ export default function ManualRun() {
         </Row>
         <Textarea label="Notes" value={notes} onChangeText={setNotes} placeholder="Optional: incline, how it felt…" minRows={2} maxRows={5} />
       </Card>
-      <Button size="lg" fullWidth disabled={d <= 0 || dur <= 0} onPress={save} iconLeft={<Ionicons name="checkmark" size={20} color={c.accentText} />}>Save</Button>
-    </Screen>
+    </FormScreen>
   );
 }

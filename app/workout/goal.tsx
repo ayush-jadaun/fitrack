@@ -111,7 +111,11 @@ export default function GoalDetail() {
   };
 
   return (
-    <Screen>
+    <Screen footer={
+      <View style={{ flex: 1 }}>
+        <Button size="lg" fullWidth onPress={() => setAdding(true)} iconLeft={<Ionicons name="add" size={20} color={c.accentText} />}>Add a step</Button>
+      </View>
+    }>
       <View style={{ gap: 2 }}>
         <T v="h1">{l.name}</T>
         <T v="muted">{`${reached} of ${l.steps.length} steps reached${l.reps > 1 ? ` · sets of ${l.reps}+ reps` : ''}`}</T>
@@ -180,7 +184,6 @@ export default function GoalDetail() {
         </Card>
       </Animated.View>
 
-      <Button size="lg" fullWidth onPress={() => setAdding(true)} iconLeft={<Ionicons name="add" size={20} color={c.accentText} />}>Add a step</Button>
       <Button variant="outline" fullWidth onPress={() => router.push({ pathname: '/workout/exercise', params: { id: ex } })}
         iconLeft={<Ionicons name="stats-chart" size={16} color={c.text} />}>Exercise history</Button>
       <Button variant="ghost" fullWidth color={c.danger} iconLeft={<Ionicons name="trash-outline" size={18} color={c.danger} />}

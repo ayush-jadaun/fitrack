@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { e1rm, exerciseHistory, exercisePRs, getExercise, sessionsSeries } from '@/database/repositories/workouts';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { CardSection, Row, Screen, Stat, T, Loading, Info } from '@/components/ui';
+import { CardSection, Item, Row, Screen, Stat, T, Loading, Info } from '@/components/ui';
 import { Badge } from '@/components/nm/badge';
 import { EmptyState } from '@/components/nm/empty-state';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +18,8 @@ export default function ExerciseScreen() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const units = useSettings((s) => s.units);
+  const [howTo, setHowTo] = useState<boolean | null>(null); // null = default: open only until there are records
+  const [allSessions, setAllSessions] = useState(false);
   const { data } = useQuery(async () => {
     const [ex, rows] = await Promise.all([getExercise(id), exerciseHistory(id)]);
     return { ex, prs: exercisePRs(rows), sessions: sessionsSeries(rows) };
@@ -35,13 +38,18 @@ export default function ExerciseScreen() {
           {ex.is_custom ? <Badge variant="info" appearance="soft">custom</Badge> : null}
         </Row>
       </View>
+      {/* the how-to (photos, muscle maps, cues) is long: behind a tap once you've logged it, open while it's new */}
       {ex.primary_muscles || ex.instructions ? (
-        <CardSection title="How to" icon="information-circle-outline">
-          <ExerciseMotion id={ex.id} name={ex.name} primary={ex.primary_muscles} secondary={ex.secondary_muscles} />
-          {demoImages(ex.id) && <T v="small">Images: free-exercise-db (public domain)</T>}
-          {ex.primary_muscles ? <T>Primary: {ex.primary_muscles}{ex.secondary_muscles ? `\nSecondary: ${ex.secondary_muscles}` : ''}</T> : null}
-          {ex.instructions ? <T v="muted">{ex.instructions}</T> : null}
-        </CardSection>
+        (howTo ?? !prs.heaviest) ? (
+          <CardSection title="How to" icon="information-circle-outline">
+            <ExerciseMotion id={ex.id} name={ex.name} primary={ex.primary_muscles} secondary={ex.secondary_muscles} />
+            {demoImages(ex.id) && <T v="small">Images: free-exercise-db (public domain)</T>}
+            {ex.primary_muscles ? <T>Primary: {ex.primary_muscles}{ex.secondary_muscles ? `\nSecondary: ${ex.secondary_muscles}` : ''}</T> : null}
+            {ex.instructions ? <T v="muted">{ex.instructions}</T> : null}
+          </CardSection>
+        ) : (
+          <Item icon="information-circle-outline" title="How to do it" sub={ex.primary_muscles || undefined} onPress={() => setHowTo(true)} />
+        )
       ) : null}
 
       {!prs.heaviest ? (
@@ -67,7 +75,7 @@ export default function ExerciseScreen() {
 
       {sessions.length > 0 && (
         <CardSection title="History" icon="time-outline" right={<T v="small">top set per session</T>}>
-          {[...sessions].reverse().map((s) => (
+          {[...sessions].reverse().slice(0, allSessions ? undefined : 5).map((s) => (
             <Row key={s.t} style={{ paddingVertical: 8, borderTopWidth: 1, borderColor: c.border }}>
               <View style={{ flex: 1 }}>
                 <T v="h3">{`${w(s.top.weight_kg)} × ${s.top.reps}`}</T>
@@ -76,8 +84,10 @@ export default function ExerciseScreen() {
               <Badge variant="secondary">{`max ~${round(weightOut(s.e1rm, units), 1)}`}</Badge>
             </Row>
           ))}
+          {!allSessions && sessions.length > 5 && <Item icon="chevron-down" title={`Show all ${sessions.length}`} onPress={() => setAllSessions(true)} right={<View />} />}
         </CardSection>
       )}
+
     </Screen>
   );
 }

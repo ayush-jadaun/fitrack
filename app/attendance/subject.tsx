@@ -18,6 +18,7 @@ export default function SubjectScreen() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [editing, setEditing] = useState<Subject | null | undefined>(undefined);
+  const [all, setAll] = useState(false);
   const { data, reload } = useQuery(async () => ({
     subject: await getSubject(id), stat: (await subjectStats()).stats.find((s) => s.id === id), history: await subjectHistory(id),
   }), [id]);
@@ -52,7 +53,7 @@ export default function SubjectScreen() {
       <T v="small">HISTORY · tap to change, hold to delete</T>
       {history.length === 0 ? <T v="muted">Nothing marked yet.</T> : (
         <Card style={{ gap: 2 }}>
-          {history.map((h) => (
+          {(all ? history : history.slice(0, 10)).map((h) => (
             <Pressable key={h.id}
               onPress={() => { haptic.tap(); setRecordStatus(h.id, NEXT[h.status]).then(reload); }}
               onLongPress={async () => {
@@ -61,12 +62,13 @@ export default function SubjectScreen() {
                 reload();
                 toast(`Deleted ${fmtDay(h.day)}${h.start ? ` · ${h.start}` : ''}`, async () => { await undo(); reload(); });
               }}>
-              <Row style={{ justifyContent: 'space-between', paddingVertical: 8 }}>
-                <T>{`${fmtDay(h.day)}${h.start ? ` · ${h.start}` : ''}${h.slot_id ? '' : ' · extra'}`}</T>
+              <Row style={{ justifyContent: 'space-between', paddingVertical: 10 }}>
+                <T style={{ flex: 1 }} numberOfLines={1}>{`${fmtDay(h.day)}${h.start ? ` · ${h.start}` : ''}${h.slot_id ? '' : ' · extra'}`}</T>
                 <T v="small" color={tone[h.status]} style={{ fontWeight: '700' }}>{h.status}</T>
               </Row>
             </Pressable>
           ))}
+          {!all && history.length > 10 && <Btn small kind="ghost" title={`Show all ${history.length}`} onPress={() => { haptic.select(); setAll(true); }} />}
         </Card>
       )}
 

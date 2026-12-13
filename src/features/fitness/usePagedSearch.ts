@@ -8,6 +8,7 @@ const PAGE = 30;
  */
 export function usePagedSearch<T>(fetch: (limit: number, offset: number) => Promise<T[]>, deps: unknown[], enabled = true) {
   const [items, setItems] = useState<T[]>([]);
+  const [loaded, setLoaded] = useState(false); // first page arrived: lets callers tell "loading" from "empty"
   const gen = useRef(0);
   const done = useRef(false);
   const busy = useRef(false);
@@ -23,8 +24,8 @@ export function usePagedSearch<T>(fetch: (limit: number, offset: number) => Prom
       fetchRef.current(PAGE, 0).then((r) => {
         if (g !== gen.current) return;
         done.current = r.length < PAGE; busy.current = false;
-        setItems(r);
-      });
+        setItems(r); setLoaded(true);
+      }).catch(() => { busy.current = false; });
     }, 150);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -38,8 +39,8 @@ export function usePagedSearch<T>(fetch: (limit: number, offset: number) => Prom
       if (g !== gen.current) return;
       done.current = r.length < PAGE; busy.current = false;
       setItems((now) => [...now, ...r]);
-    });
+    }).catch(() => { busy.current = false; });
   }, []);
 
-  return { items, more };
+  return { items, more, loaded };
 }

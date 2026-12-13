@@ -10,7 +10,8 @@ import { avgSince, trendChange, trendLine } from '@/features/body/trend';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
-import { Btn, Card, CardSection, Icon, Input, Row, Screen, Segmented, Stat, T, Loading, Info } from '@/components/ui';
+import { Btn, Card, CardSection, Icon, Input, Row, Segmented, Stat, T, Loading, Info } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
 import { Tag } from '@/components/nm/tag';
 import { EmptyState } from '@/components/nm/empty-state';
 import { LineChart } from '@/components/charts';
@@ -65,7 +66,7 @@ export default function Body() {
     { text: 'Camera', onPress: async () => {
       if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) return;
       const r = await ImagePicker.launchCameraAsync({ quality: 0.6 });
-      if (!r.canceled) { await addPhoto(pose, r.assets[0].uri); reload(); }
+      if (!r.canceled) { await addPhoto(pose, r.assets[0].uri); haptic.success(); reload(); }
     } },
     { text: 'Gallery', onPress: async () => {
       const r = await ImagePicker.launchImageLibraryAsync({ quality: 0.6, mediaTypes: ['images'] });
@@ -77,7 +78,7 @@ export default function Body() {
   const tapeTypes = [...TAPE, ...data.types.filter((t) => t.startsWith('custom:'))];
 
   return (
-    <Screen sticky={
+    <FormScreen sticky={
       <Segmented value={tab} onChange={(k) => { haptic.select(); setTab(k); }} options={[
         { key: 'weight', label: 'Weight' }, { key: 'tape', label: 'Tape' }, { key: 'comp', label: 'Comp.' }, { key: 'photos', label: 'Photos' },
       ]} />
@@ -209,6 +210,7 @@ export default function Body() {
             return (
               <Pressable key={p.id} style={{ width: '31.5%' }}
                 onPress={() => setCompare(on ? compare.filter((x) => x.id !== p.id) : [...compare, p].slice(-2))}
+                accessibilityLabel={`${p.pose} photo, ${new Date(p.recorded_at).toLocaleDateString()}. Tap to compare, hold to delete`}
                 onLongPress={() => Alert.alert('Delete photo?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deletePhoto(p).then(reload) }])}>
                 <Image source={{ uri: photoUri(p) }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 8, borderWidth: on ? 3 : 0, borderColor: c.accent }} />
                 <T v="small">{new Date(p.recorded_at).toLocaleDateString([], { day: 'numeric', month: 'short' })} · {p.pose}</T>
@@ -217,7 +219,7 @@ export default function Body() {
           })}
         </View>
       </>)}
-    </Screen>
+    </FormScreen>
   );
 }
 

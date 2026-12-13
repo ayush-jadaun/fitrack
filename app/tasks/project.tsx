@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { PROJECT_COLORS, boardTasks, deleteProject, listProjects, projectTasks, saveProject } from '@/database/repositories/tasks';
 import { compareTasks } from '@/features/tasks/logic';
-import { useQuery } from '@/hooks/useQuery';
+import { reloadAllQueries, useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
 import { Card, Loading, Row, Screen, T } from '@/components/ui';
 import { Button } from '@/components/nm/button';
@@ -13,6 +13,7 @@ import { TaskRow, useTaskActions } from '@/components/tasks/TaskRow';
 import { QuickAddTask } from '@/components/tasks/QuickAddTask';
 import { LayoutToggle, TaskBoard, useTaskLayout } from '@/components/tasks/TaskBoard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 
 /** One list (or the Inbox = tasks without a list): its open tasks, quick add into it, rename/colour (behind Edit), delete with Undo. */
 export default function ProjectScreen() {
@@ -20,6 +21,7 @@ export default function ProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const inbox = id === 'inbox';
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const l = useTaskLayout(`list.${id}`);
   const board = l.layout === 'board';
   const { data, reload } = useQuery(async () => {
@@ -39,14 +41,14 @@ export default function ProjectScreen() {
     haptic.heavy();
     const undo = await deleteProject(p!.id);
     router.back();
-    toast(`Deleted "${p!.name}" · tasks moved to Inbox`, undo);
+    toast(`Deleted "${p!.name}" · tasks moved to Inbox`, async () => { await undo(); reloadAllQueries(); });
   };
 
   const header = (
     <Stack.Screen options={{
       title,
       headerRight: inbox ? undefined : () => (
-        <Pressable onPress={() => { haptic.select(); setEditing(!editing); }} hitSlop={10}>
+        <Pressable onPress={() => { haptic.select(); setEditing(!editing); }} hitSlop={12} accessibilityRole="button" accessibilityLabel={editing ? 'Done editing list' : 'Edit list'}>
           <T v="small" color={c.accent} style={{ fontWeight: '700' }}>{editing ? 'Done' : 'Edit'}</T>
         </Pressable>
       ),
@@ -55,11 +57,15 @@ export default function ProjectScreen() {
 
   if (board && !editing) {
     return (
-      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: 16, paddingBottom: insets.bottom + 16, gap: 12 }}>
-        {header}
-        <View style={{ paddingHorizontal: 16 }}><LayoutToggle l={l} projectGrouping={false} /></View>
-        <TaskBoard tasks={data.tasks} by={l.group === 'project' ? 'stage' : l.group} projects={[]} projectId={inbox ? null : id} onChange={reload} />
-      </View>
+      // KAV owns paddingBottom, so the layout padding lives on the inner View
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight - insets.bottom}
+        style={{ flex: 1, backgroundColor: c.bg }}>
+        <View style={{ flex: 1, paddingTop: 16, paddingBottom: insets.bottom + 16, gap: 12 }}>
+          {header}
+          <View style={{ paddingHorizontal: 16 }}><LayoutToggle l={l} projectGrouping={false} /></View>
+          <TaskBoard tasks={data.tasks} by={l.group === 'project' ? 'stage' : l.group} projects={[]} projectId={inbox ? null : id} onChange={reload} />
+        </View>
+      </KeyboardAvoidingView>
     );
   }
 

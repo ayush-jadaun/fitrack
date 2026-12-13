@@ -4,7 +4,8 @@ import { Alert } from '@/components/Dialog';
 import { MICROS, type MicroKey } from '@/features/nutrition/micros';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type Meal, addCustomFood, getFood, logFood } from '@/database/repositories/nutrition';
-import { Btn, Card, Input, Row, Screen, Segmented, T } from '@/components/ui';
+import { Btn, Card, Input, Row, Segmented, T } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
 import { num } from '@/utils/units';
 import { haptic } from '@/components/motion';
 
@@ -59,6 +60,7 @@ export default function CustomFood() {
     });
     if (isQuick && meal && day) {
       await logFood(id, meal, S, day);
+      haptic.success();
       router.dismissTo('/nutrition');
       return;
     }
@@ -68,7 +70,7 @@ export default function CustomFood() {
 
   if (isQuick) {
     return (
-      <Screen footer={<View style={{ flex: 1 }}><Btn title={`Log it${num(f.kcal) ? ` · ${Math.round(num(f.kcal)!)} kcal` : ''}`} icon="checkmark" onPress={save} /></View>}>
+      <FormScreen footer={<View style={{ flex: 1 }}><Btn title={`Log it${num(f.kcal) ? ` · ${Math.round(num(f.kcal)!)} kcal` : ''}`} icon="checkmark" onPress={save} /></View>}>
         <Card>
           <T v="h2">Quick add to {meal}</T>
           <T v="small">A rough estimate beats not logging.</T>
@@ -80,12 +82,12 @@ export default function CustomFood() {
             <Input label="Fat g" keyboardType="decimal-pad" value={f.fat} onChangeText={set('fat')} placeholder="optional" />
           </Row>
         </Card>
-      </Screen>
+      </FormScreen>
     );
   }
 
   return (
-    <Screen footer={<View style={{ flex: 1 }}><Btn title="Save food" icon="checkmark" onPress={save} /></View>}>
+    <FormScreen footer={<View style={{ flex: 1 }}><Btn title="Save food" icon="checkmark" onPress={save} /></View>}>
       <Input label="Name" value={f.name} onChangeText={set('name')} placeholder="e.g. Mom's rajma, Amul protein lassi" />
       <Row>
         <Input label="Serving name" value={f.serving_name} onChangeText={set('serving_name')} />
@@ -112,6 +114,6 @@ export default function CustomFood() {
         </View>
       )}
       <Input label="Source" value={f.source} onChangeText={set('source')} placeholder="Package label, recipe, IFCT…" />
-    </Screen>
+    </FormScreen>
   );
 }

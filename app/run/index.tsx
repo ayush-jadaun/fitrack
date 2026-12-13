@@ -11,6 +11,7 @@ import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
 import { RouteTrace } from '@/components/RouteTrace';
+import { RunRow } from '@/features/running/RunRow';
 import { Bar, Btn, Card, CardSection, Icon, Press, Row, Screen, Segmented, T } from '@/components/ui';
 import { distOut, fmtDuration, fmtPace, round } from '@/utils/units';
 
@@ -21,10 +22,9 @@ export default function RunTab() {
   const { units, goals } = useSettings();
   const [mode, setMode] = useState<'run' | 'walk'>('run');
   const [busy, setBusy] = useState(false);
-  const [showAll, setShowAll] = useState(false);
   const { data } = useQuery(async () => {
     const ws = weekStart();
-    const [active, runs, prs, perm, week] = await Promise.all([getActiveRun(), listRuns(), runPRs(), checkPermissions(), runsBetween(ws, ws + 7 * DAY_MS)]);
+    const [active, runs, prs, perm, week] = await Promise.all([getActiveRun(), listRuns(11), runPRs(), checkPermissions(), runsBetween(ws, ws + 7 * DAY_MS)]);
     return { active, runs, prs, perm, week };
   });
 
@@ -135,20 +135,8 @@ export default function RunTab() {
         <T v="h3">Activities</T>
         <Btn small kind="ghost" icon="create-outline" title="Add manually" onPress={() => router.push('/run/manual')} />
       </Row>
-      {(showAll ? runs : runs.slice(1, 11)).map(({ r, route }) => (
-        <Card key={r.id} onPress={() => router.push(`/run/${r.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <View style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-            {route.length > 1 ? <RouteTrace route={route} width={56} height={56} color={c.accent} glow={false} pad={8} />
-              : <Icon name={r.mode.includes('walk') ? 'footsteps' : 'speedometer'} color={c.muted} />}
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <T v="h3">{`${round(distOut(r.distance_m ?? 0, units), 2)} ${units.distance}`}</T>
-            <T v="small">{new Date(r.start_time).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} · {fmtDuration(r.duration_s)} · {fmtPace(r.avg_pace, units)}</T>
-          </View>
-          <Icon name="chevron-forward" color={c.muted} />
-        </Card>
-      ))}
-      {!showAll && runs.length > 11 && <Btn kind="ghost" title={`Show all ${runs.length}`} onPress={() => setShowAll(true)} />}
+      {runs.slice(1, 11).map(({ r }) => <RunRow key={r.id} r={r} />)}
+      {runs.length > 10 && <Btn kind="ghost" title="Show all activities" onPress={() => router.push('/run/history')} />}
     </Screen>
   );
 }

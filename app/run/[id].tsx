@@ -11,6 +11,8 @@ import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
 import { Btn, Card, Icon, Input, Row, Screen, Section, Stat, T, Loading } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
+import { haptic } from '@/components/motion';
 import { distUnitM, fmtDist, fmtDuration, fmtPace } from '@/utils/units';
 
 const MODE: Record<string, string> = { run: 'Run', walk: 'Walk', treadmill: 'Treadmill run', indoor_walk: 'Indoor walk' };
@@ -41,7 +43,11 @@ export default function RunDetail() {
 
   const prs = data.prs;
   return (
-    <Screen>
+    <FormScreen footer={
+      <View style={{ flex: 1 }}>
+        <Btn title="Share run" icon="share-social" onPress={() => router.push({ pathname: '/run/card', params: { id: run.id } })} />
+      </View>
+    }>
       {/* map hero, then the headline number (Runna / Nike Run Club pattern) */}
       {route.length > 1 && <RouteMap route={route} height={300} />}
       <View>
@@ -73,7 +79,6 @@ export default function RunDetail() {
           <Stat label="Moving" value={fmtDuration(run.moving_s)} sub={`elapsed ${fmtDuration(run.end_time ? (run.end_time - run.start_time) / 1000 : null)}`} />
         </Row>
       </Card>
-      <Btn title="Share run" icon="share-social" onPress={() => router.push({ pathname: '/run/card', params: { id: run.id } })} style={{ paddingVertical: 16 }} />
       {run.gps_quality != null && (
         <T v="small">GPS quality {Math.round(run.gps_quality * 100)}%{prEligible(run) ? '' : ' · not counted for records'}</T>
       )}
@@ -108,9 +113,9 @@ export default function RunDetail() {
       <Row>
         {route.length > 1 && <Btn title="Export GPX" icon="share-outline" kind="secondary" onPress={() => exportGpx(run).catch((e) => Alert.alert('Export failed', String(e)))} style={{ flex: 1 }} />}
         <Btn title="Delete" icon="trash-outline" kind="ghost" onPress={() => Alert.alert('Delete activity?', 'This cannot be undone.', [
-          { text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { await deleteRun(run.id); router.back(); } },
+          { text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { haptic.heavy(); await deleteRun(run.id); router.back(); } },
         ])} />
       </Row>
-    </Screen>
+    </FormScreen>
   );
 }

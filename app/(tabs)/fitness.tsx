@@ -149,7 +149,7 @@ export default function FitnessTab() {
                 <T v="small" color={c.text}>Net today <T v="small" color={e.tonight < 0 ? c.good : c.carbs}>{e.tonight < 0 ? '−' : '+'}{Math.abs(Math.round(e.tonight))} kcal</T></T>
                 <Info title="Net energy today" text={why} size={15} />
               </Row>
-              <Pressable onPress={() => router.push('/forecast')} hitSlop={8}><T v="small" color={c.accent}>Forecast ›</T></Pressable>
+              <Pressable onPress={() => router.push('/forecast')} hitSlop={12} accessibilityRole="link"><T v="small" color={c.accent}>Forecast ›</T></Pressable>
             </Row>
           ) : (
             <Pressable onPress={() => router.push('/onboarding')}><T v="small" color={c.accent}>Finish your profile to see your daily balance ›</T></Pressable>
@@ -171,11 +171,14 @@ export default function FitnessTab() {
             <T v="h2">{round(distOut(d.runDist, units), 1)}<T v="small"> {units.distance}</T></T>
             <T v="small" numberOfLines={1}>{round(distOut(d.weekKm, units), 1)}/{round(distOut(goals.weeklyRunKm * 1000, units), 0)} {units.distance} wk</T>
           </Card>
-          <Card style={{ flex: 1 }}>
-            <Icon name="footsteps" color={c.protein} />
-            <T v="h2">{d.steps == null ? '—' : d.steps >= 1000 ? `${(d.steps / 1000).toFixed(1)}k` : d.steps}</T>
-            <T v="small" numberOfLines={1}>Steps · {goals.steps / 1000}k</T>
-          </Card>
+          {/* no step source (no Health access): hide the tile instead of a permanent dash */}
+          {d.steps != null && (
+            <Card style={{ flex: 1 }}>
+              <Icon name="footsteps" color={c.protein} />
+              <T v="h2">{d.steps >= 1000 ? `${(d.steps / 1000).toFixed(1)}k` : d.steps}</T>
+              <T v="small" numberOfLines={1}>Steps · {goals.steps / 1000}k</T>
+            </Card>
+          )}
         </Row>
 
         <Card>
@@ -183,7 +186,10 @@ export default function FitnessTab() {
             <Row gap={6}><Icon name="water" color={c.protein} size={18} /><T v="h3">{(d.water / 1000).toFixed(2)} L</T><T v="small">of {(goals.waterMl / 1000).toFixed(1)} L</T>{met.water && <Icon name="checkmark-circle" size={14} color={c.protein} />}</Row>
             <Row gap={4}>
               <Btn small kind="secondary" title="+250" onPress={() => addWater(250, today).then(reload)} />
-              <Btn small kind="ghost" icon="arrow-undo-outline" title="" onPress={() => undoWater(today).then(reload)} />
+              <Press onPress={() => undoWater(today).then(reload)} accessibilityLabel="Undo last water" hitSlop={8}
+                style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="arrow-undo-outline" size={18} color={c.accent} />
+              </Press>
             </Row>
           </Row>
           <Bar value={d.water} max={goals.waterMl} color={c.protein} />
@@ -201,7 +207,8 @@ export default function FitnessTab() {
             ? <LineChart points={d.weights.map((w) => ({ x: w.recorded_at, y: weightOut(w.value, units) }))} trend={tl.map((p) => ({ x: p.x, y: weightOut(p.y, units) }))} height={80} />
             : <T v="small">Trend appears after a few weigh-ins</T>}
         </Card>
-        <View style={{ height: 70 }} />
+        {/* room for the quick-add button above the tab bar */}
+        <View style={{ height: 96 }} />
       </Screen>
       <QuickAdd onChanged={reload} />
     </View>

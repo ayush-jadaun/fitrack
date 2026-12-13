@@ -43,7 +43,7 @@ export function LayoutToggle({ l, projectGrouping = true }: { l: ReturnType<type
         <Segmented value={l.layout} onChange={l.setLayout} options={[{ key: 'list', label: 'List' }, { key: 'board', label: 'Board' }]} />
       </View>
       {l.layout === 'board' && (
-        <Press onPress={() => setOpen(true)} accessibilityLabel="Group the board by"
+        <Press onPress={() => setOpen(true)} hitSlop={4} accessibilityLabel="Group the board by"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 40, borderRadius: 10, backgroundColor: c.surface }}>
           <Ionicons name="options-outline" size={16} color={c.accent} />
           <T v="small" color={c.text}>{GROUPS.find((g) => g.key === l.group)?.label ?? 'Stage'}</T>

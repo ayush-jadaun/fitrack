@@ -29,7 +29,7 @@ export default function TargetsSettings() {
   const setGoal = (k: Exclude<keyof Settings['goals'], 'weightGoal'>) => (n: number | null) => n != null && n >= 0 && s.update({ goals: { ...goals, [k]: n } });
 
   return (
-    <Screen footer={<Btn kind="secondary" icon="calculator-outline" title="Recalculate from scratch" onPress={() => router.push('/onboarding')} style={{ flex: 1 }} />}>
+    <Screen>
       <Group fields title="Weight goal">
         <NumField label={`Target weight ${units.weight}`} value={wg ? round(weightOut(wg.targetKg, units), 1) : null}
           onCommit={(n) => setWeightGoal(n ? weightIn(n, units) : null)} />
@@ -60,6 +60,8 @@ export default function TargetsSettings() {
         <Segmented value={profile.sex ?? 'unset'} onChange={(v) => s.update({ profile: { ...profile, sex: v === 'unset' ? null : v } })}
           options={[{ key: 'male', label: 'Male' }, { key: 'female', label: 'Female' }, { key: 'unset', label: 'Not set' }]} />
       </Group>
+      {/* rare, and it replaces everything above: a quiet link, not a permanent CTA bar */}
+      <Btn small kind="ghost" icon="calculator-outline" title="Recalculate from scratch" onPress={() => router.push('/onboarding')} />
     </Screen>
   );
 }

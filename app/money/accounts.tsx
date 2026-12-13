@@ -10,7 +10,7 @@ import { Tag } from '@/components/nm/tag';
 import { Alert } from '@/components/Dialog';
 import { haptic } from '@/components/motion';
 import { toast } from '@/components/undo';
-import { View } from 'react-native';
+import { Dimensions, View } from 'react-native';
 
 const TYPES: { key: Account['type']; label: string; icon: IconName }[] = [
   { key: 'bank', label: 'Bank', icon: 'business-outline' }, { key: 'cash', label: 'Cash', icon: 'cash-outline' },
@@ -61,7 +61,7 @@ export default function Accounts() {
       </Row>
       <T v="small">The balance is your opening balance plus everything logged here. If it drifts from the bank app, adjust the opening balance.</T>
 
-      <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit account' : 'New account'}>
+      <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit account' : 'New account'} height={Math.round(Dimensions.get('window').height * 0.75)} scrollable>
         {edit && (
           <Card style={{ gap: 12 }}>
             <Input label="Name" value={edit.name} onChangeText={(name) => setEdit({ ...edit, name })} placeholder="e.g. HDFC 1234" />

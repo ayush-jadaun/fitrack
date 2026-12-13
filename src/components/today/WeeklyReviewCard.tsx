@@ -63,10 +63,10 @@ export const WeeklyReviewCard = memo(function WeeklyReviewCard() {
   return (
     <Card style={{ gap: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
           <Ionicons name="calendar-clear" size={18} color={c.accent} />
           <T v="h3">Your week</T>
-          <T v="small">{`${short(w.start)} – ${short(w.end)}`}</T>
+          <T v="small" numberOfLines={1} style={{ flexShrink: 1 }}>{`${short(w.start)} – ${short(w.end)}`}</T>
         </View>
         <Pressable onPress={dismiss} hitSlop={14} accessibilityRole="button" accessibilityLabel="Dismiss weekly review">
           <Ionicons name="close" size={20} color={c.muted} />

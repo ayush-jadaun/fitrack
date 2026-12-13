@@ -23,12 +23,13 @@ const dueIn = (d: number) => (d < 0 ? 'overdue' : d === 0 ? 'today' : d === 1 ? 
 
 function MoneyHome() {
   const c = useColors();
-  const [month, setMonth] = useState(dayKey());
+  // null = the current month, resolved at load time: the tab stays mounted across midnight / month end
+  const [picked, setMonth] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const { data, reload } = useQuery(async () => {
-    const [m, accounts, bills] = await Promise.all([monthOverview(month), listAccounts(), listBills()]);
+    const [m, accounts, bills] = await Promise.all([monthOverview(picked ?? dayKey()), listAccounts(), listBills()]);
     return { m, accounts, bills };
-  }, [month]);
+  }, [picked]);
   const actions = useTxnActions(reload);
   const derived = useMemo(() => data && ({
     total: data.accounts.reduce((a, b) => a + b.balance, 0),
@@ -36,10 +37,15 @@ function MoneyHome() {
   }), [data]);
   if (!data || !derived) return <Loading />;
   const { m, accounts, bills } = data;
-  const current = month.slice(0, 7) === dayKey().slice(0, 7);
+  const month = picked ?? dayKey();
+  const current = m.from.slice(0, 7) === dayKey().slice(0, 7);
   const label = new Date(`${m.from}T00:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' });
   const tone = (s: 'ok' | 'warn' | 'over') => (s === 'over' ? c.danger : s === 'warn' ? c.warn : c.good);
-  const shift = (n: number) => { haptic.select(); setMonth(shiftMonth(month, n)); };
+  const shift = (n: number) => {
+    haptic.select();
+    const next = shiftMonth(month, n);
+    setMonth(next.slice(0, 7) === dayKey().slice(0, 7) ? null : next);
+  };
 
   const sticky = (
     <Row style={{ justifyContent: 'space-between' }}>

@@ -5,7 +5,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { db } from '@/database/db';
 import { type Food, type Meal, addCustomFood, getFood, logFood, macrosFor } from '@/database/repositories/nutrition';
 import { useColors } from '@/components/theme';
-import { Btn, Card, Row, Screen, Segmented, T } from '@/components/ui';
+import { Btn, Card, Row, Segmented, T } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
 import { haptic } from '@/components/motion';
 import { Input } from '@/components/nm/input';
 import { Tag } from '@/components/nm/tag';
@@ -78,11 +79,12 @@ export default function ProteinShake() {
       source: `Protein shake builder: ${n} × ${sg} g ${TYPES[kind].label} (label: ${num(kcal)} kcal, ${num(p)} g P per scoop)${mMl ? ` + ${mMl} ml ${mf?.name}` : ''}`,
     });
     await logFood(id, meal, shakeG, day);
+    haptic.success();
     router.dismissTo('/nutrition');
   }
 
   return (
-    <Screen footer={meal && day ? (
+    <FormScreen footer={meal && day ? (
       <View style={{ flex: 1 }}><Btn title={`Log shake · ${Math.round(tot.protein)} g protein`} icon="checkmark" onPress={log} /></View>
     ) : undefined}>
       <Card>
@@ -130,6 +132,6 @@ export default function ProteinShake() {
         {mMl > 0 && <T v="small">{`Milk adds ${Math.round(mm.protein)} g protein and ${Math.round(mm.kcal)} kcal.`}</T>}
       </Card>
       <T v="small">Saved to My foods, so next time it's one tap from Recent.</T>
-    </Screen>
+    </FormScreen>
   );
 }

@@ -1,23 +1,25 @@
-import { ReactNode, useEffect } from 'react';
+import { ComponentRef, ReactNode, RefObject, useContext, useEffect, useRef, useState } from 'react';
 import {
-  Pressable, PressableProps, ScrollView, StyleSheet, Text, TextInputProps, TextStyle, View, ViewStyle,
+  Keyboard, Platform, Pressable, PressableProps, ScrollView, ScrollViewProps, StyleSheet, Text, TextInputProps, TextStyle, View, ViewStyle,
 } from 'react-native';
-import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { haptic } from './motion';
-import { GLASS_BAR_SPACE, GlassBar, GlassHeader } from './glass';
-import { SkeletonCard } from './nm/skeleton';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { NavigationContext } from 'expo-router/react-navigation';
+import { BottomTabBarHeightContext } from 'expo-router/tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { haptic } from './motion';
+import { SkeletonCard } from './nm/skeleton';
 import { Button as NmButton } from './nm/button';
 import { Input as NmInput } from './nm/input';
 import { Alert } from './Dialog';
+import { setToastFloor } from './undo';
+import { useColors, space } from './theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 export const Icon = ({ name, size = 20, color }: { name: IconName; size?: number; color?: string }) => {
   const c = useColors();
   return <Ionicons name={name} size={size} color={color ?? c.text} />;
 };
-import { useColors, space } from './theme';
 
 export { Glass, GlassBar, GlassHeader, GLASS_BAR_SPACE } from './glass';
 
@@ -26,20 +28,24 @@ const APressable = Animated.createAnimatedComponent(Pressable);
 
 /**
  * Bouncy pressable: springs to `scaleTo` while held and gives a light haptic when the press lands
- * (on the confirmed press, not press-in, so starting a scroll on top of it never buzzes).
+ * (on the confirmed press, not press-in, so starting a scroll on top of it never buzzes). Press-in waits a beat
+ * so a scroll that starts on it doesn't flicker the scale; long-press gets a firmer tap. No scale under Reduce Motion.
  */
-export function Press({ onPress, scaleTo = 0.97, haptics = true, style, children, ...rest }: Omit<PressableProps, 'style' | 'children'> & {
+export function Press({ onPress, onLongPress, scaleTo = 0.97, haptics = true, style, children, ...rest }: Omit<PressableProps, 'style' | 'children'> & {
   scaleTo?: number; haptics?: boolean; style?: ViewStyle | ViewStyle[]; children?: ReactNode;
 }) {
   const s = useSharedValue(1);
+  const still = useReducedMotion();
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
   return (
     <APressable
-      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityRole={onPress || onLongPress ? 'button' : undefined}
+      unstable_pressDelay={60}
       {...rest}
-      onPressIn={(e) => { s.set(withSpring(scaleTo, SPRING)); rest.onPressIn?.(e); }}
+      onPressIn={(e) => { if (!still) s.set(withSpring(scaleTo, SPRING)); rest.onPressIn?.(e); }}
       onPressOut={(e) => { s.set(withSpring(1, SPRING)); rest.onPressOut?.(e); }}
       onPress={onPress ? (e) => { if (haptics) haptic.tap(); onPress(e); } : undefined}
+      onLongPress={onLongPress ? (e) => { if (haptics) haptic.heavy(); onLongPress(e); } : undefined}
       style={[style, anim]}
     >
       {children}
@@ -47,29 +53,69 @@ export function Press({ onPress, scaleTo = 0.97, haptics = true, style, children
   );
 }
 
+/** How much of `ref`'s view the keyboard covers (0 when hidden). Works in sheets and with Android's adjustResize. */
+function useKeyboardOverlap(ref: RefObject<ComponentRef<typeof View> | null>, enabled: boolean) {
+  const [kb, setKb] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      ref.current?.measureInWindow((_x, y, _w, h) => setKb(Math.max(0, Math.round(y + h - e.endCoordinates.screenY))));
+    });
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(0));
+    return () => { show.remove(); hide.remove(); };
+  }, [ref, enabled]);
+  return kb;
+}
+
 /**
  * Page scaffold. `sticky` pins a frosted GlassHeader at the top while content scrolls under it;
- * `footer` floats a GlassBar (primary CTA) above the safe area and pads the content so nothing hides behind it.
+ * `footer` floats a GlassBar (primary CTA) and pads the content so nothing hides behind it.
+ * Bottom chrome is handled here: inside the tab navigator content clears the absolute tab bar and the bar floats
+ * above it; with the keyboard up the bar rides on top of the keyboard and the scroll view insets itself (iOS).
+ * In a formSheet the bar sits at the sheet's bottom edge. While focused it tells the undo toast where to sit.
  */
-export function Screen({ children, scroll = true, style, sticky, footer }: {
+export function Screen({ children, scroll = true, style, sticky, footer, onScroll }: {
   children: ReactNode; scroll?: boolean; style?: ViewStyle; sticky?: ReactNode; footer?: ReactNode;
+  onScroll?: ScrollViewProps['onScroll'];
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const inner = <Animated.View entering={FadeIn.duration(180)} style={[{ padding: space.lg, gap: space.lg }, style]}>{children}</Animated.View>;
-  const pad = insets.bottom + 48 + (footer ? GLASS_BAR_SPACE : 0);
+  const tabBar = useContext(BottomTabBarHeightContext); // undefined outside the tab navigator
+  const nav = useContext(NavigationContext);
+  const root = useRef<ComponentRef<typeof View>>(null);
+  const kb = useKeyboardOverlap(root, !!footer);
+  const base = Math.max(insets.bottom, 12);
+  const pad = (tabBar || insets.bottom) + 48;
+  const toastAt = kb ? kb + 8 : tabBar ? tabBar + 8 : base + 8;
+
+  const [owner] = useState(() => ({}));
+  useEffect(() => {
+    if (!nav) return;
+    const on = () => setToastFloor(owner, toastAt);
+    if (nav.isFocused()) on();
+    const a = nav.addListener('focus', on);
+    const b = nav.addListener('blur', () => setToastFloor(owner, null));
+    return () => { a(); b(); setToastFloor(owner, null); };
+  }, [nav, owner, toastAt]);
+
+  // Owner prefers the pre-glass layout: header scrolls with content, primary CTA sits at the end of the content.
+  const inner = (
+    <Animated.View entering={FadeIn.duration(180)} style={[{ padding: space.lg, gap: space.lg }, style]}>
+      {sticky}
+      {children}
+      {footer ? <View style={{ gap: space.sm, marginTop: space.sm }}>{footer}</View> : null}
+    </Animated.View>
+  );
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View ref={root} style={{ flex: 1, backgroundColor: c.bg }}>
       {scroll ? (
         <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: pad }}
-          stickyHeaderIndices={sticky ? [0] : undefined}>
-          {sticky ? <GlassHeader>{sticky}</GlassHeader> : null}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} keyboardDismissMode="interactive"
+          onScroll={onScroll} scrollEventThrottle={onScroll ? 16 : undefined}>
           {inner}
         </ScrollView>
-      ) : (
-        <>{sticky ? <GlassHeader>{sticky}</GlassHeader> : null}{inner}</>
-      )}
-      {footer ? <GlassBar>{footer}</GlassBar> : null}
+      ) : inner}
     </View>
   );
 }
@@ -187,7 +233,7 @@ export function Segmented<K extends string>({ value, options, onChange }: {
   return (
     <Row gap={4} style={{ backgroundColor: c.surface, borderRadius: 10, padding: 3 }}>
       {options.map((o) => (
-        <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: value === o.key }}
+        <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: value === o.key }} hitSlop={{ top: 6, bottom: 6 }}
           onPress={() => { if (o.key !== value) haptic.select(); onChange(o.key); }} style={{
           // selected pill: lime tint + border + text so the choice is obvious at a glance
           flex: 1, paddingVertical: 8, minHeight: 36, justifyContent: 'center', borderRadius: 8, alignItems: 'center',
@@ -228,7 +274,7 @@ export function Loading({ cards = 3 }: { cards?: number }) {
 export function Info({ title, text, size = 16 }: { title: string; text: string; size?: number }) {
   const c = useColors();
   return (
-    <Pressable hitSlop={10} accessibilityLabel={`About ${title}`} onPress={() => Alert.alert(title, text)}>
+    <Pressable hitSlop={14} accessibilityRole="button" accessibilityLabel={`About ${title}`} onPress={() => Alert.alert(title, text)}>
       <Ionicons name="information-circle-outline" size={size} color={c.muted} />
     </Pressable>
   );
@@ -237,7 +283,9 @@ export function Info({ title, text, size = 16 }: { title: string; text: string; 
 export const Empty = ({ text }: { text: string }) => <T v="muted" style={{ paddingVertical: 8 }}>{text}</T>;
 
 /** Soft rounded surface. `onPress` makes it tappable with a subtle press state. */
-export function Card({ children, onPress, style, accent }: { children: ReactNode; onPress?: () => void; style?: ViewStyle; accent?: boolean }) {
+export function Card({ children, onPress, style, accent, accessibilityLabel }: {
+  children: ReactNode; onPress?: () => void; style?: ViewStyle; accent?: boolean; accessibilityLabel?: string;
+}) {
   const c = useColors();
   const base: ViewStyle = {
     backgroundColor: c.surface, borderRadius: 18, padding: space.lg, gap: space.sm,
@@ -245,7 +293,7 @@ export function Card({ children, onPress, style, accent }: { children: ReactNode
     borderWidth: accent ? 1.5 : 1, borderColor: accent ? c.accent : c.line,
   };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
-  return <Press onPress={onPress} style={[base, style ?? {}]}>{children}</Press>;
+  return <Press onPress={onPress} accessibilityLabel={accessibilityLabel} style={[base, style ?? {}]}>{children}</Press>;
 }
 
 /** Settings-style row inside a Card: icon tile, title, optional subtitle and right element. */

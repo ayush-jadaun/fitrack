@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Dimensions, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { dayKey } from '@/database/db';
@@ -18,17 +18,18 @@ import { haptic } from '@/components/motion';
 
 export default function AttendanceTab() {
   const c = useColors();
-  const [day] = useState(() => dayKey());
   const [extra, setExtra] = useState(false);
   const [menu, setMenu] = useState(false);
+  // "today" is read at load time (every focus), not frozen at mount: the tab stays mounted past midnight
   const { data, reload } = useQuery(async () => {
+    const day = dayKey();
     const [s, view] = await Promise.all([subjectStats(), dayClasses(day)]);
-    return { s, view };
-  }, [day]);
+    return { s, view, day };
+  });
   // lowest subject first: that's the one to worry about
   const subjects = useMemo(() => [...(data?.s.stats ?? [])].sort((a, b) => (a.pct ?? 101) - (b.pct ?? 101)), [data]);
   if (!data) return <Loading />;
-  const { s, view } = data;
+  const { s, view, day } = data;
   const color = (x: SubjectStat) => (x.standing === 'risk' ? c.danger : x.standing === 'edge' ? c.warn : x.standing === 'safe' ? c.good : c.muted);
 
   if (!s.stats.length) {
@@ -108,7 +109,7 @@ function ExtraClassSheet({ visible, day, subjects, onClose }: { visible: boolean
     onClose(true);
   };
   return (
-    <Sheet visible={visible} onClose={() => onClose(false)} title="Extra class today">
+    <Sheet visible={visible} onClose={() => onClose(false)} title="Extra class today" height={Math.round(Dimensions.get('window').height * 0.75)} scrollable>
       <View style={{ gap: 14 }}>
         <Row gap={6} style={{ flexWrap: 'wrap' }}>
           {subjects.map((x) => <Tag key={x.id} label={x.name} selected={subject === x.id} onPress={() => setSubject(x.id)} />)}

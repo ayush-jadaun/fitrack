@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { Alert } from '@/components/Dialog';
 import { router } from 'expo-router';
-import { DAY_MS, dayKey } from '@/database/db';
+import { DAY_MS, dayKey, startOfDay } from '@/database/db';
 import {
   MEALS, type LogRow, type Meal, addWater, copyMeal, dayLogs, logAgain, removeLog, saveMealAsTemplate, sumMacros, waterTotal,
 } from '@/database/repositories/nutrition';
@@ -113,7 +113,8 @@ export default function Nutrition() {
   const c = useColors();
   const goals = useSettings((s) => s.goals);
   const [offset, setOffset] = useState(0);
-  const [opened] = useState(() => Date.now());
+  // noon of the real today, read every render: the screen can stay mounted past midnight and must roll over
+  const opened = startOfDay() + DAY_MS / 2;
   const day = dayKey(opened - offset * DAY_MS);
   const { data, reload } = useQuery(async () => ({ logs: await dayLogs(day), water: await waterTotal(day) }), [day]);
   const [editing, setEditing] = useState<LogRow | null>(null);
@@ -208,9 +209,9 @@ export default function Nutrition() {
           <Row gap={8}>
             <Icon name="water" color={c.protein} size={18} />
             <T v="h3">{`${(water / 1000).toFixed(2)} L`}</T>
-            <T v="small" style={{ flex: 1 }}>{`of ${(goals.waterMl / 1000).toFixed(1)} L`}</T>
+            <T v="small" numberOfLines={1} style={{ flex: 1 }}>{`of ${(goals.waterMl / 1000).toFixed(1)} L`}</T>
             {[250, 500, 750].map((ml) => (
-              <Press key={ml} onPress={() => addWater(ml, day).then(reload)} accessibilityLabel={`Add ${ml} ml water`}
+              <Press key={ml} onPress={() => addWater(ml, day).then(reload)} accessibilityLabel={`Add ${ml} ml water`} hitSlop={{ top: 8, bottom: 8 }}
                 style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: c.border }}>
                 <T v="small" color={c.text}>{`+${ml}`}</T>
               </Press>

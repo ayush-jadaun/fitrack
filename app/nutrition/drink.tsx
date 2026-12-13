@@ -5,7 +5,8 @@ import { db } from '@/database/db';
 import { type Food, type Meal, addCustomFood, getFood, logFood, macrosFor, sumMacros } from '@/database/repositories/nutrition';
 import { MICROS, type MicroKey } from '@/features/nutrition/micros';
 import { useColors } from '@/components/theme';
-import { Btn, Card, Row, Screen, Segmented, T } from '@/components/ui';
+import { Btn, Card, Row, Segmented, T } from '@/components/ui';
+import { FormScreen } from '@/features/fitness/FormScreen';
 import { haptic } from '@/components/motion';
 
 // Built-in foods this builder combines (USDA values; see migrations v1/v4/v6)
@@ -88,6 +89,7 @@ export default function DrinkBuilder() {
       });
     }
     await logFood(id, meal, cupG * n, day);
+    haptic.success();
     router.dismissTo('/nutrition');
   }
 
@@ -99,7 +101,7 @@ export default function DrinkBuilder() {
   );
 
   return (
-    <Screen footer={meal && day ? (
+    <FormScreen footer={meal && day ? (
       <View style={{ flex: 1 }}>
         <Btn title={`Log ${cups} cup${cups === '1' ? '' : 's'}${m ? ` · ${Math.round(m.kcal * n)} kcal` : ''}`} icon="cafe" onPress={log} disabled={!m || cupG <= 0} />
       </View>
@@ -134,6 +136,6 @@ export default function DrinkBuilder() {
       )}
 
       <Pick title="HOW MANY CUPS" value={cups} onChange={setCups} options={['1', '2', '3'].map((k) => ({ key: k, label: k }))} />
-    </Screen>
+    </FormScreen>
   );
 }

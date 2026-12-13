@@ -7,7 +7,7 @@ import { deleteHabit, freezeDay, getHabit, logMap, setArchived, setLog } from '@
 import {
   FROZEN, addDays, bestStreak, canFreeze, completionRate, currentStreak, freezesLeft, isDone, isDue, streakLabel, weekOf,
 } from '@/features/habits/logic';
-import { useQuery } from '@/hooks/useQuery';
+import { reloadAllQueries, useQuery } from '@/hooks/useQuery';
 import { Alert } from '@/components/Dialog';
 import { haptic } from '@/components/motion';
 import { toast } from '@/components/undo';
@@ -92,13 +92,13 @@ export default function HabitDetail() {
       haptic.tap();
       await setArchived(h.id, !h.archived);
       router.back();
-      if (!h.archived) toast(`Archived ${h.name}`, async () => { await setArchived(h.id, false); });
+      if (!h.archived) toast(`Archived ${h.name}`, async () => { await setArchived(h.id, false); reloadAllQueries(); });
     } },
     { label: 'Delete', variant: 'destructive', onPress: async () => {
       haptic.heavy();
       const undo = await deleteHabit(h.id);
       router.back();
-      toast(`Deleted ${h.name}`, undo);
+      toast(`Deleted ${h.name}`, async () => { await undo(); reloadAllQueries(); });
     } },
   ] });
 
@@ -125,10 +125,10 @@ export default function HabitDetail() {
         title: h.name,
         headerRight: () => (
           <Row gap={18}>
-            <Pressable onPress={() => router.push({ pathname: '/habits/edit', params: { id: h.id } })} hitSlop={10} accessibilityLabel="Edit habit">
+            <Pressable onPress={() => router.push({ pathname: '/habits/edit', params: { id: h.id } })} hitSlop={12} accessibilityLabel="Edit habit">
               <Ionicons name="create-outline" size={22} color={c.accent} />
             </Pressable>
-            <Pressable onPress={() => { haptic.select(); more(); }} hitSlop={10} accessibilityLabel="More">
+            <Pressable onPress={() => { haptic.select(); more(); }} hitSlop={12} accessibilityLabel="Archive or delete">
               <Ionicons name="ellipsis-horizontal" size={22} color={c.accent} />
             </Pressable>
           </Row>

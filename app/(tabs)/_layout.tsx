@@ -1,12 +1,11 @@
-import { DEFAULT_CFG } from '@/services/sync';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { BlurView } from 'expo-blur';
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Redirect, Tabs, router } from 'expo-router';
-import { useSettings } from '@/hooks/useSettings';
 import { Ionicons } from '@expo/vector-icons';
+import { DEFAULT_CFG } from '@/services/sync';
+import { useSettings } from '@/hooks/useSettings';
 import { useColors } from '@/components/theme';
+import { Glass } from '@/components/glass';
 import { ModuleIcon } from '@/components/art/ModuleIcon';
 import type { IconName } from '@/components/art/data';
 
@@ -16,14 +15,8 @@ const tab = (name: IconName) => ({
   ),
 });
 
-// Glass tab bar: iOS 26 Liquid Glass, frosted blur on older iOS, translucent on Android (blur there is costly).
-function TabBarGlass() {
-  const c = useColors();
-  if (Platform.OS !== 'ios') return <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg + 'E6' }]} />;
-  return isLiquidGlassAvailable()
-    ? <GlassView style={StyleSheet.absoluteFill} glassEffectStyle="regular" />
-    : <BlurView style={StyleSheet.absoluteFill} tint="systemChromeMaterialDark" intensity={80} />;
-}
+// Glass tab bar: the kit's Glass, so it follows the app's light/dark mode (it used to be a dark blur in light mode too).
+const TabBarGlass = () => <Glass />;
 
 export default function TabsLayout() {
   const c = useColors();
@@ -49,6 +42,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Today',
+          headerTitle: '', // the screen shows a large title; Today fades a small one in once it scrolls under
           ...tab('today'),
           headerRight: () => (
             <View style={{ flexDirection: 'row', gap: 8, marginRight: 8 }}>
