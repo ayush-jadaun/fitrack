@@ -95,9 +95,11 @@ export async function rescheduleNotifications() {
       const ds = todayStart + i * DAY_MS;
       const isToday = i === 0;
       const dow = new Date(ds).getDay();
+      // holiday mode: fitness coaching sleeps; module reminders (tasks, bills, habits) and custom ones still run
+      const away = !!n.holidayUntil && dayKey(ds) <= n.holidayUntil;
 
-      if (n.weighIn && !(isToday && weighedToday)) { const m = say('weigh', tone); await schedule(at(ds, n.weighIn), m.title, m.body, 'chime', '/body'); }
-      if (n.waterEveryH > 0 && !(isToday && water >= goals.waterMl)) {
+      if (n.weighIn && !away && !(isToday && weighedToday)) { const m = say('weigh', tone); await schedule(at(ds, n.weighIn), m.title, m.body, 'chime', '/body'); }
+      if (n.waterEveryH > 0 && !away && !(isToday && water >= goals.waterMl)) {
         for (let t = at(ds, n.waterFrom); t <= at(ds, n.waterTo); t += n.waterEveryH * 3_600_000) {
           const have = isToday ? Math.round(water) : 0;
           const m = say('water', tone, { have, goal: goals.waterMl, left: Math.max(0, goals.waterMl - have) });
@@ -107,16 +109,16 @@ export async function rescheduleNotifications() {
       for (const c of n.custom) if (c.days.includes(dow)) await schedule(at(ds, c.time), `⏰ ${c.label}`, 'You asked me to remind you. So, reminding. 🙃', 'chime');
       // Kaizen modules (habits, tasks, attendance, money): each supplies its own reminders for the day
       for (const r of await moduleRemindersFor(dayKey(ds))) await schedule(at(ds, r.time), r.title, r.body, r.sound, r.url);
-      if (n.meals && !(isToday && lunchLogged)) { const m = say('meal', tone); await schedule(at(ds, '14:00'), m.title, m.body, 'koto', '/nutrition'); }
+      if (n.meals && !away && !(isToday && lunchLogged)) { const m = say('meal', tone); await schedule(at(ds, '14:00'), m.title, m.body, 'koto', '/nutrition'); }
       // the weekly plan, when set, decides training days and names the session
       const planned = plan.filter((p) => p.dow === dow).map((p) => p.name);
       const trainingDay = plan.length ? planned.length > 0 : n.workoutDays.includes(dow);
-      if (trainingDay && !(isToday && gymToday)) {
+      if (trainingDay && !away && !(isToday && gymToday)) {
         const m = say('workout', tone, { session: planned.length ? planned.join(' + ') : 'Training' });
         await schedule(at(ds, n.workoutTime), m.title, m.body, 'taiko', '/workout');
       }
 
-      if (n.eveningCheck) {
+      if (n.eveningCheck && !away) {
         let m = say('evening', tone);
         if (isToday) {
           const pLeft = Math.round(goals.protein - macros.protein);
@@ -133,7 +135,7 @@ export async function rescheduleNotifications() {
     // lapsed-training nudge: next morning at 9 if it has been 2+ days
     if (lastGym?.t) {
       const days = Math.floor((todayStart - startOfDay(lastGym.t)) / DAY_MS) + 1;
-      if (days >= 2) { const m = say('lapsed', tone, { n: days }); await schedule(at(todayStart + DAY_MS, '09:00'), m.title, m.body, 'taiko', '/workout'); }
+      if (days >= 2 && !(n.holidayUntil && dayKey(todayStart + DAY_MS) <= n.holidayUntil)) { const m = say('lapsed', tone, { n: days }); await schedule(at(todayStart + DAY_MS, '09:00'), m.title, m.body, 'taiko', '/workout'); }
     }
   } catch (e) {
     console.warn('notification schedule failed', e);

@@ -25,6 +25,7 @@ export type Settings = {
     waterEveryH: number; waterFrom: string; waterTo: string; // 0 = off
     custom: { id: string; label: string; time: string; days: number[] }[];
     workoutDays: number[]; workoutTime: string; eveningCheck: string | null; // times are HH:MM local, days 0=Sun
+    holidayUntil: string | null; // YYYY-MM-DD: fitness reminders paused through this day
   };
 };
 
@@ -37,7 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: 'kin',
   iconFollowsTheme: true,
   healthEnabled: false,
-  notify: { enabled: false, tone: 'hard', weighIn: '07:30', meals: true, waterEveryH: 2, waterFrom: '09:00', waterTo: '21:00', custom: [], workoutDays: [1, 3, 5], workoutTime: '18:00', eveningCheck: '20:30' },
+  notify: { enabled: false, tone: 'hard', weighIn: '07:30', meals: true, waterEveryH: 2, waterFrom: '09:00', waterTo: '21:00', custom: [], workoutDays: [1, 3, 5], workoutTime: '18:00', eveningCheck: '20:30', holidayUntil: null },
 };
 
 type Store = Settings & { loaded: boolean; load: () => Promise<void>; update: (patch: Partial<Settings>) => Promise<void> };

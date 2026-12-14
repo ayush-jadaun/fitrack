@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Switch } from '@/components/nm/switch';
-import { uuid } from '@/database/db';
+import { DAY_MS, dayKey, uuid } from '@/database/db';
+import { Tag } from '@/components/nm/tag';
 import { reminderCounts } from '@/database/repositories/reminders';
 import { useQuery } from '@/hooks/useQuery';
 import { useSettings } from '@/hooks/useSettings';
@@ -62,6 +63,26 @@ export default function NotificationSettings() {
           <Segmented value={n.tone} onChange={(tone) => updateNotify({ tone })} options={[{ key: 'hard', label: '🔥 Hard coach' }, { key: 'gentle', label: '🙂 Gentle' }]} />
         )}
       </Card>
+
+      {n.enabled && (() => {
+        const today = dayKey();
+        const on = !!n.holidayUntil && n.holidayUntil >= today;
+        const until = (d: number) => dayKey(Date.now() + d * DAY_MS);
+        const nice = on ? new Date(`${n.holidayUntil}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+        return (
+          <Card accent={on}>
+            <T v="h3">🏖️ Holiday mode</T>
+            <T v="small">{on ? `Gym, water, weigh-in, meal and evening reminders paused through ${nice}. Tasks, bills and habits still remind you.` : 'Off on a trip? Pause fitness reminders for a while.'}</T>
+            <Row gap={6} style={{ flexWrap: 'wrap' }}>
+              {([['Off', 0], ['Today', 0.0001], ['3 days', 2], ['1 week', 6], ['2 weeks', 13]] as const).map(([label, d]) => {
+                const v = d === 0 ? null : until(Math.floor(d));
+                return <Tag key={label} label={label} selected={on ? n.holidayUntil === v : v === null}
+                  onPress={() => { haptic.select(); updateNotify({ holidayUntil: v }); if (v) toast(`Fitness reminders paused through ${new Date(`${v}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`); }} />;
+              })}
+            </Row>
+          </Card>
+        );
+      })()}
 
       <Group title="Fitness" footer="Also on the bell next to water, weigh-in, meals and workouts.">
         {FITNESS.map((f, i) => {
