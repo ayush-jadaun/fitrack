@@ -208,13 +208,14 @@ export async function taskReminders(days = 3): Promise<{ when: number; title: st
 }
 
 // ---------- board ----------
-/** Open tasks plus the latest done ones (the board's Done column), optionally for one list ('inbox' = no list). */
+/** Open tasks plus ones done in the last 7 days (the board's Done column), optionally for one list ('inbox' = no list). */
 export async function boardTasks(projectId?: string | null) {
   const where = projectId === undefined ? '' : projectId ? ' AND t.project_id = ?' : ' AND t.project_id IS NULL';
   const args = projectId ? [projectId] : [];
   const [open, done] = await Promise.all([
     db.getAllAsync<Task>(`${SELECT} WHERE t.done_at IS NULL${where}`, ...args),
-    db.getAllAsync<Task>(`${SELECT} WHERE t.done_at IS NOT NULL${where} ORDER BY t.done_at DESC LIMIT 30`, ...args),
+    // Done column clears itself: only the last 7 days (full history stays in the list view's Completed)
+    db.getAllAsync<Task>(`${SELECT} WHERE t.done_at >= ?${where} ORDER BY t.done_at DESC LIMIT 30`, now() - 7 * 86_400_000, ...args),
   ]);
   return [...open, ...done];
 }

@@ -238,7 +238,7 @@ const BoardColumn = memo(function BoardColumn({ col, index, width, height, by, p
       </Row>
       <ScrollView style={{ flex: 1 }} scrollEnabled={!locked} contentContainerStyle={{ gap: 8, paddingBottom: 8 }} showsVerticalScrollIndicator={false}>
         {col.tasks.map((t) => <BoardCard key={t.id} t={t} col={index} onChange={onChange} api={api} />)}
-        {col.tasks.length === 0 && <T v="small" style={{ paddingVertical: 12, textAlign: 'center' }}>{col.key === 'done' ? 'Finished tasks land here.' : 'Nothing here. Hold a card and drag it in.'}</T>}
+        {col.tasks.length === 0 && <T v="small" style={{ paddingVertical: 12, textAlign: 'center' }}>{col.key === 'done' ? 'Finished tasks land here for 7 days.' : 'Nothing here. Hold a card and drag it in.'}</T>}
       </ScrollView>
       {canAdd && (
         <Row gap={6} style={{ borderTopWidth: 1, borderColor: c.line, paddingTop: 6 }}>
