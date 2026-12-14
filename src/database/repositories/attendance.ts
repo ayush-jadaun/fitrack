@@ -1,4 +1,5 @@
 import { DAY_MS, dayKey, db, now, startOfDay, uuid } from '@/database/db';
+import { line } from '@/services/copy';
 import {
   addDays, canSkip, dowOf, isClassDay, isHoliday, needToAttend, pct, remainingClasses, semesterSkips, standing,
   type Holiday, type Standing,
@@ -218,8 +219,8 @@ export async function attendanceReminders(days = 3): Promise<{ when: number; tit
     if (!isClassDay(day, dows, holidays, sem)) continue;
     if (i === 0 && todayView.classes.length && todayView.classes.every((c) => c.status)) continue;
     out.push({
-      when: at(ds, sem.remind_at), title: 'Attendance', url: '/(tabs)/attendance',
-      body: risk.length ? `Mark today's classes. Below minimum: ${risk.join(', ')}` : "Mark today's classes (one tap each).",
+      when: at(ds, sem.remind_at), url: '/(tabs)/attendance',
+      ...(risk.length ? line('attendanceRisk', { risk: risk.join(', ') }) : line('attendance')),
     });
   }
   return out;

@@ -6,6 +6,7 @@ import { dayLogs, sumMacros, waterTotal } from '@/database/repositories/nutritio
 import { getSettings } from '@/hooks/useSettings';
 import { getPlan } from '@/database/repositories/workouts';
 import { moduleRemindersFor, moduleTimedReminders } from './moduleReminders';
+import { say } from './copy';
 
 // All notifications are local (scheduled on-device). Nothing is sent to a server.
 // Local notifications can't compute content at fire time, so we reschedule the next 7 days
@@ -16,37 +17,7 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
 });
 
-export type Tone = 'hard' | 'gentle';
-const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
-
-const COPY = {
-  weigh: {
-    hard: ['Step on the scale. Data beats feelings.', "Weigh in. You can't manage what you refuse to measure.", 'Scale. Now. Before coffee, before excuses.'],
-    gentle: ['Morning! Time for a quick weigh-in.', 'A quick weigh-in keeps your trend accurate.'],
-  },
-  water: {
-    hard: ['Drink water. Your performance is leaking.', "Dehydrated muscles don't grow. Drink.", 'Bottle. Mouth. Now.'],
-    gentle: ['Hydration check: grab some water.', 'Time for a glass of water.'],
-  },
-  meal: {
-    hard: ["Log your lunch. Untracked calories still count.", "If you didn't log it, you're guessing. Log it.", 'Your diary is empty. Discipline is not.'],
-    gentle: ["Don't forget to log lunch.", 'Quick reminder to log your meal.'],
-  },
-  workout: {
-    hard: ["Training day. Nobody is coming to do it for you.", 'The weights are waiting. Your excuses are not welcome.', 'Show up. Lift. Leave stronger. Go.', "You planned this session. Don't betray yourself."],
-    gentle: ["It's a training day. You've got this!", 'Workout time. Every session counts.'],
-  },
-  lapsed: {
-    hard: ['{n} days without training. Comfort is the enemy.', "{n} days off. That's not rest, that's drift. Get back in.", '{n} days. Your future self is disappointed. Fix it today.'],
-    gentle: ["It's been {n} days. A short session today would feel great.", 'Missing the gym? {n} days since your last workout.'],
-  },
-  evening: {
-    hard: ['Close the day. Log everything, no hiding.', "Day's ending. Did you earn it? Log it and find out."],
-    gentle: ['Wrap up your day: log any remaining meals.', 'Evening check-in: anything left to log?'],
-  },
-};
-const say = (k: keyof typeof COPY, tone: Tone, vars: Record<string, string | number> = {}) =>
-  pick(COPY[k][tone]).replace(/\{(\w+)\}/g, (_, v) => String(vars[v] ?? ''));
+export type { Tone } from './copy';
 
 // Custom sounds (assets/sounds, synthesised by scripts/make-sounds.mjs, bundled via the expo-notifications plugin).
 export type Sound = 'rin' | 'kane' | 'koto' | 'chime' | 'taiko' | 'coin' | 'drop';
@@ -125,32 +96,35 @@ export async function rescheduleNotifications() {
       const isToday = i === 0;
       const dow = new Date(ds).getDay();
 
-      if (n.weighIn && !(isToday && weighedToday)) await schedule(at(ds, n.weighIn), 'Weigh-in', say('weigh', tone), 'chime', '/body');
+      if (n.weighIn && !(isToday && weighedToday)) { const m = say('weigh', tone); await schedule(at(ds, n.weighIn), m.title, m.body, 'chime', '/body'); }
       if (n.waterEveryH > 0 && !(isToday && water >= goals.waterMl)) {
         for (let t = at(ds, n.waterFrom); t <= at(ds, n.waterTo); t += n.waterEveryH * 3_600_000) {
-          await schedule(t, 'Water', isToday ? `${say('water', tone)} (${Math.round(water)}/${goals.waterMl} ml)` : say('water', tone), 'drop', '/nutrition');
+          const have = isToday ? Math.round(water) : 0;
+          const m = say('water', tone, { have, goal: goals.waterMl, left: Math.max(0, goals.waterMl - have) });
+          await schedule(t, m.title, m.body, 'drop', '/nutrition');
         }
       }
-      for (const c of n.custom) if (c.days.includes(dow)) await schedule(at(ds, c.time), 'Reminder', c.label, 'chime');
+      for (const c of n.custom) if (c.days.includes(dow)) await schedule(at(ds, c.time), `⏰ ${c.label}`, 'You asked me to remind you. So, reminding. 🙃', 'chime');
       // Kaizen modules (habits, tasks, attendance, money): each supplies its own reminders for the day
       for (const r of await moduleRemindersFor(dayKey(ds))) await schedule(at(ds, r.time), r.title, r.body, r.sound, r.url);
-      if (n.meals && !(isToday && lunchLogged)) await schedule(at(ds, '14:00'), 'Food log', say('meal', tone), 'koto', '/nutrition');
+      if (n.meals && !(isToday && lunchLogged)) { const m = say('meal', tone); await schedule(at(ds, '14:00'), m.title, m.body, 'koto', '/nutrition'); }
       // the weekly plan, when set, decides training days and names the session
       const planned = plan.filter((p) => p.dow === dow).map((p) => p.name);
       const trainingDay = plan.length ? planned.length > 0 : n.workoutDays.includes(dow);
       if (trainingDay && !(isToday && gymToday)) {
-        await schedule(at(ds, n.workoutTime), planned.length ? `Today: ${planned.join(' + ')}` : 'Training', say('workout', tone), 'taiko', '/workout');
+        const m = say('workout', tone, { session: planned.length ? planned.join(' + ') : 'Training' });
+        await schedule(at(ds, n.workoutTime), m.title, m.body, 'taiko', '/workout');
       }
 
       if (n.eveningCheck) {
-        let body = say('evening', tone);
+        let m = say('evening', tone);
         if (isToday) {
           const pLeft = Math.round(goals.protein - macros.protein);
           const kLeft = Math.round(goals.kcal - macros.kcal);
-          if (pLeft > 10) body = tone === 'hard' ? `${pLeft} g protein short. Fix it before bed.` : `You're ${pLeft} g away from your protein goal.`;
-          else if (kLeft < -goals.kcal * 0.1) body = tone === 'hard' ? `${-kLeft} kcal over target. Own it, tomorrow is a new log.` : `You're ${-kLeft} kcal over today. No stress, reset tomorrow.`;
+          if (pLeft > 10) m = say('protein', tone, { p: pLeft });
+          else if (kLeft < -goals.kcal * 0.1) m = say('over', tone, { k: -kLeft });
         }
-        await schedule(at(ds, n.eveningCheck), 'Daily check', body, 'rin');
+        await schedule(at(ds, n.eveningCheck), m.title, m.body, 'rin');
       }
     }
     // modules that compute exact times themselves (attendance after-college reminder, bills, tasks)
@@ -159,7 +133,7 @@ export async function rescheduleNotifications() {
     // lapsed-training nudge: next morning at 9 if it has been 2+ days
     if (lastGym?.t) {
       const days = Math.floor((todayStart - startOfDay(lastGym.t)) / DAY_MS) + 1;
-      if (days >= 2) await schedule(at(todayStart + DAY_MS, '09:00'), 'No training lately', say('lapsed', tone, { n: days }), 'taiko', '/workout');
+      if (days >= 2) { const m = say('lapsed', tone, { n: days }); await schedule(at(todayStart + DAY_MS, '09:00'), m.title, m.body, 'taiko', '/workout'); }
     }
   } catch (e) {
     console.warn('notification schedule failed', e);

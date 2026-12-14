@@ -1,4 +1,5 @@
 import { db, dayKey, now, uuid } from '@/database/db';
+import { line } from '@/services/copy';
 import {
   FROZEN, addDays, bestStreak, completionRate, currentStreak, daysBetween, streakNudge, todayState, type HabitKind, type LogMap,
 } from '@/features/habits/logic';
@@ -120,11 +121,12 @@ export async function habitRemindersFor(day: string) {
     if (day === today && h.done && h.kind !== 'quit') continue;
     const due = h.kind === 'quit' || h.kind === 'weekly' || h.days.includes(String(new Date(`${day}T12:00:00`).getDay()));
     if (!due) continue;
-    const body = h.kind === 'quit'
-      ? `${h.streak} clean day${h.streak === 1 ? '' : 's'}. Keep it going.`
-      : h.kind === 'count' ? `Goal: ${h.target}${h.unit ? ` ${h.unit}` : ''} today.`
-      : h.kind === 'weekly' ? `${h.progress}.` : h.streak ? `Keep your ${h.streak}-day streak alive.` : 'Time for it.';
-    out.push({ time: h.reminder!, title: h.name, body, url: `/habits/${h.id}` });
+    const v = { name: h.name, streak: h.streak, next: h.streak + 1, target: `${h.target}${h.unit ? ` ${h.unit}` : ''}` };
+    const m = h.kind === 'quit' ? line('habitQuit', v)
+      : h.kind === 'count' ? line('habitCount', v)
+      : h.kind === 'weekly' ? { title: `📅 ${h.name}`, body: `${h.progress}. The week isn’t over yet.` }
+      : h.streak >= 2 ? line('habitStreak', v) : line('habit', v);
+    out.push({ time: h.reminder!, ...m, url: `/habits/${h.id}` });
   }
   // 21:00 streak protection: today for real; tomorrow assuming today gets done (rebuilt on every open/log anyway)
   const ahead = daysBetween(today, day);

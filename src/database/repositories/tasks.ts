@@ -1,4 +1,5 @@
 import { db, dayKey, now, uuid } from '../db';
+import { line } from '@/services/copy';
 import { addDays, advanceRecurrence, type Drop, nextOccurrence, parseReminds, reminderAt, validTitle, type Priority, type Recur } from '@/features/tasks/logic';
 import { rescheduleNotifications } from '@/services/notifications';
 import { restore, snapshot } from './undo';
@@ -196,8 +197,9 @@ export async function taskReminders(days = 3): Promise<{ when: number; title: st
       for (const min of parseReminds(r.remind_mins, r.remind_min)) {
         const when = reminderAt(day, r.due_time, min);
         if (when != null && when > t && when <= end) {
-          const lead = min === 0 ? '' : min < 60 ? ` · in ${min} min` : min < 1440 ? ` · in ${min / 60} h` : ' · tomorrow';
-          out.push({ when, title: r.priority <= 2 ? `P${r.priority} task` : 'Task', body: (r.due_time ? `${r.title} · ${r.due_time}` : r.title) + lead, url: `/tasks/${r.id}` });
+          const lead = min === 0 ? (r.due_time ? `Due now (${r.due_time}). ` : '') : min < 60 ? `Due in ${min} min. ` : min < 1440 ? `Due in ${min / 60} h. ` : 'Due tomorrow. ';
+          const m = line(r.priority <= 2 ? 'taskUrgent' : 'task', { title: r.title, p: r.priority, when: lead });
+          out.push({ when, ...m, url: `/tasks/${r.id}` });
         }
       }
     }

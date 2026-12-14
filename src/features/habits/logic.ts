@@ -1,3 +1,4 @@
+import { line } from '../../services/copy.ts';
 // Habit streaks and rates. Pure functions on 'YYYY-MM-DD' strings (calendar days, no time zones), node-testable.
 
 export type HabitKind = 'yesno' | 'count' | 'quit' | 'weekly';
@@ -142,10 +143,7 @@ export function streakNudge(hs: { name: string; kind: HabitKind; streak: number;
   const risk = hs.filter((h) => (h.kind === 'yesno' || h.kind === 'count') && h.due && !h.done && h.streak >= 2).sort((a, b) => b.streak - a.streak);
   if (!risk.length) return null;
   const more = risk.length - 1;
-  return {
-    title: `Keep your ${risk[0].streak}-day ${risk[0].name} streak`,
-    body: `3 hours left to do it today.${more ? ` ${more} more streak${more > 1 ? 's' : ''} waiting too.` : ''}`,
-  };
+  return line('streakNudge', { name: risk[0].name, streak: risk[0].streak, more: more ? ` +${more} more streak${more > 1 ? 's' : ''} waiting.` : '' });
 }
 
 export const STREAK_UNIT: Record<HabitKind, [string, string]> = {

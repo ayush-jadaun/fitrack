@@ -1,4 +1,5 @@
 import { db, dayKey, now, uuid } from '@/database/db';
+import { line } from '@/services/copy';
 import {
   accountBalances, addDays, budgetPace, budgetStatus, detectSubscriptions, fmtINR, goalStatus, monthBounds, netWorth, nextDue, personBalances, summarize,
   type Bill, type Kind, type SubCandidate, type Txn,
@@ -275,12 +276,12 @@ export async function moneyReminders(days = 3): Promise<{ when: number; title: s
   const out: { when: number; title: string; body: string; url: string }[] = [];
   const nowMs = Date.now(), until = nowMs + days * 86_400_000;
   for (const b of await listBills()) {
-    const plan: [number, string][] = [[0, `${b.name} due today`]];
-    if (b.remind_days > 0) plan.unshift([b.remind_days, `${b.name} due in ${b.remind_days} day${b.remind_days === 1 ? '' : 's'}`]);
-    for (const [offset, title] of plan) {
+    const plan: [number, string][] = [[0, 'today']];
+    if (b.remind_days > 0) plan.unshift([b.remind_days, b.remind_days === 1 ? 'tomorrow' : `in ${b.remind_days} days`]);
+    for (const [offset, due] of plan) {
       const when = new Date(`${addDays(b.due, -offset)}T09:00:00`).getTime();
       if (when <= nowMs + 60_000 || when > until) continue;
-      out.push({ when, title, body: `${fmtINR(b.amount_paise)} · tap to mark it paid`, url: '/money/bills' });
+      out.push({ when, ...line('bill', { name: b.name, due, amount: fmtINR(b.amount_paise) }), url: '/money/bills' });
     }
   }
   return out;

@@ -90,8 +90,9 @@ assert.equal((db.prepare("SELECT COUNT(*) n FROM sync_changes WHERE tbl = 'habit
   assert.equal(streakNudge([{ ...base, name: 'Read', streak: 5, done: true }]), null, 'all done: nothing');
   assert.equal(streakNudge([{ ...base, kind: 'quit', name: 'No junk', streak: 9 }]), null);
   const n = streakNudge([{ ...base, name: 'Read', streak: 3 }, { ...base, name: 'Meditate', streak: 12 }, { ...base, name: 'Walk', streak: 0 }]);
-  assert.equal(n?.title, 'Keep your 12-day Meditate streak');
-  assert.equal(n?.body, '3 hours left to do it today. 1 more streak waiting too.');
+  const all = `${n?.title} ${n?.body}`; // copy is picked at random; check it names the longest streak and the extra one
+  assert.ok(all.includes('Meditate') && all.includes('12') && all.includes('+1 more streak'), all);
+  assert.ok(!/\{\w+\}/.test(all), 'no unfilled placeholders');
 }
 
 console.log('habits.test: all passed');
