@@ -42,3 +42,17 @@ language sql security invoker set search_path = '' as $$
 $$;
 revoke all on function public.fitos_push(jsonb) from public, anon;
 grant execute on function public.fitos_push(jsonb) to authenticated;
+
+-- Shared food catalog (per 100 g). The app pulls rows newer than its cursor on launch (src/services/foodCatalog.ts),
+-- so a new food is one INSERT here, no app update. Readable by anyone with the anon key; writes only via the dashboard/SQL.
+create table if not exists public.food_catalog (
+  id text primary key, name text not null, serving_name text not null default '1 serving', serving_g real not null,
+  kcal real not null, protein real not null, carbs real not null, fat real not null, fibre real not null default 0,
+  sugar real, sat_fat real, sodium_mg real, source text not null default 'Label', active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+alter table public.food_catalog enable row level security;
+create policy "catalog readable" on public.food_catalog for select to anon, authenticated using (true);
+create or replace function public.food_catalog_touch() returns trigger language plpgsql set search_path = '' as $$
+begin new.updated_at := now(); return new; end $$;
+create trigger food_catalog_touch before update on public.food_catalog for each row execute function public.food_catalog_touch();

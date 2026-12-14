@@ -48,6 +48,12 @@ export async function signedInClient(): Promise<SupabaseClient | null> {
   return (await sb.auth.getSession()).data.session ? sb : null;
 }
 
+/** Any configured client (signed in or not), for public reads like the food catalog. */
+export async function anyClient(): Promise<SupabaseClient | null> {
+  const cfg = (await getSyncConfig()) ?? DEFAULT_CFG;
+  return cfg ? supa(cfg) : null;
+}
+
 export async function syncStatus() {
   const cfg = await getSyncConfig();
   const enabled = !!(await db.getFirstAsync("SELECT 1 FROM sync_state WHERE key = 'enabled'"));

@@ -10,6 +10,7 @@ import { recoverActiveRun } from '@/features/running/tracker'; // importing it a
 import { rescheduleNotifications } from '@/services/notifications';
 import { syncSteps } from '@/services/health';
 import { syncNow } from '@/services/sync';
+import { pullFoodCatalog } from '@/services/foodCatalog';
 import { refreshWidgets, syncWidgets } from '@/features/today/widgets';
 import { useColors } from '@/components/theme';
 import { T } from '@/components/ui';
@@ -40,6 +41,7 @@ export default function RootLayout() {
       rescheduleNotifications();
       if (getSettings().healthEnabled) syncSteps().catch(() => {});
       autoSync();
+      pullFoodCatalog().catch((e) => console.warn('food catalog', e)); // new foods from Supabase food_catalog
     })().catch((e) => setState(e instanceof Error ? e : new Error(String(e))));
 
     const sub = AppState.addEventListener('change', (s) => {
