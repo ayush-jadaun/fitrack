@@ -40,7 +40,7 @@ export default function SettingsHub() {
       </Group>
 
       <Group title="App">
-        <RowItem icon="notifications-outline" color="#FFB74D" title="Notifications" sub={s.notify.enabled ? `On · ${s.notify.tone === 'hard' ? 'Hard' : 'Gentle'} coach` : 'Off'} onPress={() => router.push('/settings/notifications')} />
+        <RowItem icon="notifications-outline" color="#FFB74D" title="Notifications" sub={!s.notify.enabled ? 'Off' : s.notify.holidayUntil && s.notify.holidayUntil >= new Date().toISOString().slice(0, 10) ? `🏖️ Holiday mode through ${s.notify.holidayUntil.slice(5)}` : `On · ${s.notify.tone === 'hard' ? 'Hard' : 'Gentle'} coach · Holiday mode inside`} onPress={() => router.push('/settings/notifications')} />
         <RowItem icon="color-palette-outline" color="#F06292" title="Units & appearance" sub={`${s.units.weight} · ${s.units.distance} · ${s.theme}`} onPress={() => router.push('/settings/appearance')} last />
       </Group>
 
