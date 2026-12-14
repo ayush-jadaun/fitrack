@@ -231,6 +231,16 @@ const MIGRATIONS: (() => Promise<void>)[] = [
   },
   // v25: task_notes (notes + task-close summaries), synced
   async () => { await db.execAsync(SCHEMA_TASK_NOTES + '\n' + syncTriggers(SYNCED_TASK_NOTES)); },
+  // v26: Burger King India Chicken Whopper, 1 burger = 287 g: 662 kcal, 60.3 g carbs, 7.4 g sugar (BK India nutrition chart),
+  // 26 g protein (the user's figure from the BK app), fat = what's left of the energy (35 g). Stored per 100 g; fibre unknown.
+  async () => {
+    const t = now(), g = 287, per = (x: number) => Math.round((x / g) * 1000) / 10;
+    await db.runAsync(
+      `INSERT OR IGNORE INTO foods (id, name, serving_name, serving_g, kcal, protein, carbs, fat, fibre, source, is_custom, favorite, created_at, updated_at, sugar)
+       VALUES ('food_bk_chicken_whopper','Chicken Whopper (Burger King)','1 burger',?,?,?,?,?,0,'BK India chart + app protein',0,1,?,?,?)`,
+      g, per(662), per(26), per(60.3), per(35), t, t, per(7.4),
+    );
+  },
 ];
 
 export async function migrate() {
