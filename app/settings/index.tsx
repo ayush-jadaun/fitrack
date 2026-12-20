@@ -44,6 +44,10 @@ export default function SettingsHub() {
         <RowItem icon="color-palette-outline" color="#F06292" title="Units & appearance" sub={`${s.units.weight} · ${s.units.distance} · ${s.theme}`} onPress={() => router.push('/settings/appearance')} last />
       </Group>
 
+      <Group title="Laptop">
+        <RowItem icon="desktop-outline" color="#7FD3E6" title="Dreamwalker" sub="Chat with Orbi, approve actions, see your laptop" onPress={() => router.push('/dreamwalker')} last />
+      </Group>
+
       <Group title="Your data" footer="No account, no ads, no tracking. Your data stays on this phone.">
         <RowItem icon="folder-open-outline" color="#FACC15" title="Documents" sub="Calendar, timetables, files" onPress={() => router.push('/docs')} />
         <RowItem icon="archive-outline" color="#4ADE80" title="Data & backup" sub="Backup, restore, export" onPress={() => router.push('/settings/data')} />

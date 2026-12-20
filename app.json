@@ -63,7 +63,7 @@
         {
           "photosPermission": "Kaizen stores progress photos privately on this device.",
           "cameraPermission": "Kaizen takes progress photos that stay on this device.",
-          "microphonePermission": false
+          "microphonePermission": "Kaizen uses the microphone for voice notes, videos you record, and talking to Orbi on your laptop. Recordings stay on this device."
         }
       ],
       [
@@ -155,6 +155,14 @@
         {
           "microphonePermission": "Kaizen records voice notes for your tasks and journal. Recordings stay on this device.",
           "enableBackgroundPlayback": true
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Kaizen uses the microphone for voice notes, videos you record, and talking to Orbi on your laptop. Recordings stay on this device.",
+          "speechRecognitionPermission": "Kaizen turns what you say to Orbi into text so it can be sent to your laptop.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
         }
       ],
       "@react-native-community/datetimepicker",
