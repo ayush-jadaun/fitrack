@@ -66,6 +66,7 @@ export type Msg = {
 export type Ask = {
   id: string; summary: string; risk: string; nonce: string; at: number;
   mine?: 'yes' | 'no'; // what this phone answered (sent, waiting for the laptop to close it)
+  prompted?: boolean; // the full-screen prompt was opened for it once; never auto-open it again
   closed?: 'phone' | 'laptop' | 'timeout';
 };
 export type DwState = {
@@ -149,6 +150,8 @@ export function reduce(s: DwState, m: Incoming, now = Date.now()): DwState {
       return { ...s, messages: push(s, { id: newId('e'), from: 'event', text: str(m.text, 500), at: now }) };
     case 'local/answered':
       return { ...s, asks: s.asks.map((a) => (a.id === m.id ? { ...a, mine: m.mine as Ask['mine'] } : a)) };
+    case 'local/prompted':
+      return s.asks.some((a) => a.id === m.id && !a.prompted) ? { ...s, asks: s.asks.map((a) => (a.id === m.id ? { ...a, prompted: true } : a)) } : s;
     case 'local/screen':
       return { ...s, screen: m.screen as ScreenState, screenMsg: null };
     case 'local/reset':
@@ -163,7 +166,19 @@ export function reduce(s: DwState, m: Incoming, now = Date.now()): DwState {
 /** Questions still waiting for this phone: not closed, not answered here, not past the laptop's timeout
  *  (a phone that was offline when the laptop closed one never hears about it). */
 export const openAsks = (asks: Ask[], now = Date.now()) => asks.filter((a) => !a.closed && !a.mine && now - a.at < ASK_TIMEOUT_MS + 5000);
-export const secondsLeft = (a: Ask, now = Date.now()) => Math.max(0, Math.ceil((a.at + ASK_TIMEOUT_MS - now) / 1000));
+/** The one question the chat should open full-screen by itself: the newest open one not opened before. The mark
+ *  lives in the store, not a component ref, so a remounted chat or prompt can't open the same question again. */
+export const nextAutoPrompt = (asks: Ask[], now = Date.now()) => openAsks(asks, now).filter((a) => !a.prompted).at(-1);
+
+/** Loop detector for screen mounts: true once a key has mounted `limit` times within `windowMs`. */
+export function mountBurst(log: Map<string, number[]>, key: string, now = Date.now(), limit = 3, windowMs = 5000): boolean {
+  const recent = (log.get(key) ?? []).filter((t) => now - t < windowMs);
+  recent.push(now);
+  log.set(key, recent);
+  return recent.length >= limit;
+}
+
+export const secondsLeft =(a: Ask, now = Date.now()) => Math.max(0, Math.ceil((a.at + ASK_TIMEOUT_MS - now) / 1000));
 export const isHighRisk = (a: Pick<Ask, 'risk'>) => /high|danger|irrevers/i.test(a.risk);
 export const answerText = (id: string, approve: boolean, nonce: string) => `${id}:${approve ? 'yes' : 'no'}:${nonce}`;
 

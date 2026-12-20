@@ -12,7 +12,7 @@ import { createDemoRelay, createRelay, type RelayClient } from './relay';
 import { playChunk, stopVoice } from './voicePlayer';
 
 export type { Agent, Ask, Link, Msg, ScreenState } from './protocol';
-export { isHighRisk, openAsks, secondsLeft } from './protocol';
+export { isHighRisk, nextAutoPrompt, openAsks, secondsLeft } from './protocol';
 
 const PAIR_KEY = 'dreamwalker.pairing'; // {relay, token}: the token is a secret, so keychain/keystore only
 const DEVICE_KEY = 'dreamwalker.deviceKey'; // this phone's approval key; never leaves the device
@@ -26,6 +26,8 @@ type Actions = {
   forget(): Promise<void>;
   send(text: string): void;
   answer(askId: string, approve: boolean): Promise<void>;
+  /** The full-screen prompt was shown for this question: the chat must not open it again by itself. */
+  markPrompted(askId: string): void;
   stop(): void;
   /** Silence the phone only (e.g. before listening); the laptop keeps going. */
   hush(): void;
@@ -172,6 +174,10 @@ export const useDw = create<DwStore>()((set, get) => {
         dispatch({ type: 'local/answered', id: askId, mine: undefined }); // still open: answer again or on the laptop
         note(`Couldn’t reach the laptop: ${(e as Error).message}`);
       }
+    },
+
+    markPrompted(askId) {
+      dispatch({ type: 'local/prompted', id: askId });
     },
 
     stop() {

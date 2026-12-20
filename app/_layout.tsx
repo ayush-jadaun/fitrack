@@ -124,6 +124,9 @@ export default function RootLayout() {
         <Stack.Screen name="workout/goals" options={{ title: 'Strength goals' }} />
         <Stack.Screen name="workout/goal" options={{ title: 'Goal' }} />
         <Stack.Screen name="tasks/note/[id]" options={{ title: 'Note' }} />
+        {/* Presentation must be known before these mount: set from inside the screen, iOS re-wraps and remounts it. */}
+        <Stack.Screen name="dreamwalker/confirm" options={{ title: 'Confirm', presentation: 'modal' }} />
+        <Stack.Screen name="dreamwalker/voice" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />
       </Stack>
       <ToastHost />
       <UpdatePrompt />

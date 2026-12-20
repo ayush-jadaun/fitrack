@@ -12,6 +12,8 @@ import { haptic } from '@/components/motion';
 const KEYS = [['enter', '⏎ Enter'], ['backspace', '⌫'], ['escape', 'Esc'], ['tab', 'Tab']] as const;
 
 /** Live screen view: the laptop asks first, then tap = click, hold = right click, type and keys. */
+const OPTIONS = { ...dwHeader, title: 'Laptop screen' };
+
 export default function DreamwalkerScreen() {
   const screen = useDw((s) => s.screen);
   const screenMsg = useDw((s) => s.screenMsg);
@@ -32,7 +34,7 @@ export default function DreamwalkerScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: dw.bg }} contentContainerStyle={{ padding: 16, gap: 14, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ ...dwHeader, title: 'Laptop screen' }} />
+      <Stack.Screen options={OPTIONS} />
 
       {screen === 'live' ? (
         <>

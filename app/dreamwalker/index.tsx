@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Redirect, Stack, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { AGENT_LABEL, openAsks, useDw } from '@/features/dreamwalker/store';
+import { AGENT_LABEL, nextAutoPrompt, openAsks, useDw } from '@/features/dreamwalker/store';
+import { dwLog, useMountLog } from '@/features/dreamwalker/debug';
 import { dw, dwHeader } from '@/features/dreamwalker/theme';
 import { AskBanner, Bubble, DwButton, IconBtn, Orb, StatusDot } from '@/components/dreamwalker/parts';
 import { haptic } from '@/components/motion';
@@ -19,42 +20,47 @@ export default function DreamwalkerChat() {
   const list = useRef<FlatList>(null);
   const asks = openAsks(s.asks);
   const newest = asks.at(-1)?.id;
-  const shown = useRef<string | undefined>(undefined);
+  const autoPrompt = nextAutoPrompt(s.asks)?.id;
+  const online = s.link === 'online';
+  const demo = !!s.pairing?.demo;
+  const voiceOut = s.voiceOut;
+  useMountLog('chat');
 
   const restore = useDw((x) => x.restore);
   useEffect(() => { void restore(); }, [restore]);
 
-  // A new question opens the full prompt once; the banner stays as the reminder after that.
+  // A new question opens the full prompt once. The "opened" mark is in the store and set before navigating, so a
+  // re-render or a remount of this screen can't push the same prompt again (it used to be a ref in this component).
   useEffect(() => {
-    if (!newest || shown.current === newest) return;
-    shown.current = newest;
+    if (!autoPrompt) return;
+    dwLog('auto-open prompt', autoPrompt);
+    useDw.getState().markPrompted(autoPrompt);
     haptic.heavy();
-    router.push({ pathname: '/dreamwalker/confirm', params: { id: newest } });
-  }, [newest]);
+    router.push({ pathname: '/dreamwalker/confirm', params: { id: autoPrompt } });
+  }, [autoPrompt]);
+
+  // Header options change only when what they show changes; a new object on every render (this screen re-renders
+  // on every streamed word and screen frame) re-ran setOptions and re-rendered the whole navigator each time.
+  const options = useMemo(() => ({
+    ...dwHeader, title: demo ? 'Orbi (demo)' : 'Orbi',
+    headerRight: () => (
+      <View style={{ flexDirection: 'row', gap: 18 }}>
+        <HeaderIcon name={voiceOut ? 'volume-high' : 'volume-mute'} label={voiceOut ? 'Stop reading replies aloud' : 'Read replies aloud'} onPress={() => useDw.getState().setVoiceOut(!voiceOut)} />
+        <HeaderIcon name="desktop-outline" label="See and control the laptop screen" disabled={!online} onPress={() => router.push('/dreamwalker/screen')} />
+        <HeaderIcon name="ellipsis-horizontal" label="Laptop options" onPress={laptopMenu} />
+      </View>
+    ),
+  }), [demo, voiceOut, online]);
 
   if (s.link === 'restoring') return <View style={{ flex: 1, backgroundColor: dw.bg, justifyContent: 'center' }}><ActivityIndicator color={dw.acc} /></View>;
   if (s.link === 'unpaired' || s.link === 'bad-code') return <Redirect href="/dreamwalker/pair" />;
 
-  const online = s.link === 'online';
   const busy = s.agent !== 'idle';
   const submit = (t = text) => { if (!t.trim() || !online) return; haptic.tap(); s.send(t); setText(''); };
-  const menu = () => Alert.alert(s.pairing?.demo ? 'Demo laptop' : 'Paired laptop', s.pairing?.demo ? 'Nothing leaves this phone.' : s.pairing?.relay, [
-    { text: 'Forget this laptop', style: 'destructive', onPress: () => void s.forget() },
-    { text: 'Cancel', style: 'cancel' },
-  ]);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: dw.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={insets.top + 44}>
-      <Stack.Screen options={{
-        ...dwHeader, title: s.pairing?.demo ? 'Orbi (demo)' : 'Orbi',
-        headerRight: () => (
-          <View style={{ flexDirection: 'row', gap: 18 }}>
-            <HeaderIcon name={s.voiceOut ? 'volume-high' : 'volume-mute'} label={s.voiceOut ? 'Stop reading replies aloud' : 'Read replies aloud'} onPress={() => s.setVoiceOut(!s.voiceOut)} />
-            <HeaderIcon name="desktop-outline" label="See and control the laptop screen" disabled={!online} onPress={() => router.push('/dreamwalker/screen')} />
-            <HeaderIcon name="ellipsis-horizontal" label="Laptop options" onPress={menu} />
-          </View>
-        ),
-      }} />
+      <Stack.Screen options={options} />
 
       <View style={{ paddingHorizontal: 16, paddingBottom: 10, gap: 10, borderBottomWidth: 1, borderBottomColor: dw.line }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -104,6 +110,14 @@ export default function DreamwalkerChat() {
       </View>
     </KeyboardAvoidingView>
   );
+}
+
+function laptopMenu() {
+  const { pairing, forget } = useDw.getState();
+  Alert.alert(pairing?.demo ? 'Demo laptop' : 'Paired laptop', pairing?.demo ? 'Nothing leaves this phone.' : pairing?.relay, [
+    { text: 'Forget this laptop', style: 'destructive', onPress: () => void forget() },
+    { text: 'Cancel', style: 'cancel' },
+  ]);
 }
 
 function HeaderIcon({ name, label, onPress, disabled }: { name: ComponentProps<typeof Ionicons>['name']; label: string; onPress(): void; disabled?: boolean }) {

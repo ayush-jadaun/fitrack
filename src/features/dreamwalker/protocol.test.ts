@@ -1,7 +1,7 @@
 // Run: node src/features/dreamwalker/protocol.test.ts
 import assert from 'node:assert/strict';
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
-import { DEFAULT_RELAY, SseParser, fromBase64, initialState, isHighRisk, joinTranscript, openAsks, parsePairing, pcm16ToFloat32, reduce, secondsLeft, type DwState, type Incoming } from './protocol.ts';
+import { DEFAULT_RELAY, SseParser, fromBase64, initialState, isHighRisk, joinTranscript, mountBurst, nextAutoPrompt, openAsks, parsePairing, pcm16ToFloat32, reduce, secondsLeft, type DwState, type Incoming } from './protocol.ts';
 import { publicKeySpki, secretKeyFrom, signAnswer } from './keys.ts';
 
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789_-AB';
@@ -58,6 +58,30 @@ s = run([{ type: 'local/answered', id: 'c1', mine: 'yes' }, { type: 'confirm-clo
 assert.deepEqual(openAsks(s.asks, 1000), []);
 assert.equal(s.asks.find((a) => a.id === 'c2')?.closed, 'timeout');
 assert.ok(isHighRisk(s.asks[0]) && !isHighRisk(s.asks[1]));
+
+// prompt loop regression: a question is auto-opened once; the mark survives re-renders/remounts (it's in state)
+s = run([
+  { type: 'confirm', id: 'p1', summary: 'Close Chrome', risk: 'medium', nonce: 'n1' },
+  { type: 'confirm', id: 'p2', summary: 'Delete x', risk: 'high', nonce: 'n2' },
+]);
+assert.equal(nextAutoPrompt(s.asks, 1000)?.id, 'p2'); // newest first
+s = run([{ type: 'local/prompted', id: 'p2' }], s);
+assert.equal(nextAutoPrompt(s.asks, 1000)?.id, 'p1');
+s = run([{ type: 'local/prompted', id: 'p1' }], s);
+assert.equal(nextAutoPrompt(s.asks, 1000), undefined); // nothing left to open by itself…
+assert.equal(openAsks(s.asks, 1000).length, 2); // …but both still wait for an answer (banner)
+const same = run([{ type: 'local/prompted', id: 'p1' }], s);
+assert.equal(same, s); // marking again is a no-op: no new state, no re-render
+s = run([{ type: 'confirm', id: 'p2', summary: 'dup', risk: 'high', nonce: 'n9' }], s); // a resent confirm doesn't reset the mark
+assert.equal(nextAutoPrompt(s.asks, 1000), undefined);
+
+// remount-loop detector used by the dev logging: 3 mounts of one screen within 5 s
+const mounts = new Map<string, number[]>();
+assert.equal(mountBurst(mounts, 'confirm:p1', 0), false);
+assert.equal(mountBurst(mounts, 'confirm:p1', 1000), false);
+assert.equal(mountBurst(mounts, 'confirm:p1', 2000), true);
+assert.equal(mountBurst(mounts, 'confirm:p1', 9000), false); // old mounts age out
+assert.equal(mountBurst(mounts, 'chat', 2000), false); // per screen
 
 // files: only the relay's download path is accepted
 s = run([{ type: 'file-ready', name: 'shot.png', size: 2048, url: '/dl/0123456789abcdef' }, { type: 'file-ready', name: 'x', url: 'https://evil/x' }]);

@@ -7,6 +7,7 @@ import { AGENT_LABEL, openAsks, useDw } from '@/features/dreamwalker/store';
 import { useHoldToTalk } from '@/features/dreamwalker/useHoldToTalk';
 import { canPlayPcm } from '@/features/dreamwalker/voicePlayer';
 import { dw } from '@/features/dreamwalker/theme';
+import { useMountLog } from '@/features/dreamwalker/debug';
 import { DwButton, IconBtn, Orb } from '@/components/dreamwalker/parts';
 import { haptic } from '@/components/motion';
 
@@ -15,6 +16,9 @@ import { haptic } from '@/components/motion';
  * Orbi answers in its own voice (PCM from the laptop) or, failing that, the system voice.
  * Builds without the speech module fall back to the keyboard's dictation key.
  */
+// Presentation (fullScreenModal, fade) is set where the route is registered (app/_layout.tsx), not here.
+const OPTIONS = { headerShown: false };
+
 export default function DreamwalkerVoice() {
   const insets = useSafeAreaInsets();
   const s = useDw();
@@ -25,6 +29,7 @@ export default function DreamwalkerVoice() {
   const lastOrbi = [...s.messages].reverse().find((m) => m.from === 'orbi');
   const listening = talk.state === 'listening' || talk.state === 'starting';
   const typed = talk.state === 'unavailable' || talk.state === 'denied';
+  useMountLog('voice');
 
   // Replies are spoken while voice mode is open; the chat's own setting comes back on the way out.
   useEffect(() => {
@@ -40,7 +45,7 @@ export default function DreamwalkerVoice() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: dw.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />
+      <Stack.Screen options={OPTIONS} />
       <View style={{ flex: 1, paddingTop: insets.top + 8, paddingBottom: Math.max(16, insets.bottom), paddingHorizontal: 20 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close voice mode">

@@ -8,6 +8,8 @@ import { DwButton, Orb } from '@/components/dreamwalker/parts';
 import { haptic } from '@/components/motion';
 
 /** Pair with the laptop: scan the QR from Orbi → Phone (it holds the relay address and the code), or paste it. */
+const OPTIONS = { ...dwHeader, title: 'Pair with your laptop' };
+
 export default function DreamwalkerPair() {
   const link = useDw((s) => s.link);
   const revoked = useDw((s) => s.revoked);
@@ -33,7 +35,7 @@ export default function DreamwalkerPair() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: dw.bg }} contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ ...dwHeader, title: 'Pair with your laptop' }} />
+      <Stack.Screen options={OPTIONS} />
       <View style={{ alignItems: 'center', gap: 8 }}>
         <Orb agent={connecting ? 'thinking' : 'idle'} size={52} />
         <Text style={{ color: dw.tx2, fontSize: 14, textAlign: 'center' }}>On your laptop: Orbi → Phone → Show pairing QR code.</Text>
