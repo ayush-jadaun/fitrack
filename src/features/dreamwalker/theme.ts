@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-/** Dreamwalker "graphite" tokens (from its theme.css). Meaning is fixed:
+/** Dreamwalker "graphite" tokens (from Dreamwalker's theme.css). Meaning is fixed:
  *  att (amber) = needs you, err (red) = can't be undone / error, acc (cyan) = live / acting. */
 export const dw = {
   bg: '#0e1013', surf: '#14171b', surf2: '#1a1e23', line: '#1f242a', line2: '#2a3038',
