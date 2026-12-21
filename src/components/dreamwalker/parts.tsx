@@ -1,9 +1,8 @@
 import { useEffect, type ComponentProps } from 'react';
-import { ActivityIndicator, Pressable, Text, View, type ViewStyle } from 'react-native';
+import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { dw } from '@/features/dreamwalker/theme';
-import { fmtSize } from '@/features/dreamwalker/protocol';
 import type { Agent, Ask, Msg } from '@/features/dreamwalker/store';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -34,21 +33,10 @@ export function Orb({ agent, size = 64, needsYou, caution }: { agent: Agent; siz
   );
 }
 
-/** One message. `tail` = last of a run from the same sender: only that bubble gets the pointed corner. */
-export function Bubble({ m, onOpenFile, opening, tail = true }: { m: Msg; onOpenFile?(m: Msg): void; opening?: boolean; tail?: boolean }) {
+/** A text message or a note. `tail` = last of a run from the same sender: only that bubble gets the pointed
+ *  corner. Files have their own bubble (FileBubble in chat.tsx). */
+export function Bubble({ m, tail = true }: { m: Msg; tail?: boolean }) {
   if (m.from === 'event') return <Text style={{ color: dw.tx3, fontSize: 12, alignSelf: 'flex-start' }}>{m.text}</Text>;
-  if (m.from === 'file' && m.file) {
-    return (
-      <Pressable onPress={() => onOpenFile?.(m)} disabled={opening} accessibilityRole="button" accessibilityLabel={`Open ${m.file.name}`}
-        style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: dw.acc, backgroundColor: dw.accWash, maxWidth: '85%' }}>
-        {opening ? <ActivityIndicator color={dw.acc} size="small" /> : <Ionicons name="document-attach" size={18} color={dw.acc} />}
-        <View style={{ flexShrink: 1 }}>
-          <Text style={{ color: dw.acc, fontWeight: '700' }} numberOfLines={1}>{m.file.name}</Text>
-          <Text style={{ color: dw.tx3, fontSize: 12 }}>{[fmtSize(m.file.size), 'tap to open or save'].filter(Boolean).join(' · ')}</Text>
-        </View>
-      </Pressable>
-    );
-  }
   const mine = m.from === 'you';
   return (
     <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '84%', gap: 2 }}>

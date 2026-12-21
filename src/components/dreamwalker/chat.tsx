@@ -2,14 +2,15 @@
 // the message list, not the header or the composer. Layout, top to bottom:
 //   header (title + laptop status, screen view, "…" menu) · notices (only when something needs attention)
 //   messages (newest at the bottom, grouped by sender) · activity bar (only while Orbi works) · composer (+ tray)
-import { useMemo, useRef, useState, type ComponentProps } from 'react';
-import { Alert, FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { Ionicons } from '@expo/vector-icons';
-import { AGENT_LABEL, openAsks, useDw, type Link, type Msg } from '@/features/dreamwalker/store';
-import { runEdges } from '@/features/dreamwalker/protocol';
+import { AGENT_LABEL, fileKind, openAsks, useDw, type Link, type Msg } from '@/features/dreamwalker/store';
+import { fmtSize, runEdges } from '@/features/dreamwalker/protocol';
 import { dw, dwHeader } from '@/features/dreamwalker/theme';
 import { AskBanner, Bubble, DwButton, IconBtn, Orb } from '@/components/dreamwalker/parts';
 import { haptic } from '@/components/motion';
@@ -109,8 +110,7 @@ export function Notices() {
 // Inverted list: it stays pinned to the newest message without scroll-to-end calls, and doesn't yank you
 // back down while you read older messages during a streamed reply.
 export function MessageList() {
-  const { messages, opening } = useDw(useShallow((s) => ({ messages: s.messages, opening: s.opening })));
-  const openFile = useDw((s) => s.openFile);
+  const messages = useDw((s) => s.messages);
   const list = useRef<FlatList<Row>>(null);
   const [away, setAway] = useState(false);
   const rows = useMemo(() => {
@@ -127,7 +127,7 @@ export function MessageList() {
         onScroll={(e) => setAway(e.nativeEvent.contentOffset.y > 240)} scrollEventThrottle={100}
         renderItem={({ item: { m, first, last } }) => (
           <View style={{ marginTop: first ? 14 : 3 }}>
-            <Bubble m={m} tail={last} onOpenFile={openFile} opening={opening === m.id} />
+            {m.from === 'file' && m.file ? <FileBubble file={m.file} /> : <Bubble m={m} tail={last} />}
             {last && (m.from === 'you' || m.from === 'orbi') && (
               <Text style={{ color: dw.tx3, fontSize: 11, marginTop: 3, alignSelf: m.from === 'you' ? 'flex-end' : 'flex-start' }}>{time(m.at)}</Text>
             )}
@@ -141,6 +141,54 @@ export function MessageList() {
         </Pressable>
       )}
     </View>
+  );
+}
+
+// ── Files Orbi sends ───────────────────────────────────────────────────────────────────────────────────
+// Images load inline (tap: full screen); PDFs and text open in the in-app viewer; anything else goes to the
+// share sheet. Downloads are cached by relay id, so the same file is fetched once.
+type ChatFile = NonNullable<Msg['file']>;
+const openViewer = (f: ChatFile) => router.push({ pathname: '/dreamwalker/file', params: { url: f.url, name: f.name, size: String(f.size ?? '') } });
+
+function FileBubble({ file }: { file: ChatFile }) {
+  const kind = fileKind(file.name);
+  if (kind === 'image') return <ImageBubble file={file} />;
+  const viewable = kind === 'pdf' || kind === 'text';
+  return (
+    <Pressable onPress={() => { haptic.tap(); if (viewable) openViewer(file); else void useDw.getState().shareFile(file); }}
+      accessibilityRole="button" accessibilityLabel={`${viewable ? 'View' : 'Save or share'} ${file.name}`}
+      style={({ pressed }) => ({ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: dw.acc, backgroundColor: pressed ? dw.surf2 : dw.accWash, maxWidth: '85%' })}>
+      <Ionicons name={kind === 'pdf' ? 'document-text' : kind === 'text' ? 'reader' : 'document-attach'} size={20} color={dw.acc} />
+      <View style={{ flexShrink: 1 }}>
+        <Text style={{ color: dw.acc, fontWeight: '700' }} numberOfLines={1}>{file.name}</Text>
+        <Text style={{ color: dw.tx3, fontSize: 12 }}>{[fmtSize(file.size), viewable ? 'tap to view' : 'tap to save or share'].filter(Boolean).join(' · ')}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function ImageBubble({ file }: { file: ChatFile }) {
+  const [uri, setUri] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ratio, setRatio] = useState(4 / 3);
+  useEffect(() => {
+    let live = true;
+    useDw.getState().fetchFile(file).then((u) => { if (live) setUri(u); }, (e: Error) => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [file]);
+  return (
+    <Pressable onPress={() => { if (uri) { haptic.tap(); openViewer(file); } }} disabled={!uri} accessibilityRole="imagebutton" accessibilityLabel={`${file.name}, tap to view full screen`}
+      style={{ alignSelf: 'flex-start', width: '72%', aspectRatio: Math.min(Math.max(ratio, 0.6), 2), borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: dw.line2, backgroundColor: dw.surf, alignItems: 'center', justifyContent: 'center' }}>
+      {uri ? (
+        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150}
+          onLoad={(e) => { const { width, height } = e.source; if (width && height) setRatio(width / height); }} />
+      ) : error ? (
+        <View style={{ alignItems: 'center', gap: 6, padding: 12 }}>
+          <Ionicons name="image-outline" size={22} color={dw.err} />
+          <Text style={{ color: dw.err, fontSize: 12, textAlign: 'center' }}>{error}</Text>
+        </View>
+      ) : <ActivityIndicator color={dw.acc} />}
+    </Pressable>
   );
 }
 

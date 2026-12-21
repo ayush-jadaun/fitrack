@@ -189,7 +189,24 @@ export const secondsLeft =(a: Ask, now = Date.now()) => Math.max(0, Math.ceil((a
 export const isHighRisk = (a: Pick<Ask, 'risk'>) => /high|danger|irrevers/i.test(a.risk);
 export const answerText = (id: string, approve: boolean, nonce: string) => `${id}:${approve ? 'yes' : 'no'}:${nonce}`;
 
-export const SCREEN_KEYS = ['enter', 'backspace', 'escape', 'tab'] as const;
+// ── files Orbi sends ─────────────────────────────────────────────────────────────────────────────────
+export type FileKind = 'image' | 'pdf' | 'text' | 'other';
+const IMAGE = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic', 'heif', 'bmp']);
+const TEXT = new Set(['txt', 'md', 'csv', 'tsv', 'json', 'log', 'xml', 'yaml', 'yml', 'ini', 'toml', 'ts', 'tsx', 'js', 'jsx', 'py', 'html', 'css', 'sh', 'sql']);
+
+/** How the phone shows a file, from its extension (the relay doesn't send a type with file-ready). */
+export function fileKind(name: string): FileKind {
+  const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? '';
+  return IMAGE.has(ext) ? 'image' : ext === 'pdf' ? 'pdf' : TEXT.has(ext) ? 'text' : 'other';
+}
+
+/** Cache file name: keyed by the relay's download id, so the same file isn't downloaded again after a reload. */
+export function cacheName(file: { url: string; name: string }): string {
+  const id = /^\/dl\/([a-f0-9]{8,32})$/.exec(file.url)?.[1] ?? 'file';
+  return `${id}-${file.name.replace(/[\\/:*?"<>|\s]+/g, '_').slice(-120)}`;
+}
+
+export const SCREEN_KEYS =['enter', 'backspace', 'escape', 'tab'] as const;
 export type ScreenOp =
   | { op: 'start' | 'beat' | 'stop' }
   | { op: 'click'; x: number; y: number; right: boolean }

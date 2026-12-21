@@ -6,19 +6,21 @@ import * as Crypto from 'expo-crypto';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
-import { MAX_UPLOAD, fmtSize, fromHex, initialState, newId, parsePairing, reduce, toBase64, toHex, type Ask, type DwState, type Incoming, type Msg, type Pairing, type ScreenOp } from './protocol';
+import { MAX_UPLOAD, cacheName, fileKind, fmtSize, fromHex, initialState, newId, parsePairing, reduce, toBase64, toHex, type Ask, type DwState, type Incoming, type Pairing, type ScreenOp } from './protocol';
 import { publicKeySpki, secretKeyFrom, signAnswer } from './keys';
 import { createDemoRelay, createRelay, type RelayClient } from './relay';
 import { playChunk, stopVoice } from './voicePlayer';
 
 export type { Agent, Ask, Link, Msg, ScreenState } from './protocol';
-export { isHighRisk, nextAutoPrompt, openAsks, secondsLeft } from './protocol';
+export { fileKind, isHighRisk, nextAutoPrompt, openAsks, secondsLeft } from './protocol';
+export type { FileKind } from './protocol';
 
 const PAIR_KEY = 'dreamwalker.pairing'; // {relay, token}: the token is a secret, so keychain/keystore only
 const DEVICE_KEY = 'dreamwalker.deviceKey'; // this phone's approval key; never leaves the device
 const SECURE = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
-type Extra = { pairing: Pairing | null; voiceOut: boolean; frame: string | null; uploading: boolean; opening: string | null };
+type Extra = { pairing: Pairing | null; voiceOut: boolean; frame: string | null; uploading: boolean };
+export type DwFile = { url: string; name: string };
 type Actions = {
   restore(): Promise<void>;
   /** Returns an error to show, or null when it started connecting. */
@@ -36,7 +38,10 @@ type Actions = {
   screenStop(): void;
   screenInput(op: Extract<ScreenOp, { op: 'click' | 'type' | 'key' }>): void;
   sendFile(): Promise<void>;
-  openFile(m: Msg): Promise<void>;
+  /** A file Orbi sent, as a local file uri (downloaded once, then cached by its relay id). Rejects if it expired. */
+  fetchFile(file: DwFile): Promise<string>;
+  /** Save or share it with the system share sheet. */
+  shareFile(file: DwFile): Promise<void>;
 };
 export type DwStore = DwState & Extra & Actions;
 
@@ -45,6 +50,7 @@ let registered = false; // approval key sent on this connection
 let screenGen = 0;
 let beat: ReturnType<typeof setInterval> | null = null;
 let skCache: Uint8Array | null = null;
+const downloads = new Map<string, Promise<string>>(); // in-flight file downloads, by local uri
 let heardAudio = false; // this turn's voice came as PCM, so don't also read it out
 const hush = () => { stopVoice(); Speech.stop(); };
 
@@ -127,7 +133,7 @@ export const useDw = create<DwStore>()((set, get) => {
 
   return {
     ...initialState(),
-    pairing: null, voiceOut: false, frame: null, uploading: false, opening: null,
+    pairing: null, voiceOut: false, frame: null, uploading: false,
 
     async restore() {
       if (get().link !== 'restoring') return;
@@ -232,20 +238,31 @@ export const useDw = create<DwStore>()((set, get) => {
       }
     },
 
-    async openFile(m) {
-      if (!m.file || !relay || get().opening) return;
-      set({ opening: m.id });
-      try {
-        const bytes = await relay.download(m.file.url);
-        const f = new File(Paths.cache, m.file.name.replace(/[\\/:*?"<>|]/g, '_'));
+    fetchFile(file) {
+      const f = new File(Paths.cache, cacheName(file));
+      if (f.exists && f.size > 0) return Promise.resolve(f.uri); // already here (same relay id): no second download
+      const pending = downloads.get(f.uri);
+      if (pending) return pending; // an inline image and the viewer asked at once: one download
+      if (!relay) return Promise.reject(new Error('Not connected to the laptop.'));
+      const r = relay;
+      const job = (async () => {
+        const bytes = await r.download(file.url);
         if (f.exists) f.delete();
         f.create();
         f.write(bytes);
-        await Sharing.shareAsync(f.uri, { dialogTitle: m.file.name });
+        return f.uri;
+      })().finally(() => downloads.delete(f.uri));
+      downloads.set(f.uri, job);
+      return job;
+    },
+
+    async shareFile(file) {
+      try {
+        const uri = await get().fetchFile(file);
+        const pdf = fileKind(file.name) === 'pdf';
+        await Sharing.shareAsync(uri, pdf ? { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: file.name } : { dialogTitle: file.name });
       } catch (e) {
         note(`✕ ${(e as Error).message}`);
-      } finally {
-        set({ opening: null });
       }
     },
   };

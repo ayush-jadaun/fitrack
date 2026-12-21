@@ -1,7 +1,7 @@
 // Run: node src/features/dreamwalker/protocol.test.ts
 import assert from 'node:assert/strict';
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
-import { DEFAULT_RELAY, SseParser, fromBase64, initialState, isHighRisk, joinTranscript, mountBurst, nextAutoPrompt, openAsks, parsePairing, pcm16ToFloat32, reduce, runEdges, secondsLeft, type DwState, type Incoming } from './protocol.ts';
+import { DEFAULT_RELAY, SseParser, cacheName, fileKind, fromBase64, initialState, isHighRisk, joinTranscript, mountBurst, nextAutoPrompt, openAsks, parsePairing, pcm16ToFloat32, reduce, runEdges, secondsLeft, type DwState, type Incoming } from './protocol.ts';
 import { publicKeySpki, secretKeyFrom, signAnswer } from './keys.ts';
 
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789_-AB';
@@ -74,6 +74,13 @@ const same = run([{ type: 'local/prompted', id: 'p1' }], s);
 assert.equal(same, s); // marking again is a no-op: no new state, no re-render
 s = run([{ type: 'confirm', id: 'p2', summary: 'dup', risk: 'high', nonce: 'n9' }], s); // a resent confirm doesn't reset the mark
 assert.equal(nextAutoPrompt(s.asks, 1000), undefined);
+
+// files Orbi sends: how each opens on the phone, and where it's cached
+assert.deepEqual(['shot.PNG', 'photo.jpeg', 'report.pdf', 'notes.md', 'data.csv', 'deck.pptx', 'archive.zip', 'README'].map(fileKind),
+  ['image', 'image', 'pdf', 'text', 'text', 'other', 'other', 'other']);
+assert.equal(cacheName({ url: '/dl/0123456789abcdef', name: 'My Report: v2.pdf' }), '0123456789abcdef-My_Report_v2.pdf');
+assert.equal(cacheName({ url: '/dl/0123456789abcdef', name: '../../etc/passwd' }), '0123456789abcdef-.._.._etc_passwd'); // no path escape
+assert.equal(cacheName({ url: 'https://evil/x', name: 'a.png' }), 'file-a.png');
 
 // chat grouping: runs of the same sender; files and notes never join a run
 const edges = runEdges(['you', 'you', 'orbi', 'orbi', 'orbi', 'file', 'file', 'event', 'you'].map((from) => ({ from })) as { from: 'you' | 'orbi' | 'file' | 'event' }[]);

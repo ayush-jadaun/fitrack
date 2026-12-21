@@ -1,17 +1,12 @@
-import { NativeModules, Pressable, ScrollView, TurboModuleRegistry, View, useWindowDimensions } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Image } from 'expo-image';
 import * as Sharing from 'expo-sharing';
 import { Ionicons } from '@expo/vector-icons';
 import { docUri, getDoc, type Doc } from '@/database/repositories/docs';
 import { useQuery } from '@/hooks/useQuery';
 import { useColors } from '@/components/theme';
 import { Btn, Loading, Screen, T } from '@/components/ui';
-
-// react-native-webview ships with the native build from Dec 2026 on; older installs fall back to the share sheet.
-const hasWebView = !!(NativeModules.RNCWebViewModule ?? TurboModuleRegistry.get('RNCWebViewModule'));
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- only load the native view when the build has it
-const WebView = hasWebView ? (require('react-native-webview') as typeof import('react-native-webview')).WebView : null;
+import { FileBody, canViewInApp } from '@/components/FileViewer';
 
 const shareDoc = (d: Doc) =>
   Sharing.shareAsync(docUri(d), d.kind === 'pdf' ? { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: d.title } : { dialogTitle: d.title });
@@ -20,12 +15,11 @@ const shareDoc = (d: Doc) =>
 export default function DocView() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { width, height } = useWindowDimensions();
   const { data } = useQuery(() => getDoc(id), [id]);
   if (data === undefined) return <Loading />;
   if (!data) return <Screen><T v="muted">Document not found.</T></Screen>;
 
-  const uri = docUri(data);
+  const kind = data.kind === 'file' ? 'other' : data.kind;
   const header = (
     <Stack.Screen options={{
       title: data.title,
@@ -37,23 +31,11 @@ export default function DocView() {
     }} />
   );
 
-  if (data.kind === 'image') {
-    return (
-      <ScrollView style={{ flex: 1, backgroundColor: c.bg }} maximumZoomScale={5} minimumZoomScale={1} centerContent
-        showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false}>
-        {header}
-        <Image source={{ uri }} style={{ width, height: height * 0.85 }} contentFit="contain" />
-      </ScrollView>
-    );
-  }
-
-  // iOS WebKit renders PDFs natively (zoom, page scrolling). Android's WebView can't, so it uses the system viewer.
-  if (data.kind === 'pdf' && WebView && process.env.EXPO_OS === 'ios') {
+  if (canViewInApp(kind)) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         {header}
-        <WebView source={{ uri }} originWhitelist={['*']} allowFileAccess allowingReadAccessToURL={uri.slice(0, uri.lastIndexOf('/') + 1)}
-          style={{ flex: 1, backgroundColor: c.bg }} />
+        <FileBody uri={docUri(data)} kind={kind} colors={{ bg: c.bg, text: c.text, muted: c.muted, accent: c.accent }} />
       </View>
     );
   }
