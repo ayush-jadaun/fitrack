@@ -4,7 +4,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useShare
 import { Ionicons } from '@expo/vector-icons';
 import { dw } from '@/features/dreamwalker/theme';
 import { fmtSize } from '@/features/dreamwalker/protocol';
-import type { Agent, Ask, Link, Msg } from '@/features/dreamwalker/store';
+import type { Agent, Ask, Msg } from '@/features/dreamwalker/store';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -34,21 +34,8 @@ export function Orb({ agent, size = 64, needsYou, caution }: { agent: Agent; siz
   );
 }
 
-const LINK_TEXT: Record<Link, string> = {
-  restoring: 'starting…', unpaired: 'not paired', connecting: 'connecting…', online: 'laptop online',
-  'laptop-offline': 'laptop offline', offline: 'no connection, retrying…', 'bad-code': 'pairing code refused',
-};
-export function StatusDot({ link }: { link: Link }) {
-  const color = link === 'online' ? dw.acc : link === 'connecting' || link === 'restoring' ? dw.tx3 : dw.err;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
-      <Text style={{ color: dw.tx2, fontSize: 13 }}>{LINK_TEXT[link]}</Text>
-    </View>
-  );
-}
-
-export function Bubble({ m, onOpenFile, opening }: { m: Msg; onOpenFile?(m: Msg): void; opening?: boolean }) {
+/** One message. `tail` = last of a run from the same sender: only that bubble gets the pointed corner. */
+export function Bubble({ m, onOpenFile, opening, tail = true }: { m: Msg; onOpenFile?(m: Msg): void; opening?: boolean; tail?: boolean }) {
   if (m.from === 'event') return <Text style={{ color: dw.tx3, fontSize: 12, alignSelf: 'flex-start' }}>{m.text}</Text>;
   if (m.from === 'file' && m.file) {
     return (
@@ -67,7 +54,7 @@ export function Bubble({ m, onOpenFile, opening }: { m: Msg; onOpenFile?(m: Msg)
     <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '84%', gap: 2 }}>
       <View style={{
         paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18,
-        borderBottomRightRadius: mine ? 4 : 18, borderBottomLeftRadius: mine ? 18 : 4,
+        borderBottomRightRadius: mine && tail ? 4 : 18, borderBottomLeftRadius: !mine && tail ? 4 : 18,
         backgroundColor: mine ? '#1d3b47' : dw.surf, borderWidth: mine ? 0 : 1, borderColor: dw.line,
       }}>
         <Text style={{ color: dw.tx, fontSize: 15, lineHeight: 21 }} selectable>{m.text}</Text>

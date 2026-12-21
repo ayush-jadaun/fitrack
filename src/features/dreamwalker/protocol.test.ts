@@ -1,7 +1,7 @@
 // Run: node src/features/dreamwalker/protocol.test.ts
 import assert from 'node:assert/strict';
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
-import { DEFAULT_RELAY, SseParser, fromBase64, initialState, isHighRisk, joinTranscript, mountBurst, nextAutoPrompt, openAsks, parsePairing, pcm16ToFloat32, reduce, secondsLeft, type DwState, type Incoming } from './protocol.ts';
+import { DEFAULT_RELAY, SseParser, fromBase64, initialState, isHighRisk, joinTranscript, mountBurst, nextAutoPrompt, openAsks, parsePairing, pcm16ToFloat32, reduce, runEdges, secondsLeft, type DwState, type Incoming } from './protocol.ts';
 import { publicKeySpki, secretKeyFrom, signAnswer } from './keys.ts';
 
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789_-AB';
@@ -74,6 +74,11 @@ const same = run([{ type: 'local/prompted', id: 'p1' }], s);
 assert.equal(same, s); // marking again is a no-op: no new state, no re-render
 s = run([{ type: 'confirm', id: 'p2', summary: 'dup', risk: 'high', nonce: 'n9' }], s); // a resent confirm doesn't reset the mark
 assert.equal(nextAutoPrompt(s.asks, 1000), undefined);
+
+// chat grouping: runs of the same sender; files and notes never join a run
+const edges = runEdges(['you', 'you', 'orbi', 'orbi', 'orbi', 'file', 'file', 'event', 'you'].map((from) => ({ from })) as { from: 'you' | 'orbi' | 'file' | 'event' }[]);
+assert.deepEqual(edges.map((e) => `${+e.first}${+e.last}`), ['10', '01', '10', '00', '01', '11', '11', '11', '11']);
+assert.deepEqual(runEdges([]), []);
 
 // remount-loop detector used by the dev logging: 3 mounts of one screen within 5 s
 const mounts = new Map<string, number[]>();

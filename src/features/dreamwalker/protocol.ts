@@ -170,6 +170,13 @@ export const openAsks = (asks: Ask[], now = Date.now()) => asks.filter((a) => !a
  *  lives in the store, not a component ref, so a remounted chat or prompt can't open the same question again. */
 export const nextAutoPrompt = (asks: Ask[], now = Date.now()) => openAsks(asks, now).filter((a) => !a.prompted).at(-1);
 
+/** Chat grouping: consecutive messages from the same sender form a run. For each message (chronological order):
+ *  `first` starts a run (extra space above), `last` ends it (pointed corner + time). Files and notes stand alone. */
+export function runEdges(msgs: Pick<Msg, 'from'>[]): { first: boolean; last: boolean }[] {
+  const joins = (a?: Pick<Msg, 'from'>, b?: Pick<Msg, 'from'>) => !!a && !!b && a.from === b.from && (a.from === 'you' || a.from === 'orbi');
+  return msgs.map((m, i) => ({ first: !joins(msgs[i - 1], m), last: !joins(m, msgs[i + 1]) }));
+}
+
 /** Loop detector for screen mounts: true once a key has mounted `limit` times within `windowMs`. */
 export function mountBurst(log: Map<string, number[]>, key: string, now = Date.now(), limit = 3, windowMs = 5000): boolean {
   const recent = (log.get(key) ?? []).filter((t) => now - t < windowMs);
